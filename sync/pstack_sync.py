@@ -58,10 +58,9 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:` and
 # the leftover terms P2 added. A use is covered when a row of the adapter
 # gives the same key: the same pattern, run on the row's Cursor cell, must
-# find it. The path pattern, with no fixed key, takes its key from the text
-# it matched through path_key(), so a new `.cursor/` path needs its own
-# adapter row.
-TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
+# find it. A `.cursor` path takes its key from its text through path_keys(),
+# so a new `.cursor/` path needs its own adapter row.
+TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (key, re.compile(pattern))
     for key, pattern in (
         ("`Task`", r"`Task`|\bTask (tool|subagent|call)"),
@@ -85,9 +84,6 @@ TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
         ("composer-", r"\bcomposer-\d"),
         ("inherit-parent", r"inherit-parent"),
         (".mdc", r"\.mdc\b"),
-        # ~/.cursor, or .cursor/<first segment>, but not .cursor-plugin or cursor.sh.
-        # path_key() reads the key from the "dir" or "end" group.
-        (None, r"(?<![\w-])(?:~/)?\.cursor(?![\w.-])(?:/(?P<dir>[^/\s]+)(?=/)|/(?P<end>[^/\s]*))?"),
         (".cursor-plugin", r"\.cursor-plugin"),
         ("always-applied rule", r"always-applied rule"),
         ("agent-transcripts", r"agent-transcripts"),
@@ -100,6 +96,16 @@ TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
         ("/pstack:<skill>", r"/pstack:"),
     )
 )
+# The path contract in docs/architecture.md. A path starts at `.cursor` or
+# `~/.cursor` with no letter, digit or `-` before it, and with no letter,
+# digit, `_` or `-` after it, alone or after a `.`.
+PATH_START = re.compile(r"(?<![^\W_])(?<!-)(~/)?\.cursor(?![\w-]|\.[\w-])")
+# A run of backticks up to the next run of the same length.
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)")
+# Where a segment ends inside a code span, and outside one.
+SEGMENT_END = {True: re.compile(r"/"), False: re.compile(r"/|[ \t]|\]\(")}
+# What the last segment of a path drops at its end.
+TRAILING = re.compile(r"""[.,;:!?)\]}>"'*_`|]+$""")
 # A skill named in bold or as a slash command, on a line with no link to it.
 ROUTE_KEY = "Run another pstack skill"
 
@@ -119,16 +125,36 @@ class Hit:
     line: int
 
 
-def path_key(match: re.Match[str]) -> str:
-    """`.cursor/<first segment>` for a path, else `~/.cursor` or `.cursor`.
-    When a `/` follows the segment, the key is the whole segment up to it, so
-    .cursor/rules(local)/x is not .cursor/rules. Where the path ends, the
-    punctuation after its last letter or digit, such as a period or a closing
-    bracket, ends the sentence or the markup, not the name."""
-    segment = match.group("dir") or re.sub(r"\W+$", "", match.group("end") or "")
-    if segment:
-        return f".cursor/{segment}"
-    return "~/.cursor" if match.group(0).startswith("~/") else ".cursor"
+def path_keys(line: str) -> list[str]:
+    """The key of each `.cursor` path on a line: `.cursor/<first segment>`,
+    else `~/.cursor` or `.cursor`. Code spans and the text between them each
+    follow their own rule of the path contract."""
+    keys = []
+    start = 0
+    for span in CODE_SPAN.finditer(line):
+        keys += keys_in_text(line[start:span.start()], code=False)
+        keys += keys_in_text(span.group(2), code=True)
+        start = span.end()
+    return keys + keys_in_text(line[start:], code=False)
+
+
+def keys_in_text(text: str, code: bool) -> list[str]:
+    keys = []
+    position = 0
+    while match := PATH_START.search(text, position):
+        bare = "~/.cursor" if match.group(1) else ".cursor"
+        position = match.end()
+        if not text.startswith("/", position):
+            keys.append(bare)
+            continue
+        end = SEGMENT_END[code].search(text, position + 1)
+        stop = end.start() if end else len(text)
+        segment = text[position + 1:stop]
+        if not end or end.group() != "/":
+            segment = TRAILING.sub("", segment)
+        keys.append(f".cursor/{segment}" if segment else bare)
+        position = stop
+    return keys
 
 
 @dataclass(frozen=True)
@@ -375,7 +401,9 @@ def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
     for number, line in enumerate(text.split("\n"), start=1):
         for key, pattern in TERMS:
             for match in pattern.finditer(line):
-                hits[Hit(key or path_key(match), number)] = None
+                hits[Hit(key, number)] = None
+        for key in path_keys(line):
+            hits[Hit(key, number)] = None
         for match in route.finditer(line) if route else ():
             name = match.group("bold") or match.group("command")
             if f"(../{name}/" not in line:
@@ -422,9 +450,11 @@ def decode(path: str, data: bytes) -> str:
 
 # The reader accepts the front matter forms that the 60 skills at the pin use,
 # and no other. It reads each one as PyYAML does. Anything else fails the
-# build, so a new upstream form fails the sync PR's CI instead of writing a
-# wrong entry.
-KEY_LINE = re.compile(r"([A-Za-z0-9_-]+): (\S.*)")
+# build with the file, the line and the form, so a new upstream form fails the
+# sync PR's CI instead of writing a wrong entry. The check order decides which
+# message a file gets.
+KEY_LINE = re.compile(r"([A-Za-z0-9_-]+):(?: (.*))?")
+KEY_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 # One line in double quotes, with \" as its only escape.
 DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\")*)"')
 # One plain line: starts with a letter and holds a space, so YAML cannot read
@@ -432,85 +462,159 @@ DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\")*)"')
 PLAIN = re.compile(r"[A-Za-z](?!.*: )(?!.*[ \t]#)[^\t]* [^\t]*(?<!:)")
 FOLDED = ">-"
 FOLDED_LINE = re.compile(r"( +)\S.*")
-USER_ONLY = "disable-model-invocation: true"
+# A plain value that starts with one of these is not plain text in YAML.
+INDICATORS = "-?:,[]{}#&*!%@`"
 # The index reads no other key, but its value must still be YAML that parses:
 # one plain word, or a flow list of double-quoted strings.
 OTHER_VALUE = re.compile(r'[A-Za-z][\w-]*|\[("(?:[^"\\]|\\")*"(, "(?:[^"\\]|\\")*")*)?\]')
 
 
-INDEX_KEYS = ("description", "disable-model-invocation")
+def front_matter_error(path: str, number: int, cause: str) -> SyncError:
+    return SyncError(f"{path}:{number}: front matter: {cause}")
 
 
-def unreadable(path: str, key: str) -> SyncError:
-    return SyncError(f"{path}: cannot read the front matter value of {key}")
+def description_text(path: str, number: int, value: str) -> str:
+    """A one-line description value, read as PyYAML reads it."""
+    first = value[:1]
+    if first == '"':
+        quoted = DOUBLE_QUOTED.fullmatch(value.rstrip(" "))
+        if not quoted:
+            raise front_matter_error(
+                path, number, 'description in double quotes must be one line with \\" as its '
+                "only escape and nothing after the closing quote",
+            )
+        return quoted.group(1).replace('\\"', '"')
+    if first in (">", "|"):
+        raise front_matter_error(
+            path, number, f"description block header {value.rstrip(' ')}; only >- is accepted"
+        )
+    if first == "'":
+        raise front_matter_error(
+            path, number, "description in single quotes; the reader takes double quotes only"
+        )
+    if first in INDICATORS:
+        raise front_matter_error(
+            path, number, f"description starts with the YAML indicator {first}"
+        )
+    if not PLAIN.fullmatch(value.rstrip(" ")):
+        raise front_matter_error(
+            path, number, 'description plain value must start with a letter, hold a space, '
+            'and have no ": ", no " #" and no ":" at its end',
+        )
+    return value
 
 
-def front_matter(path: str, text: str) -> dict[str, list[str]]:
-    """The front matter's lines, grouped by key: the key line, then its
-    continuation lines. Fails unless the file starts with a `---` line, has a
-    closing `---` line, has LF line endings and printable lines (no tab), each
-    key line is `key: value` at column 0, each key appears once, only
-    description spans lines, and each other key has a value OTHER_VALUE
-    matches."""
-    front = FRONT_MATTER.match(text)
-    if not front or "\r" in front.group(0):
-        raise unreadable(path, "description")
-    groups: dict[str, list[str]] = {}
-    key = None
-    for line in front.group(0).split("\n")[1:-2]:
-        match = KEY_LINE.fullmatch(line) if line.isprintable() else None
-        if match:
-            key = match.group(1)
-            if key in groups or (
-                key not in INDEX_KEYS and not OTHER_VALUE.fullmatch(match.group(2))
-            ):
-                raise unreadable(path, key)
-            groups[key] = [line]
-        elif key == "description" and line[:1] == " " and line.isprintable():
-            groups[key].append(line)
-        else:
-            named = re.match(r"([A-Za-z0-9_-]+):", line)
-            raise unreadable(path, named.group(1) if named else key or "description")
-    return groups
-
-
-def description_value(path: str, lines: list[str]) -> str:
-    """The description, folded to one line."""
-    value = lines[0].removeprefix("description: ")
-    more = lines[1:]
-    quoted = DOUBLE_QUOTED.fullmatch(value)
-    if quoted and not more:
-        text = quoted.group(1).replace('\\"', '"')
-    elif PLAIN.fullmatch(value.rstrip(" ")) and not more:
-        text = value
-    elif value == FOLDED and more:
-        folded = [FOLDED_LINE.fullmatch(line) for line in more]
-        if None in folded or len({match.group(1) for match in folded if match}) != 1:
-            raise unreadable(path, "description")
-        text = " ".join(more)
-    else:
-        raise unreadable(path, "description")
-    text = " ".join(text.split())
-    if not text:
-        raise unreadable(path, "description")
-    return text
+def read_front_matter(path: str, text: str) -> tuple[str, bool]:
+    """The description folded to one line, and whether the skill is user only.
+    Line 1 is the opening `---` line."""
+    if text.startswith("\ufeff"):
+        raise front_matter_error(path, 1, "the file starts with a byte order mark")
+    lines = text.split("\n")
+    fences = ("---", "---\r")
+    if lines[0] not in fences:
+        raise front_matter_error(path, 1, "the file does not start with a --- line")
+    # A closing line needs a newline after it, so it is never the last item.
+    closing = next((i for i in range(1, len(lines) - 1) if lines[i] in fences), None)
+    if closing is None:
+        raise front_matter_error(path, 1, "no closing --- line")
+    for index in range(closing + 1):
+        if lines[index].endswith("\r"):
+            raise front_matter_error(
+                path, index + 1, "CRLF line ending; the reader takes LF line endings only"
+            )
+    seen: set[str] = set()
+    description: str | None = None
+    description_number = 1
+    block: list[tuple[int, str]] | None = None
+    in_block = False
+    user_only = False
+    for index in range(1, closing):
+        number, line = index + 1, lines[index]
+        # A line of spaces only is a blank line to PyYAML. In a >- block it
+        # waits for the block's end, which tells it from an empty block.
+        if not line.strip(" ") and not (in_block and line):
+            raise front_matter_error(path, number, "blank line")
+        unprintable = next((char for char in line if not char.isprintable()), None)
+        if unprintable:
+            raise front_matter_error(
+                path, number, f"unprintable character U+{ord(unprintable):04X}"
+            )
+        if in_block and line.startswith(" "):
+            block.append((number, line))
+            continue
+        in_block = False
+        if line.lstrip(" ").startswith("#"):
+            raise front_matter_error(path, number, "comment line")
+        if line.startswith(" "):
+            raise front_matter_error(
+                path, number, "indented line; only a >- description continues on the next line"
+            )
+        match = KEY_LINE.fullmatch(line)
+        if not match:
+            raise front_matter_error(path, number, "not a key: value line")
+        key, value = match.group(1), match.group(2) or ""
+        bare = value.rstrip(" ")
+        if not KEY_NAME.fullmatch(key):
+            raise front_matter_error(path, number, f"key {key} does not start with a letter")
+        if not value.strip(" "):
+            raise front_matter_error(path, number, f"{key} has no value on its line")
+        if value.startswith(" "):
+            raise front_matter_error(
+                path, number, f"{key} has more than one space after its colon"
+            )
+        if key in seen:
+            raise front_matter_error(path, number, f"{key} appears twice")
+        seen.add(key)
+        if key == "disable-model-invocation":
+            if bare != "true":
+                raise front_matter_error(
+                    path, number, f"disable-model-invocation is {bare}; it must be true or absent"
+                )
+            user_only = True
+        elif key == "description":
+            description_number = number
+            if bare == FOLDED:
+                block, in_block = [], True
+            else:
+                description = description_text(path, number, value)
+        elif not OTHER_VALUE.fullmatch(bare):
+            raise front_matter_error(
+                path, number, f"{key} is not one plain word or a flow list of double-quoted strings"
+            )
+        plain = key == "description" and bare != FOLDED and not bare.startswith('"')
+        if bare != value and not plain:
+            raise front_matter_error(
+                path, number,
+                f"{key} value ends with a space; only a plain description may end with spaces",
+            )
+    if "description" not in seen:
+        raise front_matter_error(path, 1, "no description")
+    if block is not None:
+        if not block:
+            raise front_matter_error(path, description_number, "description >- block has no lines")
+        texts = [line for _, line in block if line.strip(" ")]
+        if texts:
+            indent = FOLDED_LINE.fullmatch(texts[0]).group(1)
+            for number, line in block:
+                if not line.strip(" "):
+                    raise front_matter_error(path, number, "blank line")
+                if FOLDED_LINE.fullmatch(line).group(1) != indent:
+                    raise front_matter_error(
+                        path, number, "description >- block lines do not share one indentation"
+                    )
+        description = " ".join(texts)
+    description = " ".join(description.split())
+    if not description:
+        raise front_matter_error(path, description_number, "description is empty")
+    return description, user_only
 
 
 def skill_entries(texts: dict[str, str], skills: frozenset[str]) -> list[SkillEntry]:
     entries = []
     for name in sorted(skills):
         path = f"skills/{name}/SKILL.md"
-        groups = front_matter(path, texts[path])
-        if "description" not in groups:
-            raise unreadable(path, "description")
-        flag = groups.get("disable-model-invocation")
-        if flag not in (None, [USER_ONLY]):
-            raise unreadable(path, "disable-model-invocation")
-        entries.append(SkillEntry(
-            name=name,
-            description=description_value(path, groups["description"]),
-            user_only=flag is not None,
-        ))
+        description, user_only = read_front_matter(path, texts[path])
+        entries.append(SkillEntry(name=name, description=description, user_only=user_only))
     return entries
 
 

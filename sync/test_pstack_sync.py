@@ -281,7 +281,8 @@ class IndexTest(SyncTest):
                 code, out = self.fx.run(command)
                 self.assertEqual(code, 4, out)
                 self.assertIn(
-                    "skills/fresh/SKILL.md: cannot read the front matter value of description", out
+                    "skills/fresh/SKILL.md:1: front matter: the file starts with a byte order mark",
+                    out,
                 )
                 self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
 
@@ -349,101 +350,178 @@ ACCEPTED_FRONT = (
     ("folded one line",
      "description: >-\n  Only one line.\n",
      "Only one line."),
+    ("key with digits after a letter",
+     "description: Describe it.\nrelease-2026-02-29: shipped\n",
+     "Describe it."),
 )
 
-# Front matter outside the accepted forms: the whole file, and the key the
-# error names. PyYAML reads some of these, and rejects others; the reader
-# rejects all of them.
+def at(line: int, cause: str) -> str:
+    """The reader's message for skills/fresh/SKILL.md."""
+    return f"skills/fresh/SKILL.md:{line}: front matter: {cause}"
+
+
+DOUBLE_QUOTED_CAUSE = (
+    'description in double quotes must be one line with \\" as its only escape '
+    "and nothing after the closing quote"
+)
+PLAIN_CAUSE = (
+    'description plain value must start with a letter, hold a space, and have no ": ", '
+    'no " #" and no ":" at its end'
+)
+OTHER_CAUSE = "is not one plain word or a flow list of double-quoted strings"
+FLAG_CAUSE = "; it must be true or absent"
+TRAILING_CAUSE = "value ends with a space; only a plain description may end with spaces"
+
+# Front matter outside the accepted forms: the whole file, and the exact
+# message. The message names the line and the form. PyYAML reads some of
+# these, and rejects others; the reader rejects all of them.
 REJECTED_FRONT = (
     ("byte-order mark", "﻿" + skill_text(
-        "description: Describe it.\ndisable-model-invocation: true\n"), "description"),
+        "description: Describe it.\ndisable-model-invocation: true\n"),
+     at(1, "the file starts with a byte order mark")),
     ("CRLF line endings", skill_text(
         "description: Describe it.\ndisable-model-invocation: true\n").replace("\n", "\r\n"),
-     "description"),
-    ("no front matter", "# Fresh\n\nNo front matter.\n", "description"),
+     at(1, "CRLF line ending; the reader takes LF line endings only")),
+    ("no front matter", "# Fresh\n\nNo front matter.\n",
+     at(1, "the file does not start with a --- line")),
     ("no closing line", "---\nname: fresh\ndescription: Describe it.\n\n# Fresh\n",
-     "description"),
-    ("no description", skill_text(""), "description"),
+     at(1, "no closing --- line")),
+    ("no description", skill_text(""), at(1, "no description")),
     ("description twice", skill_text("description: One here.\ndescription: Two here.\n"),
-     "description"),
+     at(4, "description appears twice")),
     ("blank line", skill_text("description: Describe it.\n\ndisable-model-invocation: true\n"),
-     "description"),
-    ("comment line", skill_text("# a note\ndescription: Describe it.\n"), "name"),
-    ("single quotes", skill_text("description: 'It''s quoted.'\n"), "description"),
+     at(4, "blank line")),
+    ("comment line", skill_text("# a note\ndescription: Describe it.\n"),
+     at(3, "comment line")),
+    ("single quotes", skill_text("description: 'It''s quoted.'\n"),
+     at(3, "description in single quotes; the reader takes double quotes only")),
     ("escaped backslash", skill_text('description: "Ends with a backslash\\\\"\n'),
-     "description"),
-    ("other escape", skill_text('description: "A tab\\there."\n'), "description"),
+     at(3, DOUBLE_QUOTED_CAUSE)),
+    ("other escape", skill_text('description: "A tab\\there."\n'), at(3, DOUBLE_QUOTED_CAUSE)),
     ("unclosed double quote", skill_text('description: "Ends with a backslash\\"\n'),
-     "description"),
+     at(3, DOUBLE_QUOTED_CAUSE)),
     ("comment after the quote", skill_text('description: "Quoted." # a note\n'),
-     "description"),
-    ("text after the quote", skill_text('description: "a" b\n'), "description"),
+     at(3, DOUBLE_QUOTED_CAUSE)),
+    ("text after the quote", skill_text('description: "a" b\n'), at(3, DOUBLE_QUOTED_CAUSE)),
     ("double quotes over two lines",
-     skill_text('description: "Starts here\n  and ends here."\n'), "description"),
-    ("empty double quotes", skill_text('description: "  "\n'), "description"),
-    ("plain with a mapping", skill_text("description: Use: this\n"), "description"),
+     skill_text('description: "Starts here\n  and ends here."\n'), at(3, DOUBLE_QUOTED_CAUSE)),
+    ("empty double quotes", skill_text('description: "  "\n'), at(3, "description is empty")),
+    ("plain with a mapping", skill_text("description: Use: this\n"), at(3, PLAIN_CAUSE)),
     ("plain with a comment", skill_text("description: Describe it. # a note\n"),
-     "description"),
-    ("plain ending in a colon", skill_text("description: Ends with:\n"), "description"),
+     at(3, PLAIN_CAUSE)),
+    ("plain ending in a colon", skill_text("description: Ends with:\n"), at(3, PLAIN_CAUSE)),
     ("plain over two lines", skill_text("description: Starts here\n  and ends here.\n"),
-     "description"),
-    ("plain one word", skill_text("description: Describe\n"), "description"),
-    ("plain true", skill_text("description: true\n"), "description"),
-    ("plain null", skill_text("description: null\n"), "description"),
-    ("plain tilde", skill_text("description: ~\n"), "description"),
+     at(4, "indented line; only a >- description continues on the next line")),
+    ("plain one word", skill_text("description: Describe\n"), at(3, PLAIN_CAUSE)),
+    ("plain true", skill_text("description: true\n"), at(3, PLAIN_CAUSE)),
+    ("plain null", skill_text("description: null\n"), at(3, PLAIN_CAUSE)),
+    ("plain tilde", skill_text("description: ~\n"), at(3, PLAIN_CAUSE)),
     ("plain that starts with a digit", skill_text("description: 3 ways to start\n"),
-     "description"),
-    ("plain sequence item", skill_text("description: - item one\n"), "description"),
-    ("flow sequence", skill_text("description: [a, b]\n"), "description"),
-    ("tab", skill_text("description: Has\ta tab.\n"), "description"),
-    ("no-break space", skill_text("description: No break here.\n"), "description"),
+     at(3, PLAIN_CAUSE)),
+    ("plain sequence item", skill_text("description: - item one\n"),
+     at(3, "description starts with the YAML indicator -")),
+    ("flow sequence", skill_text("description: [a, b]\n"),
+     at(3, "description starts with the YAML indicator [")),
+    ("tab", skill_text("description: Has\ta tab.\n"), at(3, "unprintable character U+0009")),
+    ("no-break space", skill_text("description: No break here.\n"),
+     at(3, "unprintable character U+00A0")),
     ("line separator", skill_text("description: Line separator here.\n"),
-     "description"),
-    ("folded keep", skill_text("description: >\n  Folded.\n"), "description"),
-    ("literal", skill_text("description: |\n  Kept as is.\n"), "description"),
+     at(3, "unprintable character U+2028")),
+    ("folded keep", skill_text("description: >\n  Folded.\n"),
+     at(3, "description block header >; only >- is accepted")),
+    ("literal", skill_text("description: |\n  Kept as is.\n"),
+     at(3, "description block header |; only >- is accepted")),
     ("indentation indicator", skill_text("description: >2\n  Folded here.\n"),
-     "description"),
-    ("literal too shallow", skill_text("description: |4\n  Too shallow\n"), "description"),
+     at(3, "description block header >2; only >- is accepted")),
+    ("literal too shallow", skill_text("description: |4\n  Too shallow\n"),
+     at(3, "description block header |4; only >- is accepted")),
     ("header comment", skill_text("description: >- # a note\n  Folded here.\n"),
-     "description"),
-    ("folded with no lines", skill_text("description: >-\n"), "description"),
+     at(3, "description block header >- # a note; only >- is accepted")),
+    ("folded with no lines", skill_text("description: >-\n"),
+     at(3, "description >- block has no lines")),
     ("folded line less indented", skill_text(
         "description: >-\n  Describe the build.\n # editorial note\n"
-        "disable-model-invocation: true\n"), "description"),
+        "disable-model-invocation: true\n"),
+     at(5, "description >- block lines do not share one indentation")),
     ("folded line more indented", skill_text("description: >-\n  One\n    two.\n"),
-     "description"),
+     at(5, "description >- block lines do not share one indentation")),
     ("blank line in a folded block", skill_text("description: >-\n  One.\n\n  Two.\n"),
-     "description"),
+     at(5, "blank line")),
     ("tab in a folded block", skill_text("description: >-\n  Has\ta tab.\n"),
-     "description"),
+     at(4, "unprintable character U+0009")),
     ("flag True", skill_text("description: Describe it.\ndisable-model-invocation: True\n"),
-     "disable-model-invocation"),
+     at(4, "disable-model-invocation is True" + FLAG_CAUSE)),
     ("flag false", skill_text("description: Describe it.\ndisable-model-invocation: false\n"),
-     "disable-model-invocation"),
+     at(4, "disable-model-invocation is false" + FLAG_CAUSE)),
     ("flag yes", skill_text("description: Describe it.\ndisable-model-invocation: yes\n"),
-     "disable-model-invocation"),
+     at(4, "disable-model-invocation is yes" + FLAG_CAUSE)),
     ("flag quoted", skill_text(
         'description: Describe it.\ndisable-model-invocation: "true"\n'),
-     "disable-model-invocation"),
+     at(4, 'disable-model-invocation is "true"' + FLAG_CAUSE)),
     ("flag comment", skill_text(
         "description: Describe it.\ndisable-model-invocation: true # a note\n"),
-     "disable-model-invocation"),
+     at(4, "disable-model-invocation is true # a note" + FLAG_CAUSE)),
     ("flag on two lines", skill_text(
         "description: Describe it.\ndisable-model-invocation:\n  true\n"),
-     "disable-model-invocation"),
-    ("block list", skill_text("description: Describe it.\npaths:\n  - a.ts\n"), "paths"),
+     at(4, "disable-model-invocation has no value on its line")),
+    ("block list", skill_text("description: Describe it.\npaths:\n  - a.ts\n"),
+     at(4, "paths has no value on its line")),
     ("unclosed flow list", skill_text('description: Describe it.\npaths: ["a.ts"\n'),
-     "paths"),
+     at(4, f"paths {OTHER_CAUSE}")),
     ("single-quoted value", skill_text("description: Describe it.\nicon: 'crown'\n"),
-     "icon"),
+     at(4, f"icon {OTHER_CAUSE}")),
     ("value with a mapping", skill_text("description: Describe it.\ncolor: a: b\n"),
-     "color"),
+     at(4, f"color {OTHER_CAUSE}")),
+    ("impossible date as a key", skill_text("description: Describe it.\n2026-02-29: release\n"),
+     at(4, "key 2026-02-29 does not start with a letter")),
+    ("real date as a key", skill_text("description: Describe it.\n2026-02-28: release\n"),
+     at(4, "key 2026-02-28 does not start with a letter")),
+    ("number as a key", skill_text("description: Describe it.\n0b_: x\n"),
+     at(4, "key 0b_ does not start with a letter")),
+    ("indented comment line", skill_text("description: Describe it.\n  # a note\n"),
+     at(4, "comment line")),
+    ("no space after the colon", skill_text("description: Describe it.\nicon:crown\n"),
+     at(4, "not a key: value line")),
+    ("two spaces after the colon", skill_text("description:  Two spaces.\n"),
+     at(3, "description has more than one space after its colon")),
+    ("carriage return inside a line", skill_text("description: A\rB here.\n"),
+     at(3, "unprintable character U+000D")),
+    ("comment as the value", skill_text("description: # a note\n"),
+     at(3, "description starts with the YAML indicator #")),
+    ("flow mapping", skill_text("description: {a: b}\n"),
+     at(3, "description starts with the YAML indicator {")),
+    ("closing line without a newline", "---\nname: fresh\ndescription: Describe it.\n---",
+     at(1, "no closing --- line")),
+    ("empty front matter", "---\n---\n\n# Fresh\n", at(1, "no description")),
+    ("CRLF on one line only", skill_text("description: Describe it.\r\n"),
+     at(3, "CRLF line ending; the reader takes LF line endings only")),
+    ("spaces-only line in a folded block", skill_text("description: >-\n  One.\n  \n  Two.\n"),
+     at(5, "blank line")),
+    ("spaces-only line first in a folded block",
+     skill_text("description: >-\n  \n  One.\n"), at(4, "blank line")),
+    ("spaces-only line outside a folded block",
+     skill_text("description: Describe it.\n  \nicon: crown\n"), at(4, "blank line")),
+    ("folded block of spaces only", skill_text("description: >-\n  \n   \n"),
+     at(3, "description is empty")),
+    ("flag with a trailing space",
+     skill_text("description: Describe it.\ndisable-model-invocation: true \n"),
+     at(4, f"disable-model-invocation {TRAILING_CAUSE}")),
+    ("flag yes with a trailing space",
+     skill_text("description: Describe it.\ndisable-model-invocation: yes \n"),
+     at(4, "disable-model-invocation is yes" + FLAG_CAUSE)),
+    ("block header with a trailing space", skill_text("description: >- \n  Folded here.\n"),
+     at(3, f"description {TRAILING_CAUSE}")),
+    ("double quotes with a trailing space", skill_text('description: "Quoted here." \n'),
+     at(3, f"description {TRAILING_CAUSE}")),
+    ("other value with a trailing space", skill_text("description: Describe it.\nicon: crown \n"),
+     at(4, f"icon {TRAILING_CAUSE}")),
 )
 
 
 class FrontMatterTest(unittest.TestCase):
     """The reader accepts only the forms the skills at the pin use, and reads
-    each as PyYAML does. Anything else fails and names the file and the key."""
+    each as PyYAML does. Anything else fails and names the file, the line and
+    the form."""
 
     def test_each_accepted_form_reads_as_pyyaml_reads_it(self) -> None:
         for name, front, description in ACCEPTED_FRONT:
@@ -464,15 +542,12 @@ class FrontMatterTest(unittest.TestCase):
         ))
         self.assertEqual((entry.description, entry.user_only), ("Fine here.", True))
 
-    def test_every_other_form_fails_and_names_the_file_and_the_key(self) -> None:
-        for name, text, key in REJECTED_FRONT:
+    def test_every_other_form_fails_and_names_the_file_the_line_and_the_form(self) -> None:
+        for name, text, message in REJECTED_FRONT:
             with self.subTest(name):
                 with self.assertRaises(tool.SyncError) as caught:
                     read_fresh(text)
-                self.assertEqual(
-                    str(caught.exception),
-                    f"skills/fresh/SKILL.md: cannot read the front matter value of {key}",
-                )
+                self.assertEqual(str(caught.exception), message)
 
 
 class SymlinkTest(SyncTest):
@@ -770,6 +845,75 @@ UNMAPPED_PATHS = (
     (".cursor/.env", "Keys live in .cursor/.env here."),
 )
 
+# The path contract in docs/architecture.md, a line on each side of each of
+# its rules: the rule's number, a line, and the keys the line must get. A
+# fourth item gives the keys before the contract, where they differ.
+PATH_RULES = (
+    (1, "See (.cursor/rules@v2) here.", (".cursor/rules@v2",)),
+    (1, "See $HOME/.cursor/projects/x here.", (".cursor/projects",)),
+    (1, "See _.cursor/rules_ here.", (".cursor/rules",), ()),
+    (1, "See *.cursor/rules* here.", (".cursor/rules",)),
+    (1, "See foo.cursor/rules here.", ()),
+    (1, "See x-.cursor/rules here.", ()),
+    (1, "Settings live in ~/.cursor.", ("~/.cursor",), ()),
+    (1, "Settings live in ~/.cursor...", ("~/.cursor",), ()),
+    (1, "Settings live in ~/.cursor, outside.", ("~/.cursor",)),
+    (1, "See ~/.cursor.sh here.", ()),
+    (1, "See .cursor.json here.", ()),
+    (1, "See the .cursor-plugin folder.", (".cursor-plugin",)),
+    (1, "See .cursor+x here.", (".cursor",)),
+    (1, "See 1.cursor/rules here.", ()),
+    (1, "See .cursor_x here.", ()),
+    (1, "See .cursor2 here.", ()),
+    (1, "See .cursor.2 here.", ()),
+    (1, "See .cursor._x here.", ()),
+    (
+        2,
+        "Read `.cursor/rules archive/file.md` first.",
+        (".cursor/rules archive",),
+        (".cursor/rules",),
+    ),
+    (2, "Read `.cursor/rules/archive file.md` first.", (".cursor/rules",)),
+    (2, "Read `ls .cursor/rules | head` first.", (".cursor/rules | head",), (".cursor/rules",)),
+    (2, "See ``.cursor/a `b` c/x`` here.", (".cursor/a `b` c",), (".cursor/a",)),
+    (
+        2,
+        "See `.cursor/rules` and `.cursor/skills x/` here.",
+        (".cursor/rules", ".cursor/skills x"),
+        (".cursor/rules", ".cursor/skills"),
+    ),
+    (2, "See `[.cursor/rules](x/y)` here.", (".cursor/rules](x",)),
+    (2, "See `.cursor/rules here.", (".cursor/rules",)),
+    (3, "Read .cursor/rules archive/file.md first.", (".cursor/rules",)),
+    (3, "Read .cursor/rules\tarchive/file.md first.", (".cursor/rules",)),
+    (3, "See [.cursor/rules](../../README.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
+    (3, "See [see .cursor/rules](../a/b.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
+    (
+        3,
+        "See [`.cursor/rules`](../../README.md) here.",
+        (".cursor/rules",),
+        (".cursor/rules`](..",),
+    ),
+    (3, "See [.cursor/rules/](x) here.", (".cursor/rules",)),
+    (3, "See [x](.cursor/rules/a.md) here.", (".cursor/rules",)),
+    (3, "See [x](../.cursor/rules/a.md) here.", (".cursor/rules",)),
+    (3, "See [x](.cursor/rules) here.", (".cursor/rules",)),
+    (3, "See <.cursor/rules/a.md> here.", (".cursor/rules",)),
+    (3, "See .cursor/rules(local)/file here.", (".cursor/rules(local)",)),
+    (4, "See .cursor/rules.", (".cursor/rules",)),
+    (4, "See '.cursor/rules'. Then go.", (".cursor/rules",)),
+    (4, "See |.cursor/rules| here.", (".cursor/rules",)),
+    (4, "See .cursor/settings.json`).", (".cursor/settings.json",)),
+    (4, "See .cursor/rules+.", (".cursor/rules+",), (".cursor/rules",)),
+    (4, "See .cursor/rules-", (".cursor/rules-",), (".cursor/rules",)),
+    (4, "See .cursor/rules.bak here.", (".cursor/rules.bak",)),
+    (4, "See .cursor/rules./file here.", (".cursor/rules.",)),
+    (4, "See .cursor/ here.", (".cursor",)),
+    (4, "See ~/.cursor/ here.", ("~/.cursor",)),
+    (4, "See ~/.cursor/skills/x here.", (".cursor/skills",)),
+    (4, "Keys live in .cursor/.env here.", (".cursor/.env",)),
+)
+
 
 class LeftoverTermTest(SyncTest):
     """A new upstream file that uses a Cursor term the adapter does not map."""
@@ -851,6 +995,31 @@ class LeftoverTermTest(SyncTest):
             'replace = "Ask the user for the key."\n'
         ))
         self.add_upstream_file("Ask for the key with SendToUser.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_each_path_rule_holds_on_both_sides(self) -> None:
+        for rule, line, keys, *_ in PATH_RULES:
+            with self.subTest(rule=rule, line=line):
+                hits = tool.terms_in("notes.md", line, frozenset())
+                self.assertEqual({hit.key for hit in hits}, set(keys))
+
+    def test_a_space_in_a_code_span_stays_in_the_path(self) -> None:
+        self.add_upstream_file("Read `.cursor/rules archive/file.md` first.")
+        self.assert_no_row(".cursor/rules archive")
+        self.add_adapter_row("`.cursor/rules archive/`")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_a_path_as_link_text_ends_with_the_link_text(self) -> None:
+        self.add_upstream_file("See [.cursor/rules](../../README.md) here.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_a_path_that_ends_a_sentence_is_read(self) -> None:
+        self.add_upstream_file("Settings live in ~/.cursor.")
+        self.assert_no_row("~/.cursor")
+        self.add_adapter_row("`~/.cursor`")
         code, out = self.fx.run("lint")
         self.assertEqual(code, 0, out)
 
@@ -956,7 +1125,7 @@ class RealAdapterTest(SyncTest):
                 self.assertTrue(tool.adapter_keys(line), f"{line} gives no key")
 
     def test_the_adapter_maps_every_fixed_term_but_composer(self) -> None:
-        fixed = {key for key, _ in tool.TERMS if key is not None} - {"composer-"}
+        fixed = {key for key, _ in tool.TERMS} - {"composer-"}
         keys = tool.adapter_keys(self.adapter)
         self.assertEqual(fixed - keys, set())
         self.assertIn(tool.ROUTE_KEY, keys)
