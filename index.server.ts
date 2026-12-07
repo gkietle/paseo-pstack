@@ -4,10 +4,12 @@ import type {
   PluginServerContribution,
   PluginSettings,
 } from "@getpaseo/plugin/server";
+import { resolveRoleModels, roleModelWarnings, type RoleModels } from "./shared/role-models.ts";
 import { pstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
-import { findPortRoot, paseoHomeFromEnv } from "./server/port-root.ts";
+import { findPortRoot, paseoHomeFromEnv, type PortRoot } from "./server/port-root.ts";
+import { renderRoleModelsFile, writeRoleModelsFile } from "./server/role-models-file.ts";
 import { runSkillCommand, type SkillSender } from "./server/run-skill.ts";
 
 export type { SkillSender };
@@ -27,10 +29,30 @@ export interface PstackServer {
   ): void;
 }
 
+/** Writes the effective role models and names the file in the coordinator line. */
+async function coordinatorLine({ root, roleModels, agentId }: { root: PortRoot; roleModels: RoleModels; agentId: string }) {
+  const warnings = roleModelWarnings(roleModels);
+  for (const warning of warnings) console.warn(`${LOG_PREFIX} agent ${agentId}: ${warning}`);
+  const roleModelsFile = await writeRoleModelsFile({
+    paseoHome: paseoHomeFromEnv(process.env),
+    text: renderRoleModelsFile({ roles: resolveRoleModels(roleModels), warnings }),
+  });
+  return lineText({ role: "coordinator", root, roleModelsFile });
+}
+
 function contribute(server: PstackServer) {
   const settings = server.registerSettings(pstackSettings);
 
-  server.addHook("agent.open.before", async ({ request }) => {
+  // One open at a time reads the settings and writes the role models file. Otherwise an open that
+  // read the settings before a save could write its file after an open that read them after it.
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(work: () => Promise<T>): Promise<T> => {
+    const pending = queue.then(work);
+    queue = pending.catch(() => undefined);
+    return pending;
+  };
+
+  server.addHook("agent.open.before", ({ request }) => serial(async () => {
     // A throw here would fail the agent's open, so every failure adds no line and logs why.
     try {
       const state = await settings.read();
@@ -51,14 +73,13 @@ function contribute(server: PstackServer) {
             `${LOG_PREFIX} no line for agent ${request.agentId}: ${found.candidates.length} installations match: ${found.candidates.join(", ")}`,
           );
           return undefined;
-        case "found":
-          return {
-            ...request,
-            appendSystemPrompt: [
-              ...(request.appendSystemPrompt ?? []),
-              lineText({ role: decision.role, root: found.root }),
-            ],
-          };
+        case "found": {
+          const line =
+            decision.role === "worker"
+              ? lineText({ role: "worker", root: found.root })
+              : await coordinatorLine({ root: found.root, roleModels: state.values.roleModels, agentId: request.agentId });
+          return { ...request, appendSystemPrompt: [...(request.appendSystemPrompt ?? []), line] };
+        }
         default: {
           const exhaustive: never = found;
           return exhaustive;
@@ -69,7 +90,7 @@ function contribute(server: PstackServer) {
       console.error(`${LOG_PREFIX} no line for agent ${request.agentId}: ${message}`);
       return undefined;
     }
-  });
+  }));
 
   server.handle(runSkill, (input, { paseo }) =>
     runSkillCommand({ input, paseo, paseoHome: paseoHomeFromEnv(process.env) }),
