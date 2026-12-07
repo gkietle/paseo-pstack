@@ -1,0 +1,267 @@
+import { afterEach, beforeEach, describe, it, type TestContext } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { PluginSessionOpenRequest, PluginSettingsState } from "@getpaseo/plugin/server";
+import contribute, { type PstackServer } from "../index.server.ts";
+import { pstackSettings } from "../shared/settings.ts";
+
+const repoRoot = path.resolve(import.meta.dirname, "..");
+
+// The installed tree is this repository's `pstack/`. Until the port lands, a two-file fixture stands in.
+const portSource = existsSync(path.join(repoRoot, "pstack", "skills"))
+  ? path.join(repoRoot, "pstack")
+  : path.join(repoRoot, "test", "fixtures", "pstack");
+
+const coordinatorLine = (root: string) =>
+  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.`;
+const workerLine = (root: string) => `Read ${root}/skills/poteto-mode/worker.md before anything else.`;
+
+type OpenHandler = Parameters<PstackServer["addHook"]>[1];
+
+/** A server context with the two registrations the plugin uses, backed by a settings value. */
+function startPlugin(storedValues: unknown) {
+  let openHook: OpenHandler | undefined;
+  const server: PstackServer = {
+    registerSettings() {
+      return {
+        // Paseo parses the stored document with the schema; an unparseable one reads as invalid.
+        async read(): Promise<PluginSettingsState<typeof pstackSettings.schema>> {
+          const parsed = pstackSettings.schema.safeParse(storedValues);
+          return parsed.success
+            ? { status: "ready", revision: "1", values: parsed.data }
+            : { status: "invalid", revision: "1", error: "stored settings do not match the schema" };
+        },
+        subscribe: () => () => {},
+      };
+    },
+    addHook(name, handler) {
+      if (name === "agent.open.before") openHook = handler;
+      return () => {};
+    },
+  };
+  contribute(server);
+  /** Opens an agent and returns the request the next plugin, or the provider, sees. */
+  return async (labels: Record<string, string>) => {
+    assert.ok(openHook, "the plugin registered no agent.open.before hook");
+    const request: PluginSessionOpenRequest = {
+      agentId: "agent-1",
+      workspaceId: null,
+      provider: "claude",
+      cwd: "/tmp",
+      reason: "create",
+      purpose: "interactive",
+      title: null,
+      background: false,
+      labels,
+      metadata: {},
+      appendSystemPrompt: ["line from a plugin that sorts first"],
+      tools: [],
+      env: {},
+      mcpServers: {},
+    };
+    // Paseo's rule: a hook that returns undefined leaves the request unchanged.
+    return (await openHook({ request })) ?? request;
+  };
+}
+
+let scratch: string;
+let paseoHome: string;
+const savedEnv = { PASEO_HOME: process.env.PASEO_HOME, HOME: process.env.HOME };
+
+/** Installs a copy of the plugin the way Paseo places a git install, and returns its folder. */
+function install(name: string, manifestId = "paseo-pstack"): string {
+  const directory = path.join(paseoHome, "plugins", "paseo-pstack", name, "checkout");
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(path.join(directory, "paseo-plugin.json"), JSON.stringify({ id: manifestId }));
+  cpSync(portSource, path.join(directory, "pstack"), { recursive: true });
+  return directory;
+}
+
+function writeConfig(plugins: Record<string, { path: string; enabled?: boolean }>, extra: object = {}) {
+  const entries = Object.fromEntries(
+    Object.entries(plugins).map(([id, entry]) => [id, { source: "directory", ...entry }]),
+  );
+  writeFileSync(path.join(paseoHome, "config.json"), JSON.stringify({ ...extra, plugins: entries }));
+}
+
+function warnings(t: TestContext) {
+  return t.mock.method(console, "warn", () => {});
+}
+
+beforeEach(() => {
+  scratch = mkdtempSync(path.join(tmpdir(), "paseo-pstack-test-"));
+  paseoHome = path.join(scratch, "paseo-home");
+  mkdirSync(paseoHome);
+  process.env.PASEO_HOME = paseoHome;
+});
+
+afterEach(() => {
+  for (const [key, value] of Object.entries(savedEnv)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  rmSync(scratch, { recursive: true, force: true });
+});
+
+describe("principles setting", () => {
+  it("adds no line when principles is off, the default", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const open = startPlugin({});
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.deepEqual((await open({ "paseo.parent-agent-id": "p" })).appendSystemPrompt, [
+      "line from a plugin that sorts first",
+    ]);
+  });
+
+  it("gives a top-level agent the SKILL.md line after earlier lines", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({ project: "x" })).appendSystemPrompt, [
+      "line from a plugin that sorts first",
+      coordinatorLine(path.join(directory, "pstack")),
+    ]);
+  });
+
+  it("gives a child agent the worker.md line", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({ "paseo.parent-agent-id": "parent-1" })).appendSystemPrompt, [
+      "line from a plugin that sorts first",
+      workerLine(path.join(directory, "pstack")),
+    ]);
+  });
+
+  it("adds no line and logs when the stored settings are invalid", async (t) => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "maybe" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 1);
+  });
+});
+
+describe("excludeLabels", () => {
+  it("adds no line to an agent carrying a listed label key, whatever its value", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const open = startPlugin({ principles: "on", excludeLabels: ["role"] });
+    const excluded: Record<string, string>[] = [{ role: "reviewer" }, { role: "" }, { role: "x", "paseo.parent-agent-id": "p" }];
+    for (const labels of excluded) {
+      assert.deepEqual((await open(labels)).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    }
+  });
+
+  it("matches label keys, not values", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on", excludeLabels: ["role"] });
+    assert.deepEqual((await open({ kind: "role" })).appendSystemPrompt, [
+      "line from a plugin that sorts first",
+      coordinatorLine(path.join(directory, "pstack")),
+    ]);
+  });
+});
+
+describe("finding the installed folder in config.json", () => {
+  it("adds no line and logs when no entry is this plugin", async (t) => {
+    writeConfig({ other: { path: install("a", "other-plugin") } });
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 1);
+  });
+
+  it("adds no line and logs when config.json has no plugins or does not exist", async (t) => {
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    writeConfig({});
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 2);
+  });
+
+  it("adds no line and logs both folders when two entries are this plugin", async (t) => {
+    const first = install("a");
+    const second = install("b");
+    writeConfig({ "paseo-pstack": { path: first }, "pstack-dev": { path: second } });
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 1);
+    const message = String(warn.mock.calls[0]?.arguments[0]);
+    assert.ok(message.includes(first) && message.includes(second), message);
+  });
+
+  it("skips a disabled entry", async () => {
+    const enabled = install("a");
+    writeConfig({ "paseo-pstack": { path: enabled }, "pstack-old": { path: install("b"), enabled: false } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt, [
+      "line from a plugin that sorts first",
+      coordinatorLine(path.join(enabled, "pstack")),
+    ]);
+  });
+
+  it("skips an entry whose folder lacks the poteto-mode files", async (t) => {
+    const directory = install("a");
+    rmSync(path.join(directory, "pstack", "skills", "poteto-mode", "worker.md"));
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 1);
+  });
+
+  it("reads config.json at each open, so an update that moves the folder is followed", async () => {
+    const before = install("a");
+    writeConfig({ "paseo-pstack": { path: before } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt?.at(-1), coordinatorLine(path.join(before, "pstack")));
+    const after = install("b");
+    writeConfig({ "paseo-pstack": { path: after } });
+    assert.deepEqual((await open({})).appendSystemPrompt?.at(-1), coordinatorLine(path.join(after, "pstack")));
+  });
+
+  it("uses ~/.paseo when PASEO_HOME is unset", async () => {
+    const home = path.join(scratch, "user-home");
+    paseoHome = path.join(home, ".paseo");
+    mkdirSync(paseoHome, { recursive: true });
+    delete process.env.PASEO_HOME;
+    process.env.HOME = home;
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt?.at(-1), coordinatorLine(path.join(directory, "pstack")));
+  });
+
+  it("never logs a value from another key of config.json", async (t) => {
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    writeConfig({ other: { path: install("a", "other-plugin") } }, { daemon: { auth: { password: "s3cret-value" } } });
+    await open({});
+    // V8 quotes the text around an unexpected token in its JSON.parse error message.
+    writeFileSync(path.join(paseoHome, "config.json"), '{"daemon": {"password": s3cret-value}}');
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 2);
+    for (const call of warn.mock.calls) assert.ok(!String(call.arguments[0]).includes("s3cret"), String(call.arguments[0]));
+  });
+});
+
+describe("injected paths", () => {
+  it("name files that exist in the installed tree", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    const agents: Record<string, string>[] = [{}, { "paseo.parent-agent-id": "parent-1" }];
+    for (const labels of agents) {
+      const line = (await open(labels)).appendSystemPrompt?.at(-1) ?? "";
+      const injected = /^Read (\/\S+) before anything else/.exec(line)?.[1];
+      assert.ok(injected, `no absolute path in ${JSON.stringify(line)}`);
+      assert.ok(injected.startsWith(path.join(directory, "pstack") + path.sep), injected);
+      assert.ok(existsSync(injected), `${injected} does not exist`);
+    }
+  });
+});
