@@ -7,7 +7,7 @@ from diagram_style import AMBER, MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1440, 650, "paseo-pstack: overview",
            "Lauren Tan's pstack skills, ported into a Paseo plugin. "
-           "Status: design. Nothing is built yet.")
+           "Status: P1 in progress. The port and the plugin exist; the provider checks are still to run.")
 
 # Upstream
 c.zone(40, 100, 260, 450, "Upstream", SLATE, logo="github")

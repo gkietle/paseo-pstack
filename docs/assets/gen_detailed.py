@@ -7,7 +7,7 @@ from diagram_style import AMBER, CRIMSON, MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1600, 1400, "paseo-pstack in detail",
            "Band 1 is the repository, built in P1. Band 2 is the plugin on your machine, "
-           "planned for P1. Band 3 holds the steps planned for P2 and P3.")
+           "built in P1. Band 3 holds the steps planned for P2 and P3.")
 
 # Band 1: the port
 c.zone(40, 100, 1520, 420, "1. Port: upstream to the port folder", TEAL, logo="github")
@@ -81,7 +81,7 @@ c.arrow([(1435, 410), (1435, 460), (840, 460), (840, 300)], TEAL, dashed=True,
         label="runs it with the new pin", at=(1150, 460))
 
 # Band 2: run time
-c.zone(40, 550, 1520, 400, "2. Run time, planned for P1: the plugin in the Paseo daemon", VIOLET,
+c.zone(40, 550, 1520, 400, "2. Run time, built in P1: the plugin in the Paseo daemon", VIOLET,
        logo="paseo")
 c.card(60, 610, 300, 140, "Install from git", [
     "paseo plugin add",

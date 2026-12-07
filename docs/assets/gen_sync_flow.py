@@ -46,7 +46,7 @@ c.card(440, 350, 300, 90, "Dispatch CI", [
 ], TEAL, icon="terminal")
 c.card(70, 350, 320, 90, "CI on the head commit", [
     "the pin must be reachable from upstream",
-    "main; sync --check compares byte for byte;",
+    "main; sync check compares byte for byte;",
     "port link check; hook tests",
 ], TEAL, icon="shield-check")
 c.card(1120, 340, 220, 110, "Why the dispatch", [
