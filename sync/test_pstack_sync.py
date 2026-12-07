@@ -841,6 +841,11 @@ PATH_RULES = (
     (1, "See .cursor.json here.", ()),
     (1, "See the .cursor-plugin folder.", (".cursor-plugin",)),
     (1, "See .cursor+x here.", (".cursor",)),
+    (1, "See 1.cursor/rules here.", ()),
+    (1, "See .cursor_x here.", ()),
+    (1, "See .cursor2 here.", ()),
+    (1, "See .cursor.2 here.", ()),
+    (1, "See .cursor._x here.", ()),
     (
         2,
         "Read `.cursor/rules archive/file.md` first.",
@@ -859,6 +864,7 @@ PATH_RULES = (
     (2, "See `[.cursor/rules](x/y)` here.", (".cursor/rules](x",)),
     (2, "See `.cursor/rules here.", (".cursor/rules",)),
     (3, "Read .cursor/rules archive/file.md first.", (".cursor/rules",)),
+    (3, "Read .cursor/rules\tarchive/file.md first.", (".cursor/rules",)),
     (3, "See [.cursor/rules](../../README.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
     (3, "See [see .cursor/rules](../a/b.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
     (
