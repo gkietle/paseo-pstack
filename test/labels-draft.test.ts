@@ -39,7 +39,7 @@ describe("the excluded label keys field", () => {
   it("rejects a stale draft with a conflict instead of saving over newer keys", () => {
     // Tab 1 opened at ["initial"] and typed; tab 2 then saved ["from-tab-2"].
     const draft = typed(openDraft(["initial"]), "mine");
-    assert.deepEqual(planLabelsSave(draft, { principles: "on", excludeLabels: ["from-tab-2"] }), {
+    assert.deepEqual(planLabelsSave(draft, { principles: "on", excludeLabels: ["from-tab-2"], roleModels: {} }), {
       kind: "conflict",
       message: LABELS_CONFLICT,
     });
@@ -47,9 +47,9 @@ describe("the excluded label keys field", () => {
 
   it("saves normalized keys over the current settings when the draft is current", () => {
     const draft = typed(openDraft(["initial"]), "role,  reviewer , role");
-    assert.deepEqual(planLabelsSave(draft, { principles: "on", excludeLabels: ["initial"] }), {
+    assert.deepEqual(planLabelsSave(draft, { principles: "on", excludeLabels: ["initial"], roleModels: {} }), {
       kind: "save",
-      values: { principles: "on", excludeLabels: ["role", "reviewer"] },
+      values: { principles: "on", excludeLabels: ["role", "reviewer"], roleModels: {} },
     });
   });
 });
