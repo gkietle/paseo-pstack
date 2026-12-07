@@ -1,0 +1,212 @@
+# Architecture
+
+This page describes the design of paseo-pstack. It covers the parts, the two flows that P1 builds, the steps planned after P1, the trust model and the settings. Nothing here is built yet. The [glossary](glossary.md) defines the terms.
+
+Facts about Paseo link to the tag `v0.19.3` of [getpaseo/paseo](https://github.com/getpaseo/paseo/tree/v0.19.3). Facts about pstack link to the pinned commit [`aa9d1df`](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack) of `cursor/plugins`. A design point that a real run must still confirm is marked **to be proven in P1**, or in the step that builds it. The roadmap lists each one under [platform checks](roadmap.md#platform-checks).
+
+## Overview
+
+![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, and the planned skill index and the panel and swarm tools](assets/overview.png)
+
+The sync tool builds the port folder `pstack/` from upstream pstack at a pinned commit, the rules file and the Paseo adapter. CI rebuilds that folder on every PR and fails if one byte differs. You install the repository as a Paseo plugin from git. When `principles` is `on`, the plugin's hook adds one line to each agent that opens. The coordinator line tells a top-level agent to read `poteto-mode/SKILL.md`. The worker line tells a child agent to read `poteto-mode/worker.md`.
+
+The source of this diagram is [assets/overview.html](assets/overview.html), written by [assets/gen_overview.py](assets/gen_overview.py).
+
+## In detail
+
+![In detail: band 1 is the port, with upstream pstack, the rules file, the Paseo adapter, the sync tool, the port folder, CI, the weekly sync and the code owner paths; band 2 is the planned plugin at run time, with install, the settings screen and file, the hook, the coordinator, the worker and the providers; band 3 is the later steps, with the skill index, /pstack, the panel tools, the swarm tool, roleModels, the seat picker and the seats](assets/detailed.png)
+
+Band 1 is the repository, built in P1. Band 2 is the plugin on your machine, planned for P1. Band 3 holds the steps planned for P2 and P3. The [HTML version](assets/detailed.html) stays sharp at any zoom.
+
+## Why Paseo
+
+pstack is written for Cursor, and a generated copy of it installs in Claude Code ([pstack README line 32](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/README.md?plain=1#L32)). Paseo runs agents of many providers from one daemon, and its plugins can change what each agent sees when it opens. One copy of the skills can then reach Claude Code, Codex and Antigravity agents.
+
+| Paseo provides | paseo-pstack uses it for |
+|---|---|
+| One daemon that runs Claude Code, Codex, Antigravity and other providers ([supported providers](https://github.com/getpaseo/paseo/tree/v0.19.3/public-docs/supported-providers)) | One copy of the skills for every provider |
+| The `agent.open.before` hook, which can add lines to `appendSystemPrompt` ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L427-L436)) | The principle line |
+| Labels in the hook's request, including `paseo.parent-agent-id` on child agents ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L400), [agent lifecycle](https://github.com/getpaseo/paseo/blob/v0.19.3/docs/agent-lifecycle.md?plain=1#L552)) | Telling a coordinator from a worker, and `excludeLabels` |
+| Settings documents that server code registers and reads, and settings screens in the apps ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1985)) | `principles` and `excludeLabels` in P1, then `panelLabels` and `roleModels` in P3 |
+| Install from a git repository, private ones included when the daemon has access ([publishing](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/publishing.md?plain=1#L239-L268)) | Installing this repository with no registry listing while it is private |
+| Slash commands in the Paseo apps ([slash commands](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2637)) | `/pstack`, in P2 |
+| Agent tools that a plugin attaches when an agent opens ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L489)) | The panel tools and the `swarm` tool, in P3 |
+| Child agents created through the SDK with a `parent` ([SDK agents](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/sdk/agents.md?plain=1#L88-L106)) | Seats and swarm workers, in P3 |
+
+Paseo plugins are trusted code. Their server code runs unsandboxed with the access of the user who runs the daemon ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3771)). The [trust model](#trust-model-and-limits) says what that means here.
+
+## Components
+
+| Component | Step | Job |
+|---|---|---|
+| Pin file | P1 | Holds the pinned upstream commit, and nothing else. The commit must be reachable from upstream `main`. P1 names the file. |
+| Rules file | P1 | Lists the few substitutions the port needs. Each rule must match; one that matches nothing fails the run. |
+| Paseo adapter | P1 | `pstack/docs/harness/paseo.md`, written by hand. It maps the Cursor names in the skills to their Paseo forms. |
+| Sync tool | P1 | Builds `pstack/` from upstream at the pin and the rules file. It fails unless the pin is reachable from upstream `main`. `--check` rebuilds the folder in a temporary folder and compares byte for byte. |
+| Port folder | P1 | `pstack/`, a mirror of upstream `pstack/` without its two plugin manifests, plus the adapter. |
+| Port link check | P1 | A test that every relative link in `pstack/`, and every principle path in the ported `worker.md`, names a file that exists. |
+| CI | P1 | Checks that the pin is reachable from upstream `main`, then runs `--check`, the port link check and the hook tests on every PR. |
+| Weekly sync workflow | P1 | Opens a sync PR when upstream `pstack/` moved, then starts CI on its branch. |
+| Principle hook | P1 | An `agent.open.before` hook that adds one principle line, or none, by the rules below. |
+| Settings | P1 | One settings document with `principles` and `excludeLabels`, registered with `server.registerSettings`. P3 adds `panelLabels` and `roleModels`. |
+| Settings screen | P1 | `index.client.tsx` registers one screen with `client.addSettingsScreen`. P3 adds the panel settings to it. |
+| Skill index | P2 | Lists each skill and its one-line summary in `appendSystemPrompt`. |
+| `/pstack` | P2 | A slash command that tells the current agent to read and follow one skill. |
+| Panel tools | P3 | `arena` and `interrogate` as agent tools whose seats are child Paseo agents. |
+| `swarm` tool | P3 | An agent tool that fans work out to child Paseo agents on the `swarm workers` model. |
+
+### Port folder, adapter and rules
+
+The port follows upstream's own adapter pattern. Upstream ships [`docs/harness/claude-code.md`](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/docs/harness/claude-code.md), which maps each Cursor name to its Claude Code form. paseo-pstack adds `docs/harness/paseo.md` beside it, which maps `Task`, `generalPurpose`, `.cursor/rules` and `/pstack:<skill>` to their Paseo forms. P1 writes the adapter.
+
+- **Layout.** `pstack/` mirrors upstream `pstack/`. Upstream's relative links then resolve unchanged. For example, `poteto-help/SKILL.md` links `../../docs/guide/01-setup.md` and `../../docs/harness/claude-code.md` ([poteto-help lines 42 and 46](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-help/SKILL.md?plain=1#L42-L46)). This project's design docs stay in `docs/`, apart from the port.
+- **What the port keeps.** Every upstream file except the two plugin manifests: the `.cursor-plugin/` folder, and [`plugin.json`](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/plugin.json), which follows the `agent-plugins.org` schema. The guide links `agents/` and `automations/`, and `poteto-help` links the pstack README, so the port keeps those too. P1 lists any other file it leaves out, with its reason. The port link check fails on a link that no longer resolves.
+- **Rules.** Each rule is a literal substitution in named files. The rules do two things. They add one line to each ported file that uses a Cursor name, pointing it to the adapter by a relative path. They add the principle index to `worker.md`. Upstream `poteto-mode/worker.md` is 11 lines and names no principle ([worker.md](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-mode/worker.md)). The ported `worker.md` names each of the 24 principle leaves by a path relative to its own folder, so an agent told the absolute path of `worker.md` can open each leaf.
+- **Pin on upstream `main`.** The sync tool and CI fail unless the pin is reachable from upstream `main`. They run `gh api repos/cursor/plugins/compare/main...<pin>`, and only the status `behind` or `identical` passes ([GitHub: compare two commits](https://docs.github.com/en/rest/commits/commits#compare-two-commits)). On 2026-12-07 the current pin gave `behind`. The [trust model](#trust-model-and-limits) says why.
+- **Sync tool.** It is the only writer of `pstack/`, except for the adapter, which a person writes. Nobody edits a ported file by hand. A rule that no longer matches upstream fails the run, so an upstream change cannot drop a rule without notice.
+- **Check.** `--check` builds `pstack/` again in a temporary folder and compares every file except the adapter with the committed folder. One byte of difference fails it.
+
+The sync tool is written in a language that runs on a stock GitHub runner and on a developer's machine with no new install. P1 chooses it.
+
+At the pin, `pstack/skills/` holds 60 skills, 24 of them principles. Every agent with `principles` on reads `pstack/skills/poteto-mode/SKILL.md` or `pstack/skills/poteto-mode/worker.md` first, so both are code owner paths.
+
+### Principle hook
+
+The plugin registers one `agent.open.before` hook. Paseo calls it each time an agent opens, for one of four reasons: `create`, `resume`, `refresh` or `import` ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L404)). The hook reads the settings, looks at the agent's labels, and adds at most one line to `appendSystemPrompt`. The [principle hook flow](#principle-hook-flow) gives the rules and the exact text.
+
+The hook finds `<abs>` from the location of its own server entry file in the installed plugin folder. This is **to be proven in P1**.
+
+### Settings and settings screen
+
+The server registers one settings document with `server.registerSettings`. `index.client.tsx` registers a settings screen with `client.addSettingsScreen`, which Paseo opens from the plugin's row under Settings, Plugins ([settings screens](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1908)). The [configuration](#configuration) section lists every setting, and the settings file for a host without the app.
+
+### Skill index and `/pstack`, planned for P2
+
+- **Skill index.** The hook adds a short list to `appendSystemPrompt`. The list gives each skill's name, its one-line summary, and the folder that holds the skills. 59 of the 60 skills set `disable-model-invocation: true`, so upstream agents start them only when the user asks. The index keeps that rule. It tells the agent that these skills run when the user asks for one.
+- **`/pstack <skill> [args]`.** A slash command in the Paseo apps. Paseo does not send a slash command's text to the agent. The command's client code calls the plugin's server instead, and the server sends the agent one message: read `<abs>/pstack/skills/<skill>/SKILL.md` and follow it, with the arguments. That a plugin's server can send that message to the current agent is **to be proven in P2**.
+
+### Panel tools and the `swarm` tool, planned for P3
+
+Upstream has two panel skills, `arena` and `interrogate`. Each runs one subagent per entry of its role's model list: `arena runners` and `interrogate reviewers` ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)). `swarm` is not a panel. It fans work out to workers on the one model of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). Upstream starts these agents with Cursor's `Task` tool and reads the models from `~/.cursor/rules/pstack-models.mdc`. In Paseo, the plugin does that work:
+
+- **Panel tools.** Agent tools for `arena` and `interrogate`. The hook attaches them to top-level agents whose labels match `panelLabels`. Child agents never get them, so a seat cannot open more seats.
+- **`swarm` tool.** An agent tool on the same agents. It opens the workers on the `swarm workers` model from `roleModels`.
+- **Seat picker.** Fills the seats from the role's list in `roleModels`, one seat per entry, as upstream does. It skips a model whose account has no quota left, and says so. `paseo usage --json` prints each account's quota ([CLI](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/cli.md?plain=1#L52)). How a plugin reads quota is **to be proven in P3**.
+- **Seats.** Child Paseo agents that the plugin opens with the caller as `parent` ([SDK agents](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/sdk/agents.md?plain=1#L88-L106)). Each one carries `paseo.parent-agent-id`, so with `principles: on` it gets the worker line. That the SDK's `parent` stamps this label is **to be proven in P3**.
+- **Report.** The tool returns one report to the caller when the seats or workers finish.
+
+## Flows
+
+### Upstream sync
+
+![Upstream sync flow: a weekly schedule compares upstream with the pin, runs the sync tool on a branch, opens the sync PR with GITHUB_TOKEN, dispatches CI on its branch, CI checks the pin and the head commit, and the review rule decides who reviews and merges](assets/sync-flow.png)
+
+1. **Schedule.** A workflow runs once a week, or by hand.
+2. **Compare.** It compares the newest commit that touches upstream `pstack/` with the pin. If they match, it stops.
+3. **Sync on a branch.** It writes the new pin to the pin file, runs the sync tool with the rules, and commits the result on a new branch.
+4. **Open the sync PR.** It opens the PR with the repository's `GITHUB_TOKEN`. The body holds a summary of the upstream diff. The repository setting "Allow GitHub Actions to create and approve pull requests" must be on ([Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository)).
+5. **Dispatch CI.** It starts the CI workflow on the PR's branch with `workflow_dispatch`. A PR that `GITHUB_TOKEN` opens creates `pull_request` runs that wait until someone with write access approves them. A `workflow_dispatch` event always creates a run ([GitHub: trigger a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)). The repository's default workflow token is read-only. On 2026-12-07, the [default workflow permissions endpoint](https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository) answered `"default_workflow_permissions": "read"`. The workflow therefore asks for `actions: write` to send the dispatch. That this permission is enough is **to be proven in P1**.
+6. **CI on the head commit.** CI checks that the pin is reachable from upstream `main`, then runs `--check`, the port link check and the hook tests. The dispatched run is the check that counts as green. That it shows as a check on the PR's head commit is **to be proven in P1**.
+7. **Review and merge**, by the review rule below.
+
+The diagram's source is [assets/sync-flow.html](assets/sync-flow.html), written by [assets/gen_sync_flow.py](assets/gen_sync_flow.py).
+
+### Review rule
+
+AGENTS.md and the README point here. This section is the one statement of the rule.
+
+- **A PR that touches a code owner path.** The code owner reviews it and merges it.
+- **A pin PR.** It is a sync PR that touches no code owner path, so it changes only the pin file and ported files outside the code owner paths. With green checks, it gets one review from an agent whose model family differs from that of every agent that pushed a commit to the PR. The reviewer reads the upstream diff and runs the checks. Then a maintainer merges it. When only the weekly workflow committed to the PR, a reviewer of any family qualifies, because `GITHUB_TOKEN` has no model family.
+
+**Code owner paths.** Every path in the repository is a code owner path except two: the ported files under `pstack/`, and the pin file. Three paths inside `pstack/` stay code owner paths, because every agent reads one of them or because a person writes it: `pstack/skills/poteto-mode/SKILL.md`, `pstack/skills/poteto-mode/worker.md`, and the adapter `pstack/docs/harness/paseo.md`. In a CODEOWNERS file the last matching pattern wins, and a pattern with no owner leaves its paths unowned ([example CODEOWNERS file](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners#example-of-a-codeowners-file)). P1's `.github/CODEOWNERS` follows this outline, with the real pin file name and owner:
+
+```text
+*                                     @<code owner>
+/pstack/
+/<pin file>
+/pstack/skills/poteto-mode/SKILL.md   @<code owner>
+/pstack/skills/poteto-mode/worker.md  @<code owner>
+/pstack/docs/harness/paseo.md         @<code owner>
+```
+
+**What the wide code owner paths change.** They tighten the rule without changing the pin PR path. The plugin code runs with the user's access, so every change to it, to the sync tool, the rules, the adapter, CI or the docs goes to the code owner. A sync PR that touches no code owner path is a pin PR, so it still gets one agent review, and then a maintainer merges it. A sync PR goes to the code owner only when upstream changed poteto-mode's `SKILL.md` or `worker.md`, or when the sync needs a change to the adapter or the rules.
+
+**Model family.** `arena` tells families apart by slug prefix, and the longest match wins: `claude-fable-*`, `claude-*` and `gemini-*`. Any other slug's family is its text before the first hyphen ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). Fable is its own family ([setup-pstack line 38](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L38)).
+
+**Enforcement.** While the repository is private on its current plan, GitHub does not enforce the rule. On 2026-12-07 the rulesets and branch protection endpoints for this repository answered `403` with "Upgrade to GitHub Pro or make this repository public to enable this feature." ([rulesets API](https://docs.github.com/en/rest/repos/rules#get-all-repository-rulesets)). Until P4, contributors follow the rule by hand. In P4, when the repository is public, a ruleset requires a PR, green checks and the code owner's review.
+
+### Principle hook flow
+
+![Principle hook flow: an agent opens, Paseo calls agent.open.before in plugin-ID order, the hook checks principles, then excludeLabels, then the paseo.parent-agent-id label, and adds the coordinator line or the worker line](assets/hook-flow.png)
+
+The hook decides in this order:
+
+1. `principles` is `off`. No line. This is the default.
+2. The agent carries a label whose key is in `excludeLabels`. No line.
+3. The agent has no `paseo.parent-agent-id` label. The coordinator line.
+4. The agent has that label. The worker line.
+
+The exact text, with `<abs>` replaced by the absolute path of the installed plugin:
+
+| Setting value and agent | Line added |
+|---|---|
+| `principles: "off"`, any agent | none |
+| `principles: "on"`, agent with a label in `excludeLabels` | none |
+| `principles: "on"`, top-level agent | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.` |
+| `principles: "on"`, child agent | `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.` |
+
+**Why `off` by default.** Upstream poteto-mode sets `disable-model-invocation: true`, so it runs only when the user asks ([SKILL.md line 4](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-mode/SKILL.md?plain=1#L4)). Installing this plugin alone does not change how your agents work. Turning `principles` on is the user's choice.
+
+**Another plugin that adds its own line.** `excludeLabels` is the supported way. The user lists that plugin's label in `excludeLabels`. Agents with the label then get no line from paseo-pstack, and the other plugin adds its own. Without an entry, both lines appear. Paseo runs `agent.open.before` hooks in plugin-ID order ([ordering](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L782-L790)), so the line of the plugin whose ID sorts first comes first. This order is the documented fallback, not an interface to build on.
+
+**When the line changes.** The hook runs at each open. A settings change reaches an agent at its next open. When a plugin with an `agent.open.before` hook starts, stops or reloads, each open agent reopens before its next prompt ([paseo-plugin skill](https://github.com/getpaseo/paseo/blob/v0.19.3/skills/paseo-plugin/SKILL.md?plain=1#L459)). Removing a line does not remove it from the conversation history ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L436)).
+
+**A child that loses its parent label.** Detaching a child removes `paseo.parent-agent-id` ([agent lifecycle](https://github.com/getpaseo/paseo/blob/v0.19.3/docs/agent-lifecycle.md?plain=1#L151)). Archiving a parent detaches a child that sits in another workspace or is open in a tab ([agent lifecycle](https://github.com/getpaseo/paseo/blob/v0.19.3/docs/agent-lifecycle.md?plain=1#L129-L134)). From its next open, such an agent counts as top-level and gets the coordinator line.
+
+The diagram's source is [assets/hook-flow.html](assets/hook-flow.html), written by [assets/gen_hook_flow.py](assets/gen_hook_flow.py).
+
+### Later steps
+
+Band 3 of the [detailed diagram](#in-detail) shows them. In P2, the skill index and `/pstack` let an agent find and run any skill. In P3, a top-level agent calls a panel tool or the `swarm` tool. The seat picker fills the seats from `roleModels` and quota, the plugin opens them as child agents, and the caller gets one report. An MCP skills server is not planned; the [roadmap](roadmap.md#not-planned) says why.
+
+## Trust model and limits
+
+- **Pin from upstream only.** GitHub serves a commit that exists only in a fork under the parent repository's name, so a pin that names `cursor/plugins` could still point to text that anyone wrote. The compare check rejects such a pin, because its status is `ahead` or `diverged`, never `behind` or `identical`.
+- **No secrets.** The repository holds no app token and no personal access token. The weekly workflow uses only the `GITHUB_TOKEN` that GitHub issues for each run.
+- **Fork PRs.** No workflow uses `pull_request_target`, which runs in the base repository's context with write access ([GitHub: `pull_request_target`](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target)). A PR from a fork runs `pull_request`. In a private repository, that run gets a read-only `GITHUB_TOKEN` and no secrets only while two Actions settings stay off: "Send write tokens to workflows from pull requests" and "Send secrets to workflows from pull requests" ([GitHub: forks of private repositories](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#enabling-workflows-for-forks-of-private-repositories)). On 2026-12-07 the repository's fork PR settings endpoint answered `send_write_tokens_to_workflows: false` and `send_secrets_and_variables: false`. P1 checks both again.
+- **Providers that may not get the line.** Paseo states: "The ACP adapter does not send system instructions to its providers. Plugin providers receive the composed prompt, but must apply it themselves." ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L436)). Paseo runs Antigravity over ACP with `agy acp` ([Antigravity](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/supported-providers/antigravity.md)), through its `antigravity-provider` plugin provider. That provider passes the composed prompt to `agy` only when `agy` reports the capability `antigravity.systemPrompt.append` ([provider.ts lines 53 to 60](https://github.com/getpaseo/paseo/blob/v0.19.3/plugins/antigravity-provider/server/provider.ts#L53-L60)). Codex needs version 0.121.0 or newer for instruction updates ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L438)). P1 opens real Claude Code, Codex and Antigravity agents and runs four checks on each. A top-level agent reads `poteto-mode/SKILL.md`. A child reads `worker.md` and then one principle leaf. An agent with an excluded label gets no line. With `principles: off`, no agent gets a line. These checks are **to be proven in P1**. A provider that does not get the line is a documented limit, not a P1 failure. P1 writes the limit here and asks the maintainer what to do about it.
+- **Skill text is instructions.** An agent follows what a skill file says. A change to a ported skill changes what agents do on every machine that installs the plugin. That is why a tool builds the port from a pinned commit, why CI checks it byte for byte, why the review rule needs a reviewer from another model family, and why the two files every agent reads first are code owner paths.
+- **The plugin is trusted code.** Like every Paseo plugin, its server code runs with your user's access ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3771)). The plugin code is a code owner path for that reason. Read it before you install it.
+- **No enforcement while private.** See the [review rule](#review-rule).
+
+## Configuration
+
+### Settings reference
+
+| Setting | Type | Default | Step | Effect |
+|---|---|---|---|---|
+| `principles` | `"off"` or `"on"` | `"off"` | P1 | `"on"` adds the coordinator line or the worker line to each agent that opens. `"off"` adds nothing. |
+| `excludeLabels` | list of label keys | `[]` | P1 | An agent that carries a label with one of these keys, whatever its value, gets no line from this plugin. |
+| `panelLabels` | list of label keys | `[]` | P3, planned | Which top-level agents get the panel tools and the `swarm` tool. Empty means every top-level agent. Child agents never get them. |
+| `roleModels` | map from each pstack role to a list of provider and model entries | pstack's defaults | P3, planned | The models of each pstack role, such as `arena runners` or `swarm workers`. Replaces the Cursor rule file that `setup-pstack` writes. |
+
+### Setting values
+
+- **The settings screen.** In the Paseo app, open Settings, Plugins, and the settings button on the paseo-pstack row. P1 builds it.
+- **The settings file, for a host without the app.** Paseo has no `paseo plugin` command that sets a plugin's settings ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3719-L3740)). Paseo keeps each settings document as JSON at `<paseo home>/plugin-settings/<plugin id>/<settings id>.json`. The folder comes from [bootstrap.ts line 727](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/bootstrap.ts#L727), the `<plugin id>` part from [runtime.ts line 1306](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/runtime.ts#L1306), and the file name from the [settings store, line 95](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L95). The file holds an object with `version` and `values` ([line 8](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L8)). The default Paseo home is `~/.paseo` ([configuration](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/configuration.md?plain=1#L15)).
+
+With the planned settings ID `settings`, a host turns the principles on with this file at `~/.paseo/plugin-settings/paseo-pstack/settings.json`:
+
+```json
+{"version": 1, "values": {"principles": "on", "excludeLabels": []}}
+```
+
+The store reads the file on each read, so the hook should see a new file at the next agent open. This is **to be proven in P1**. Removing the plugin deletes its settings, and reinstalling starts from the defaults ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2033-L2034)).
+
+### Install
+
+```bash
+paseo plugin add git:<owner>/paseo-pstack
+```
+
+While the repository is private, the daemon's host needs git access to it ([publishing](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/publishing.md?plain=1#L266-L268)). `requirements.paseo` in the manifest is the lowest Paseo version that has every API the plugin uses. P1 sets it.
