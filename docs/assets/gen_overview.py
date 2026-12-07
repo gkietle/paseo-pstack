@@ -7,7 +7,8 @@ from diagram_style import AMBER, MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1440, 650, "paseo-pstack: overview",
            "Lauren Tan's pstack skills, ported into a Paseo plugin. "
-           "Status: P1 in progress. The port and the plugin exist; the provider checks are still to run.")
+           "Status: P2 in progress. The port, the plugin, the skill index and /paseo-pstack exist; "
+           "the P2 provider checks are still to run.")
 
 # Upstream
 c.zone(40, 100, 260, 450, "Upstream", SLATE, logo="github")
@@ -38,13 +39,14 @@ c.card(350, 290, 200, 100, "Adapter and rules", [
 ], TEAL, icon="file-text")
 c.card(570, 290, 200, 100, "Port folder", [
     "pstack/ mirrors",
-    "upstream pstack/,",
-    "plus the adapter",
+    "upstream pstack/, plus",
+    "the adapter and the index",
 ], TEAL, icon="folder-tree")
 c.card(350, 430, 420, 100, "CI", [
     "on every PR: check that the pin is on upstream main,",
     "rebuild pstack/ and compare byte for byte, check every",
-    "relative link and principle path, run the hook tests",
+    "link and principle path, find leftover Cursor names,",
+    "run the hook tests",
 ], TEAL, icon="shield-check")
 
 # Paseo
@@ -70,9 +72,9 @@ c.card(1140, 300, 240, 100, "Worker", [
     "worker.md",
 ], VIOLET, icon="bot")
 c.card(880, 440, 240, 90, "Skill index", [
-    "and /pstack, which",
-    "runs one skill",
-], AMBER, icon="list", chip="P2", planned=True)
+    "and /paseo-pstack,",
+    "which runs one skill",
+], VIOLET, icon="list", chip="P2")
 c.card(1140, 440, 240, 90, "Panel and swarm tools", [
     "arena, interrogate,",
     "and the swarm tool",
@@ -94,13 +96,13 @@ c.arrow([(1140, 200), (1120, 200)], VIOLET)
 c.arrow([(990, 250), (990, 300)], VIOLET, label="coordinator line", at=(990, 275))
 c.arrow([(1090, 250), (1090, 270), (1260, 270), (1260, 300)], VIOLET,
         label="worker line", at=(1260, 270))
-c.arrow([(950, 440), (950, 400)], AMBER, dashed=True, label="lists skills", at=(950, 420))
+c.arrow([(950, 440), (950, 400)], VIOLET, label="lists skills", at=(950, 420))
 c.arrow([(1040, 400), (1040, 420), (1180, 420), (1180, 440)], AMBER, dashed=True,
         label="calls", at=(1110, 420))
 c.arrow([(1310, 440), (1310, 400)], AMBER, dashed=True, label="opens seats and workers", at=(1310, 420))
 
 c.legend(40, 620, [("arrow", TEAL, "P1: port and CI"), ("arrow", SLATE, "P1: install from git"),
-                   ("arrow", VIOLET, "P1: hook and settings"),
+                   ("arrow", VIOLET, "P1 and P2: hook, settings, skills"),
                    ("planned", AMBER, "planned step"), ("dashed", AMBER, "planned flow")])
 
 c.write("overview", "gen_overview.py")

@@ -7,7 +7,7 @@ from diagram_style import AMBER, CRIMSON, MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1600, 1400, "paseo-pstack in detail",
            "Band 1 is the repository, built in P1. Band 2 is the plugin on your machine, "
-           "built in P1. Band 3 holds the steps planned for P2 and P3.")
+           "built in P1. Band 3 holds P2, built, and the steps planned for P3.")
 
 # Band 1: the port
 c.zone(40, 100, 1520, 420, "1. Port: upstream to the port folder", TEAL, logo="github")
@@ -47,6 +47,7 @@ c.card(1020, 150, 270, 260, "Port folder pstack/", [
     "",
     "skills/<name>/SKILL.md",
     "docs/guide/, docs/harness/",
+    "skill-index.md, by the sync tool",
     "",
     "code owner paths inside it:",
     "  skills/poteto-mode/SKILL.md",
@@ -57,7 +58,7 @@ c.card(1020, 150, 270, 260, "Port folder pstack/", [
 c.card(1330, 150, 210, 110, "CI", [
     "on every PR: pin on upstream",
     "main, sync check, port",
-    "link check, hook tests",
+    "lint, hook tests",
 ], TEAL, icon="shield-check", chip="CODE OWNER")
 c.card(1330, 280, 210, 130, "Weekly sync", [
     "writes the new pin,",
@@ -152,16 +153,18 @@ c.arrow([(1300, 805), (1330, 805)], SLATE)
 c.arrow([(555, 850), (555, 835)], SLATE, dashed=True)
 
 # Band 3: later steps
-c.zone(40, 980, 1520, 360, "3. Later steps, planned", AMBER, icon="list")
+c.zone(40, 980, 1520, 360, "3. P2 built, P3 planned", AMBER, icon="list")
 c.card(60, 1030, 300, 120, "Skill index", [
-    "appendSystemPrompt lists each",
-    "skill and its one-line summary",
-    "and the folder it lives in",
-], AMBER, icon="list", chip="P2", planned=True)
-c.card(60, 1170, 300, 90, "/pstack <skill>", [
+    "pstack/skill-index.md, written by",
+    "the sync tool: each skill, its",
+    "summary and its path; the principle",
+    "line names the file",
+], VIOLET, icon="list", chip="P2")
+c.card(60, 1170, 300, 105, "/paseo-pstack <skill>", [
     "a slash command in the Paseo apps;",
-    "tells the agent to read that skill",
-], AMBER, icon="terminal", chip="P2", planned=True)
+    "the plugin's server tells the agent",
+    "to read and follow that skill",
+], VIOLET, icon="terminal", chip="P2")
 c.card(400, 1030, 300, 115, "Panel tools", [
     "arena and interrogate as agent",
     "tools on top-level agents that",

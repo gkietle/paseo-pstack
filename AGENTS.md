@@ -6,7 +6,7 @@ Rules for agents and people who work on this repository.
 
 An unofficial Paseo plugin that ports Lauren Tan's pstack skills from `cursor/plugins` folder `pstack/`. It is not affiliated with Lauren Tan or with Cursor. It uses only pstack's concepts: coordinator, worker, panel. The [README](README.md) and [architecture](docs/architecture.md) describe it.
 
-Status: P1 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, and CI for both exist. The P1 checks that open Claude Code, Codex and Antigravity agents are still to run.
+Status: P2 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, and CI for both exist. The P2 checks that open Claude Code, Codex and Antigravity agents are still to run.
 
 ## Layout
 
@@ -15,12 +15,13 @@ Status: P1 in progress. The port, the sync tool, the weekly sync, the plugin wit
 | `README.md`, `AGENTS.md` | What the repository is; these rules | P0, exists |
 | `docs/` | Architecture, glossary, roadmap | P0, exists |
 | `docs/assets/` | Diagram generators, their style module, the generated HTML and PNG files, icons and logos | P0, exists |
-| `paseo-plugin.json`, `index.server.ts` | The plugin manifest, and its server entry with the principle hook and the settings | P1, exists |
-| `server/`, `shared/settings.ts` | The hook's line rules, how it finds its installed folder, and the settings definition | P1, exists |
-| `index.client.tsx`, `client/` | The settings screen | P1, exists |
+| `paseo-plugin.json`, `index.server.ts` | The plugin manifest, and its server entry with the principle hook, the settings and the `run-skill` RPC | P1, exists; the RPC P2 |
+| `server/`, `shared/` | The hook's line rules, how it finds its installed folder, the settings definition, and `/paseo-pstack`'s RPC contract and server side | P1, exists; `run-skill.ts` P2 |
+| `index.client.tsx`, `client/` | The settings screen, and the `/paseo-pstack` slash command | P1, exists; the command P2 |
 | `package.json`, `tsconfig.json`, `test/` | The plugin's build setup, its node tests, the SDK floor typecheck and the ordering test plugin | P1, exists |
-| `pstack/` | The port, a mirror of upstream `pstack/` without its two plugin manifests. Written only by the sync tool, except the adapter. | P1, exists |
+| `pstack/` | The port, a mirror of upstream `pstack/` without its two plugin manifests. Written only by the sync tool, except the adapter. The sync tool also writes the skill index. | P1, exists |
 | `pstack/docs/harness/paseo.md` | The Paseo adapter, written by hand | P1, exists |
+| `pstack/skill-index.md` | The skill index, written by the sync tool from the ported skill folders | P2, exists |
 | `pstack.pin` | The pin file: the pinned upstream commit, which must be reachable from upstream `main` | P1, exists |
 | `sync/rules.toml` | The rules file: the substitution rules | P1, exists |
 | `sync/pstack_sync.py`, `sync/test_pstack_sync.py` | The sync tool and its tests, in Python 3.11 or newer with the standard library only | P1, exists |
@@ -44,7 +45,11 @@ The sync tool needs Python 3.11 or newer, `git`, and network access to GitHub. I
 
 The weekly workflow does steps 1 and 4 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run step 2 itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does step 2 and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
 
-A rule that stops matching upstream fails the run. Fix the rule; never skip it. When the lint reports a file that uses a Cursor name with no adapter row, add the row to the adapter.
+A rule that stops matching upstream fails the run. Fix the rule; never skip it.
+
+The build rewrites `pstack/skill-index.md` from the skill folders it ports, so a new or removed upstream skill needs no change here. A front matter value the reader cannot parse fails the build and names the file and the key.
+
+The lint prints one line per use of a Cursor name with no cover: `FAIL <file>:<line>: <term>: <reason>`. When the reason is that the adapter has no row for the term, add a row to the adapter whose text contains the term, then run `build`. A `.cursor/` path is keyed by its first segment, so a new segment such as `.cursor/hooks.json` needs its own row. When the Cursor text must go from the port instead, a `[[replace]]` rule that rewrites it also covers it. The [term list](docs/architecture.md#leftover-cursor-terms) gives each term and its row.
 
 **The check that counts on a sync PR.** The weekly workflow opens its PR with `GITHUB_TOKEN`, so the PR's `pull_request` run of `ci-port` waits for someone with write access to approve it. That waiting run does not count. The workflow then starts `ci-port` and `ci-plugin` on the PR's branch with `workflow_dispatch`. Those runs, on the PR's head commit, are the checks that count.
 
@@ -77,7 +82,7 @@ The generators use the Python standard library only. Running them twice leaves t
 
 ## Not built yet
 
-- The rest of P1: the checks that open Claude Code, Codex and Antigravity agents.
-- P2: the skill index and `/pstack`.
+- The rest of P1: two Codex checks that stopped on the usage limit.
+- The rest of P2: the checks that open Claude Code, Codex and Antigravity agents for `/paseo-pstack` and the skill index.
 - P3: the panel tools, the `swarm` tool, `panelLabels` and `roleModels`.
 - P4: the public release.
