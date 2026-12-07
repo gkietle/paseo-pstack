@@ -450,9 +450,11 @@ def decode(path: str, data: bytes) -> str:
 
 # The reader accepts the front matter forms that the 60 skills at the pin use,
 # and no other. It reads each one as PyYAML does. Anything else fails the
-# build, so a new upstream form fails the sync PR's CI instead of writing a
-# wrong entry.
-KEY_LINE = re.compile(r"([A-Za-z0-9_-]+): (\S.*)")
+# build with the file, the line and the form, so a new upstream form fails the
+# sync PR's CI instead of writing a wrong entry. The check order decides which
+# message a file gets.
+KEY_LINE = re.compile(r"([A-Za-z0-9_-]+):(?: (.*))?")
+KEY_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 # One line in double quotes, with \" as its only escape.
 DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\")*)"')
 # One plain line: starts with a letter and holds a space, so YAML cannot read
@@ -460,85 +462,148 @@ DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\")*)"')
 PLAIN = re.compile(r"[A-Za-z](?!.*: )(?!.*[ \t]#)[^\t]* [^\t]*(?<!:)")
 FOLDED = ">-"
 FOLDED_LINE = re.compile(r"( +)\S.*")
-USER_ONLY = "disable-model-invocation: true"
+# A plain value that starts with one of these is not plain text in YAML.
+INDICATORS = "-?:,[]{}#&*!%@`"
 # The index reads no other key, but its value must still be YAML that parses:
 # one plain word, or a flow list of double-quoted strings.
 OTHER_VALUE = re.compile(r'[A-Za-z][\w-]*|\[("(?:[^"\\]|\\")*"(, "(?:[^"\\]|\\")*")*)?\]')
 
 
-INDEX_KEYS = ("description", "disable-model-invocation")
+def front_matter_error(path: str, number: int, cause: str) -> SyncError:
+    return SyncError(f"{path}:{number}: front matter: {cause}")
 
 
-def unreadable(path: str, key: str) -> SyncError:
-    return SyncError(f"{path}: cannot read the front matter value of {key}")
+def description_text(path: str, number: int, value: str) -> str:
+    """A one-line description value, read as PyYAML reads it."""
+    first = value[:1]
+    if first == '"':
+        quoted = DOUBLE_QUOTED.fullmatch(value)
+        if not quoted:
+            raise front_matter_error(
+                path, number, 'description in double quotes must be one line with \\" as its '
+                "only escape and nothing after the closing quote",
+            )
+        return quoted.group(1).replace('\\"', '"')
+    if first in (">", "|"):
+        raise front_matter_error(
+            path, number, f"description block header {value}; only >- is accepted"
+        )
+    if first == "'":
+        raise front_matter_error(
+            path, number, "description in single quotes; the reader takes double quotes only"
+        )
+    if first in INDICATORS:
+        raise front_matter_error(
+            path, number, f"description starts with the YAML indicator {first}"
+        )
+    if not PLAIN.fullmatch(value.rstrip(" ")):
+        raise front_matter_error(
+            path, number, 'description plain value must start with a letter, hold a space, '
+            'and have no ": ", no " #" and no ":" at its end',
+        )
+    return value
 
 
-def front_matter(path: str, text: str) -> dict[str, list[str]]:
-    """The front matter's lines, grouped by key: the key line, then its
-    continuation lines. Fails unless the file starts with a `---` line, has a
-    closing `---` line, has LF line endings and printable lines (no tab), each
-    key line is `key: value` at column 0, each key appears once, only
-    description spans lines, and each other key has a value OTHER_VALUE
-    matches."""
-    front = FRONT_MATTER.match(text)
-    if not front or "\r" in front.group(0):
-        raise unreadable(path, "description")
-    groups: dict[str, list[str]] = {}
-    key = None
-    for line in front.group(0).split("\n")[1:-2]:
-        match = KEY_LINE.fullmatch(line) if line.isprintable() else None
-        if match:
-            key = match.group(1)
-            if key in groups or (
-                key not in INDEX_KEYS and not OTHER_VALUE.fullmatch(match.group(2))
-            ):
-                raise unreadable(path, key)
-            groups[key] = [line]
-        elif key == "description" and line[:1] == " " and line.isprintable():
-            groups[key].append(line)
-        else:
-            named = re.match(r"([A-Za-z0-9_-]+):", line)
-            raise unreadable(path, named.group(1) if named else key or "description")
-    return groups
-
-
-def description_value(path: str, lines: list[str]) -> str:
-    """The description, folded to one line."""
-    value = lines[0].removeprefix("description: ")
-    more = lines[1:]
-    quoted = DOUBLE_QUOTED.fullmatch(value)
-    if quoted and not more:
-        text = quoted.group(1).replace('\\"', '"')
-    elif PLAIN.fullmatch(value.rstrip(" ")) and not more:
-        text = value
-    elif value == FOLDED and more:
-        folded = [FOLDED_LINE.fullmatch(line) for line in more]
-        if None in folded or len({match.group(1) for match in folded if match}) != 1:
-            raise unreadable(path, "description")
-        text = " ".join(more)
-    else:
-        raise unreadable(path, "description")
-    text = " ".join(text.split())
-    if not text:
-        raise unreadable(path, "description")
-    return text
+def read_front_matter(path: str, text: str) -> tuple[str, bool]:
+    """The description folded to one line, and whether the skill is user only.
+    Line 1 is the opening `---` line."""
+    if text.startswith("\ufeff"):
+        raise front_matter_error(path, 1, "the file starts with a byte order mark")
+    lines = text.split("\n")
+    fences = ("---", "---\r")
+    if lines[0] not in fences:
+        raise front_matter_error(path, 1, "the file does not start with a --- line")
+    # A closing line needs a newline after it, so it is never the last item.
+    closing = next((i for i in range(1, len(lines) - 1) if lines[i] in fences), None)
+    if closing is None:
+        raise front_matter_error(path, 1, "no closing --- line")
+    for index in range(closing + 1):
+        if lines[index].endswith("\r"):
+            raise front_matter_error(
+                path, index + 1, "CRLF line ending; the reader takes LF line endings only"
+            )
+    seen: set[str] = set()
+    description: str | None = None
+    description_number = 1
+    block: list[tuple[int, str]] | None = None
+    in_block = False
+    user_only = False
+    for index in range(1, closing):
+        number, line = index + 1, lines[index]
+        if not line:
+            raise front_matter_error(path, number, "blank line")
+        unprintable = next((char for char in line if not char.isprintable()), None)
+        if unprintable:
+            raise front_matter_error(
+                path, number, f"unprintable character U+{ord(unprintable):04X}"
+            )
+        if in_block and line.startswith(" "):
+            block.append((number, line))
+            continue
+        in_block = False
+        if line.lstrip(" ").startswith("#"):
+            raise front_matter_error(path, number, "comment line")
+        if line.startswith(" "):
+            raise front_matter_error(
+                path, number, "indented line; only a >- description continues on the next line"
+            )
+        match = KEY_LINE.fullmatch(line)
+        if not match:
+            raise front_matter_error(path, number, "not a key: value line")
+        key, value = match.group(1), match.group(2) or ""
+        if not KEY_NAME.fullmatch(key):
+            raise front_matter_error(path, number, f"key {key} does not start with a letter")
+        if not value.strip(" "):
+            raise front_matter_error(path, number, f"{key} has no value on its line")
+        if value.startswith(" "):
+            raise front_matter_error(
+                path, number, f"{key} has more than one space after its colon"
+            )
+        if key in seen:
+            raise front_matter_error(path, number, f"{key} appears twice")
+        seen.add(key)
+        if key == "disable-model-invocation":
+            if value != "true":
+                raise front_matter_error(
+                    path, number, f"disable-model-invocation is {value}; it must be true or absent"
+                )
+            user_only = True
+        elif key == "description":
+            description_number = number
+            if value == FOLDED:
+                block, in_block = [], True
+            else:
+                description = description_text(path, number, value)
+        elif not OTHER_VALUE.fullmatch(value):
+            raise front_matter_error(
+                path, number, f"{key} is not one plain word or a flow list of double-quoted strings"
+            )
+    if "description" not in seen:
+        raise front_matter_error(path, 1, "no description")
+    if block is not None:
+        if not block:
+            raise front_matter_error(path, description_number, "description >- block has no lines")
+        # FOLDED_LINE gives a line of spaces only no indentation.
+        indents = [FOLDED_LINE.fullmatch(line) for _, line in block]
+        widths = [match.group(1) if match else None for match in indents]
+        for (number, _), width in zip(block, widths):
+            if width != widths[0]:
+                raise front_matter_error(
+                    path, number, "description >- block lines do not share one indentation"
+                )
+        description = " ".join(line for _, line in block)
+    description = " ".join(description.split())
+    if not description:
+        raise front_matter_error(path, description_number, "description is empty")
+    return description, user_only
 
 
 def skill_entries(texts: dict[str, str], skills: frozenset[str]) -> list[SkillEntry]:
     entries = []
     for name in sorted(skills):
         path = f"skills/{name}/SKILL.md"
-        groups = front_matter(path, texts[path])
-        if "description" not in groups:
-            raise unreadable(path, "description")
-        flag = groups.get("disable-model-invocation")
-        if flag not in (None, [USER_ONLY]):
-            raise unreadable(path, "disable-model-invocation")
-        entries.append(SkillEntry(
-            name=name,
-            description=description_value(path, groups["description"]),
-            user_only=flag is not None,
-        ))
+        description, user_only = read_front_matter(path, texts[path])
+        entries.append(SkillEntry(name=name, description=description, user_only=user_only))
     return entries
 
 
