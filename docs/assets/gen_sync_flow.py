@@ -31,8 +31,8 @@ c.card(320, 140, 230, 90, "Compare", [
 c.decision(660, 185, 70, 42, ["pstack/", "moved?"], TEAL)
 c.outcome(600, 245, 120, 40, ["Stop"], SLATE)
 c.card(790, 140, 300, 90, "Sync on a branch", [
-    "run the sync tool with the new pin",
-    "and the rules; commit the result",
+    "write the new pin to the pin file, run",
+    "the sync tool, commit the result",
 ], TEAL, icon="refresh-cw")
 
 # Pin PR and CI, read right to left
@@ -46,7 +46,7 @@ c.card(440, 350, 300, 90, "Dispatch CI", [
 ], TEAL, icon="terminal")
 c.card(70, 350, 320, 90, "CI on the head commit", [
     "sync --check rebuilds and compares",
-    "byte for byte; leaf paths; hook tests",
+    "byte for byte; port link check; hook tests",
 ], TEAL, icon="shield-check")
 c.card(1120, 340, 220, 110, "Why the dispatch", [
     "a PR opened with GITHUB_TOKEN",
@@ -56,17 +56,20 @@ c.card(1120, 340, 220, 110, "Why the dispatch", [
 ], SLATE)
 
 # Review and merge
-c.decision(230, 560, 120, 46, ["touches a", "CODEOWNERS path?"], CRIMSON)
-c.card(430, 515, 320, 90, "Review by another model family", [
-    "an agent of a different family from",
-    "the PR's author reads the diff, runs it",
+c.decision(230, 560, 120, 46, ["touches a code", "owner path?"], CRIMSON)
+c.card(430, 515, 320, 100, "Review by another model family", [
+    "an agent whose family differs from every",
+    "agent that pushed a commit; any family if",
+    "only the workflow committed",
 ], CRIMSON, icon="bot")
-c.card(800, 515, 260, 90, "A maintainer merges", [
+c.card(800, 515, 260, 100, "A maintainer merges", [
     "after the review passes",
     "and the checks are green",
 ], CRIMSON, icon="user-round")
-c.card(110, 645, 240, 80, "The code owner", [
-    "reviews and merges",
+c.card(110, 640, 380, 88, "The code owner reviews and merges", [
+    "for example when upstream changed",
+    "poteto-mode's SKILL.md or worker.md, or",
+    "the sync needs an adapter or rules change",
 ], CRIMSON, icon="user-round")
 c.card(1110, 495, 230, 225, "Trust", [
     "no secret in the repository:",
@@ -76,8 +79,8 @@ c.card(1110, 495, 230, 225, "Trust", [
     "no workflow uses",
     "pull_request_target",
     "",
-    "a fork PR runs pull_request",
-    "with a read-only token",
+    "a fork PR gets a read-only token",
+    "while two fork settings stay off",
 ], SLATE, icon="shield-check")
 
 # Arrows
@@ -92,7 +95,7 @@ c.arrow([(440, 395), (390, 395)], TEAL)
 c.arrow([(230, 440), (230, 514)], TEAL, label="green", at=(230, 492))
 c.arrow([(350, 560), (430, 560)], CRIMSON, label="no", at=(390, 560))
 c.arrow([(750, 560), (800, 560)], CRIMSON)
-c.arrow([(230, 606), (230, 645)], CRIMSON, label="yes", at=(258, 625))
+c.arrow([(230, 606), (230, 640)], CRIMSON, label="yes", at=(258, 625))
 
 for n, (x, y) in enumerate([(70, 140), (320, 140), (790, 140), (790, 350), (440, 350),
                              (70, 350), (430, 515), (800, 515)], start=1):

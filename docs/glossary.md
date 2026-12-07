@@ -1,6 +1,6 @@
 # Glossary
 
-Each term has one meaning across these documents. Paseo terms come first, then pstack's terms, then the terms of this project.
+Paseo terms come first, then pstack's terms, then the terms of this project.
 
 ## Paseo terms
 
@@ -18,7 +18,7 @@ Each term has one meaning across these documents. Paseo terms come first, then p
 
 **Hook.** A plugin function that Paseo calls at a fixed point in the life of an agent, a workspace or a worktree. This plugin uses one hook, `agent.open.before`.
 
-**`agent.open.before`.** The hook that Paseo calls each time an agent opens: when it is created, resumed, refreshed or imported. It may change only the launch's environment, `appendSystemPrompt`, tools, MCP servers and launch wrap ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L360-L366)).
+**`agent.open.before`.** The hook that Paseo calls each time an agent opens. The request gives one of four reasons: `create`, `resume`, `refresh` or `import` ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L404)). The hook may change only the launch's environment, `appendSystemPrompt`, tools, MCP servers and launch wrap ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L360-L366)).
 
 **Label.** A string key and string value attached to an agent, used for filtering and tagging. Hooks can read an agent's labels.
 
@@ -28,9 +28,13 @@ Each term has one meaning across these documents. Paseo terms come first, then p
 
 **Provider.** A coding tool that Paseo runs, such as Claude Code, Codex or Antigravity. Paseo runs Antigravity through its `agy` command over ACP ([Antigravity](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/supported-providers/antigravity.md)).
 
+**Plugin provider.** A provider that a plugin adds. Paseo hands it the composed prompt, and the provider must apply it itself ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L436)). Paseo's Antigravity provider is the bundled plugin provider `antigravity-provider`. It passes the prompt to `agy` only when `agy` reports the capability `antigravity.systemPrompt.append` ([provider.ts lines 53 to 60](https://github.com/getpaseo/paseo/blob/v0.19.3/plugins/antigravity-provider/server/provider.ts#L53-L60)).
+
 **ACP.** The Agent Client Protocol, which Paseo uses to talk to some providers. Paseo's ACP adapter does not pass system instructions to its providers ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L436)).
 
-**Settings document.** A JSON document that a plugin defines with `defineSettings` and reads in its server code. Paseo stores it on the daemon's host and keeps it through restarts, reloads and updates. Removing the plugin deletes it ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1955-L2034)).
+**Settings document.** A JSON document that a plugin defines with `defineSettings`, registers with `server.registerSettings` and reads in its server code. Paseo stores it on the daemon's host and keeps it through restarts, reloads and updates. Removing the plugin deletes it ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1955-L2034)).
+
+**Settings screen.** A screen that a plugin's client code registers with `client.addSettingsScreen`. Paseo opens it from the plugin's row under Settings, Plugins ([settings screens](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1908)).
 
 **Slash command.** A command that a plugin registers in the Paseo apps. The user types `/name args` in the message box, and the text is not sent to the agent ([slash commands](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2637-L2640)).
 
@@ -46,34 +50,44 @@ Each term has one meaning across these documents. Paseo terms come first, then p
 
 **poteto-mode.** The skill that sets pstack's way of working: its principles, how to use subagents, and how to write the reply. Its `SKILL.md` holds the Principles index.
 
-**Principle.** One of the 24 `principle-*` skills. Each is a short leaf file that poteto-mode's Principles index links to.
+**Principle.** One of the 24 `principle-*` skills, each a short leaf file. poteto-mode's Principles index names each one but does not link it. Line 33 gives the naming rule, `principle-<title>`, and line 11 says that bundled skills live at `../<name>/SKILL.md` from poteto-mode's `SKILL.md` ([poteto-mode/SKILL.md](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-mode/SKILL.md?plain=1#L11-L33)).
 
 **Coordinator.** The agent that runs a task and starts other agents for parts of it. In this plugin, a top-level agent.
 
 **Worker.** An agent that a coordinator started for one part of a task. It reads `poteto-mode/worker.md`, the short rule set for workers. In this plugin, a child agent.
 
-**Panel.** Several agents on different models that work on the same question at once. pstack's panel skills are `arena`, `interrogate` and `swarm`.
+**Panel.** Several agents that work on the same question at once, one per entry of a role's model list. pstack's panel skills are `arena` and `interrogate`. Their roles are `arena runners` and `interrogate reviewers`, and `arena cross-judge pool` is also a list ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)).
 
-**Seat.** One agent in a panel. The `arena` skill picks one model family per seat ([arena/SKILL.md line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)).
+**swarm.** A pstack skill that fans work out to workers on the one model of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). It is not a panel.
 
-**Model family.** The group a model belongs to by its maker and line, such as Claude, GPT or Gemini. `arena` names how to tell families apart in the same line 17.
+**Seat.** One agent in a panel. A panel runs one seat per entry of its role's list. `arena` may repeat one model when the work depends on output volume more than on judgment ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)).
+
+**Model family.** The group a model slug belongs to. `arena` tells families apart by slug prefix, and the longest match wins: `claude-fable-*`, `claude-*` and `gemini-*`, after dropping a leading `cursor-`. Any other slug's family is its text before the first hyphen ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). Fable is its own family ([setup-pstack line 38](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L38)). The review rule uses this definition.
 
 **Role.** A kind of work that pstack assigns a model to, such as `bug-fix`, `judgment and prose` or `arena runners`. The `setup-pstack` skill writes one line per role into a Cursor rule file ([setup-pstack/SKILL.md lines 59 to 67](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L59-L67)).
 
 ## Project terms
 
+**PR.** A GitHub pull request.
+
 **Pin.** The upstream commit of `cursor/plugins` that the port is built from. Today it is `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`, pstack 0.15.51.
 
-**Rules file.** The list of substitutions that the sync tool applies to upstream files. A rule that matches nothing fails the run.
+**Pin file.** The file that holds the pin, and nothing else. It is not a code owner path.
 
-**Sync tool.** The program that builds the ported skills tree from upstream at the pin and the rules file. With `--check`, it rebuilds the tree in a temporary folder and compares it with the committed tree byte for byte.
+**Port folder.** The `pstack/` folder of this repository. It mirrors upstream `pstack/`, with `skills/` and `docs/`, so upstream's relative links resolve unchanged.
 
-**Ported skills tree.** The `skills/` folder of this repository, one folder per skill, as the sync tool writes it.
+**Paseo adapter.** `pstack/docs/harness/paseo.md`, the one hand-written file in the port folder. It maps the Cursor names in the skills to their Paseo forms, on the pattern of upstream's [`docs/harness/claude-code.md`](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/docs/harness/claude-code.md).
 
-**Pin PR.** A pull request that moves the pin and commits the tree the sync tool builds from the new pin.
+**Rules file.** The few substitutions that the sync tool applies to upstream files. They point a ported file to the adapter and add the principle index to `worker.md`. A rule that matches nothing fails the run.
 
-**Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first.
+**Sync tool.** The program that builds the port folder from upstream at the pin and the rules file. With `--check`, it rebuilds the folder in a temporary folder and compares every file except the adapter with the committed folder, byte for byte.
 
-**`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/skills/`.
+**Port link check.** A CI test that every relative link in the port folder, and every principle path in the ported `worker.md`, names a file that exists.
 
-**Code owner path.** A path listed in `.github/CODEOWNERS`. A pull request that touches one needs the code owner's review and merge.
+**Pin PR.** A PR that changes only the pin file and ported files outside the code owner paths.
+
+**Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first. A top-level agent gets the coordinator line, and a child agent gets the worker line.
+
+**`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/pstack/skills/`.
+
+**Code owner path.** A path that `.github/CODEOWNERS` gives an owner. Every path is one except the ported files under `pstack/` and the pin file. A PR that touches one needs the code owner's review and merge.

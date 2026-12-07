@@ -6,15 +6,15 @@ An unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that ports Laure
 
 ## What it does
 
-- **Ports the skills.** A sync tool builds the `skills/` tree from upstream `cursor/plugins` folder `pstack/` at a pinned commit and a file of substitution rules. CI rebuilds the tree on every pull request and fails if one byte differs.
-- **Adds one principle line, if you ask.** With the setting `principles` on, each agent that opens gets one line: a top-level agent is told to read `poteto-mode/SKILL.md`, and a child agent is told to read `poteto-mode/worker.md`. The setting is off by default.
-- **Later steps.** A skill index with a `/pstack` command, then panel tools for `arena`, `interrogate` and `swarm`.
+- **Ports the skills.** A sync tool builds the `pstack/` folder from upstream `cursor/plugins` folder `pstack/` at a pinned commit. A Paseo adapter file maps the Cursor names in the skills, and a short rules file adds the few lines the port needs. CI rebuilds the folder on every PR and fails if one byte differs.
+- **Adds one principle line, if you ask.** With the setting `principles` on, each agent that opens gets one line. The coordinator line tells a top-level agent to read `poteto-mode/SKILL.md`. The worker line tells a child agent to read `poteto-mode/worker.md`. The setting is off by default.
+- **Later steps.** A skill index with a `/pstack` command, then panel tools for `arena` and `interrogate` and a fan-out tool for `swarm`.
 
-It uses only pstack's own concepts: a coordinator starts workers, and a panel runs several agents on different models at once.
+It uses only pstack's own concepts. A coordinator starts workers, and a panel runs several agents on one question at once.
 
 ## How it works
 
-![Overview: upstream pstack at a pinned commit, this repository with the rules file, the sync tool, the ported skills tree, CI and the weekly sync, and the plugin in the Paseo daemon with the principle hook, settings, coordinator and worker agents, and the planned skill index and panel tools](docs/assets/overview.png)
+![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, and the planned skill index and panel tools](docs/assets/overview.png)
 
 The [architecture](docs/architecture.md) explains each part and flow.
 
@@ -26,15 +26,14 @@ The [architecture](docs/architecture.md) explains each part and flow.
 |---|---|
 | `principles: "off"`, the default | none |
 | `principles: "on"`, agent with a label listed in `excludeLabels` | none |
-| `principles: "on"`, top-level agent | `Read <abs>/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.` |
-| `principles: "on"`, child agent | `Read <abs>/skills/poteto-mode/worker.md before anything else.` |
+| `principles: "on"`, top-level agent | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.` |
+| `principles: "on"`, child agent | `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.` |
 
 Another plugin that adds its own line asks you to list its label in `excludeLabels`. Without that entry, both lines appear in plugin-ID order. The [hook flow](docs/architecture.md#principle-hook-flow) gives the details.
 
 ## Review rule
 
-- A pin-only pull request with green checks that touches no code owner path gets one review from an agent of a different model family from its author. Then a maintainer merges.
-- A pull request that touches a code owner path needs the code owner's review and merge.
+The [architecture](docs/architecture.md#review-rule) states the review rule and the code owner paths.
 
 ## Documentation
 
@@ -48,4 +47,4 @@ Another plugin that adds its own line asks you to list its label in `excludeLabe
 
 ## License
 
-P1 adds the license: MIT for the whole repository, keeping Lauren Tan's copyright on the upstream skills, with a `NOTICE` that says what came from upstream and at which commit.
+P1 adds the license. The whole repository is under MIT and keeps Lauren Tan's copyright on the upstream skills. A `NOTICE` file says what came from upstream and at which commit.
