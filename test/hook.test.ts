@@ -285,6 +285,43 @@ describe("excludeLabels", () => {
   });
 });
 
+describe("agents that Paseo opens for itself", () => {
+  // Paseo opens these through its structured-output call with `internal: true` and no labels. The
+  // hook payload has no `internal` field, so the hook sees a title and empty labels. This pins
+  // today's line: a helper agent gets the coordinator line, and a child agent the worker line.
+  const helperTitles = ["Commit generator", "PR generator", "Branch name generator"];
+
+  for (const title of helperTitles) {
+    it(`gives the "${title}" agent the coordinator line`, async () => {
+      const directory = install("a");
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const open = startPlugin({ principles: "on" });
+      assert.deepEqual((await open({}, { title })).appendSystemPrompt, [
+        "line from a plugin that sorts first",
+        coordinatorLine(path.join(directory, "pstack")),
+      ]);
+    });
+  }
+
+  it("gives a child agent the worker line, whatever its title", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({ "paseo.parent-agent-id": "p" }, { title: "Commit generator" })).appendSystemPrompt, [
+      "line from a plugin that sorts first",
+      workerLine(path.join(directory, "pstack")),
+    ]);
+  });
+
+  it("gives a helper agent no line when principles is off", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const open = startPlugin({});
+    for (const title of helperTitles) {
+      assert.deepEqual((await open({}, { title })).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    }
+  });
+});
+
 describe("finding the installed folder in config.json", () => {
   it("adds no line and logs when no entry is this plugin", async (t) => {
     writeConfig({ other: { path: install("a", "other-plugin") } });
