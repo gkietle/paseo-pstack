@@ -8,7 +8,7 @@ from diagram_style import MUTED, SLATE, TEAL, VIOLET, Canvas
 c = Canvas(1440, 650, "paseo-pstack: overview",
            "Lauren Tan's pstack skills, ported into a Paseo plugin. "
            "Status: P3 in progress. The port, the plugin, the skill index, /paseo-pstack and "
-           "roleModels exist; P3's provider runs are to be proven.")
+           "roleModels exist. P3's Claude Code and Antigravity runs passed; the Codex runs are still to be proven.")
 
 # Upstream
 c.zone(40, 100, 260, 450, "Upstream", SLATE, logo="github")
