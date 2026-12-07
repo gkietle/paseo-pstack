@@ -9,6 +9,7 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -26,8 +27,11 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 const portSource = path.join(repoRoot, "pstack");
 
 const indexSentence = (root: string) => `The pstack skills are listed in ${root}/skill-index.md.`;
+const roleModelsFile = () => path.join(paseoHome, "plugin-data", "paseo-pstack", "role-models.md");
 const coordinatorLine = (root: string) =>
-  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)}`;
+  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)} ` +
+  `Enter poteto-mode. The models of each pstack role are in ${roleModelsFile()}. ` +
+  "Open each child agent with `create_agent` on the provider, model and thinking level that its role's entry names, never with your harness's own subagent.";
 const workerLine = (root: string) =>
   `Read ${root}/skills/poteto-mode/worker.md before anything else. ${indexSentence(root)}`;
 
@@ -49,8 +53,11 @@ function recordingPaseo() {
   return { sent, paseo };
 }
 
-/** A server context with the registrations the plugin uses, backed by a settings value. */
-function startPlugin(storedValues: unknown) {
+/**
+ * A server context with the registrations the plugin uses, backed by a settings value. `readStored`
+ * stands in for the stored document when a test needs to change it or delay a read.
+ */
+function startPlugin(storedValues: unknown, readStored: () => Promise<unknown> = async () => storedValues) {
   let openHook: OpenHandler | undefined;
   let runSkillHandler: RunSkillHandler | undefined;
   const server: PstackServer = {
@@ -58,11 +65,12 @@ function startPlugin(storedValues: unknown) {
       return {
         // Paseo parses the stored document with the schema; an unparseable one reads as invalid.
         async read(): Promise<PluginSettingsState<typeof pstackSettings.schema>> {
-          if (storedValues instanceof Error) throw storedValues;
-          const parsed = pstackSettings.schema.safeParse(storedValues);
+          const stored = await readStored();
+          if (stored instanceof Error) throw stored;
+          const parsed = pstackSettings.schema.safeParse(stored);
           return parsed.success
             ? { status: "ready", revision: "1", values: parsed.data }
-            : { status: "invalid", revision: "1", error: "stored settings do not match the schema" };
+            : { status: "invalid", revision: "1", error: parsed.error.issues.map((issue) => issue.message).join("\n") };
         },
         subscribe: () => () => {},
       };
@@ -400,21 +408,123 @@ describe("failures never block an open", () => {
   });
 });
 
+describe("the role models file", () => {
+  const readFile = () => readFileSync(roleModelsFile(), "utf8");
+  const roleLine = (role: string) => readFile().split("\n").find((line) => line.startsWith(`${role}: `));
+  const gemini = { provider: "antigravity", model: "gemini-4-neon", thinking: "xhigh" };
+  const gpt = { provider: "codex", model: "gpt-6.2-sol", thinking: "high" };
+
+  it("holds pstack's defaults for a coordinator when roleModels is unset", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const open = startPlugin({ principles: "on" });
+    await open({});
+    assert.equal(roleLine("feature, refactoring"), "feature, refactoring: claude/claude-opus-5-5 xhigh (default)");
+    assert.equal(
+      roleLine("arena runners"),
+      "arena runners: claude/claude-fable-5-2 high, claude/claude-opus-5-5 high, antigravity/gemini-4-neon xhigh (default)",
+    );
+    assert.equal(roleLine("swarm workers"), "swarm workers: claude/claude-opus-5-5 high (default)");
+    assert.ok(!readFile().includes("## Warnings"));
+  });
+
+  it("holds the new values for a coordinator that opens after a save", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    let stored: unknown = { principles: "on" };
+    const open = startPlugin(undefined, async () => stored);
+    await open({});
+    stored = { principles: "on", roleModels: { "interrogate reviewers": [gpt, gemini], "swarm workers": ["inherit-parent"] } };
+    await open({});
+    assert.equal(
+      roleLine("interrogate reviewers"),
+      "interrogate reviewers: codex/gpt-6.2-sol high, antigravity/gemini-4-neon xhigh (setting)",
+    );
+    assert.equal(roleLine("swarm workers"), "swarm workers: inherit-parent (setting)");
+    assert.equal(roleLine("bug-fix"), "bug-fix: claude/claude-opus-5-5 xhigh (default)");
+  });
+
+  it("keeps the newest values when an open that read the settings first finishes last", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const before = { principles: "on" };
+    const after = { principles: "on", roleModels: { "swarm workers": [gpt] } };
+    let reads = 0;
+    // The first read answers late with the values from before the save; the second at once.
+    const open = startPlugin(undefined, async () => {
+      reads += 1;
+      if (reads === 1) {
+        await delay(50);
+        return before;
+      }
+      return after;
+    });
+    await Promise.all([open({}, { agentId: "early" }), open({}, { agentId: "late" })]);
+    assert.equal(roleLine("swarm workers"), "swarm workers: codex/gpt-6.2-sol high (setting)");
+  });
+
+  it("lists warnings for a model ID missing from the family table, and logs them", async (t) => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const warn = warnings(t);
+    const open = startPlugin({
+      principles: "on",
+      roleModels: { "arena runners": [gemini, { provider: "acme", model: "mistral-large-3", thinking: "high" }] },
+    });
+    const line = (await open({})).appendSystemPrompt?.at(-1);
+    const warning = 'roleModels "arena runners": model "mistral-large-3" is not in the family table, so its family is "mistral"';
+    assert.ok(line?.includes(roleModelsFile()), line);
+    assert.ok(readFile().endsWith(`## Warnings\n\n- ${warning}\n`), readFile());
+    assert.equal(warn.mock.callCount(), 1);
+    assert.equal(String(warn.mock.calls[0]?.arguments[0]), `[paseo-pstack] agent agent-1: ${warning}`);
+  });
+
+  it("is not written, and no line is added, when roleModels is invalid on load", async (t) => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const warn = warnings(t);
+    const opus = { provider: "claude", model: "claude-opus-5-5", thinking: "high" };
+    const sonnet = { provider: "claude", model: "claude-sonnet-5-5", thinking: "high" };
+    const open = startPlugin({ principles: "on", roleModels: { "arena runners": [opus, sonnet] } });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(existsSync(roleModelsFile()), false);
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /every entry is in model family "claude"/);
+  });
+
+  it("is not written for a worker, whose line stays the same", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on", roleModels: { "swarm workers": [gpt] } });
+    assert.deepEqual((await open({ "paseo.parent-agent-id": "p" })).appendSystemPrompt?.at(-1), workerLine(path.join(directory, "pstack")));
+    assert.equal(existsSync(roleModelsFile()), false);
+  });
+
+  it("is not written when principles is off", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    await startPlugin({})({});
+    assert.equal(existsSync(roleModelsFile()), false);
+  });
+
+  it("adds no line and logs when the file cannot be written", async (t) => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    writeFileSync(path.join(paseoHome, "plugin-data"), "a file where the folder belongs");
+    const error = t.mock.method(console, "error", () => {});
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(error.mock.callCount(), 1);
+  });
+});
+
 describe("injected paths", () => {
-  it("name files that exist in the installed tree", async () => {
+  it("name files that exist: the installed tree's files, and the role models file for a coordinator", async () => {
     const directory = install("a");
     writeConfig({ "paseo-pstack": { path: directory } });
     const open = startPlugin({ principles: "on" });
-    const agents: Record<string, string>[] = [{}, { "paseo.parent-agent-id": "parent-1" }];
-    for (const labels of agents) {
+    const agents: [Record<string, string>, number][] = [[{}, 3], [{ "paseo.parent-agent-id": "parent-1" }, 2]];
+    for (const [labels, count] of agents) {
       const line = (await open(labels)).appendSystemPrompt?.at(-1) ?? "";
       const injected = line.match(/\/\S+?\.md/g) ?? [];
-      assert.equal(injected.length, 2, `not two absolute paths in ${JSON.stringify(line)}`);
-      assert.ok(injected[1]?.endsWith(`${path.sep}skill-index.md`), injected[1]);
-      for (const file of injected) {
-        assert.ok(file.startsWith(path.join(directory, "pstack") + path.sep), file);
-        assert.ok(existsSync(file), `${file} does not exist`);
-      }
+      assert.equal(injected.length, count, `not ${count} absolute paths in ${JSON.stringify(line)}`);
+      const [first, second, third] = injected;
+      assert.ok(second?.endsWith(`${path.sep}skill-index.md`), second);
+      for (const file of [first, second]) assert.ok(file?.startsWith(path.join(directory, "pstack") + path.sep), file);
+      if (count === 3) assert.equal(third, roleModelsFile());
+      for (const file of injected) assert.ok(existsSync(file), `${file} does not exist`);
     }
   });
 });

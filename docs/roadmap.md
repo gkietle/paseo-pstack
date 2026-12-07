@@ -1,6 +1,6 @@
 # Roadmap
 
-paseo-pstack is in P2. The port, the sync tool, the plugin, the skill index, `/paseo-pstack` and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. The desktop app is still to be proven, and two Codex checks of P1 wait for a rerun. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
+paseo-pstack is in P3. The port, the sync tool, the plugin, the skill index, `/paseo-pstack`, `roleModels` with its role models file, and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. P3's runs with Claude Code and Antigravity coordinators ran on 2026-12-07 on a scratch daemon. The desktop app is still to be proven, two Codex checks of P1 wait for a rerun, and P3's Codex runs are still to come. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
 
 ## Steps
 
@@ -11,7 +11,7 @@ Each step is one PR or a short series of them. The maintainer reviews each step'
 | P0 | Architecture and docs: the README, `AGENTS.md`, `docs/` and the diagram generators | The maintainer accepts the approach |
 | P1 | Plugin, port and principles: the plugin manifest, the server entry, the settings screen in `index.client.tsx`, the pin file, the rules file, the Paseo adapter, the sync tool and its tests, the port folder `pstack/`, CI, the weekly sync workflow, the principle hook with `principles` and `excludeLabels`, `CODEOWNERS`, an MIT `LICENSE` that keeps Lauren Tan's copyright, and `NOTICE` | `python3 sync/pstack_sync.py check` passes on the port and fails after a one-byte edit. The port link check and the hook's tests pass. The plugin installs on a scratch Paseo daemon. Every P1 platform check below has run. The provider check counts as done once it has run on each of the three providers, whatever it finds. Every other P1 check passes. |
 | P2 | Skill index, `/paseo-pstack` and the leftover-term check. The index that the sync tool writes into `pstack/skill-index.md`, its path in the principle line, the slash command across the client and the server, the wider term table in the lint, and adapter rows for the new terms | `check` passes and fails after a one-byte edit to the index. On a test upstream, an added skill folder gets an entry and a removed one drops out with no code or rule change. The lint fails on a test file for each new term without cover and passes on the real port. CI runs `check` and `lint` on every PR, the weekly sync PR included. The hook tests show the index path on the agents that get a principle line, and not with `principles` off or an excluded label. The check has run on each of the three providers: `/paseo-pstack how <question>` makes the agent read and follow `how/SKILL.md`, and an agent with `principles` on lists skills from the index. A provider that misses either is a documented limit and a question for the maintainer, as in P1. |
-| P3 | Panel tools for `arena` and `interrogate`, a fan-out tool for `swarm`, the seat picker, and `panelLabels` and `roleModels` on the settings screen | A panel runs one seat per entry of its role's list, a swarm runs its workers on the `swarm workers` model, and each seat and worker gets the worker line |
+| P3 | `roleModels` on the settings screen and in the role models file that agents read, the model family table, the coordinator line's new sentences, and the adapter's Models row. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. | The tests, `check` and `lint` pass. The settings screen saves a change, refuses a one-family panel, and shows the warning for an unknown model ID. On a scratch daemon with three providers, a panel runs one child per entry of its role's list, a swarm runs its workers on the `swarm workers` entry, and each child gets the worker line |
 | P4 | Public release: make the repository public, turn on a ruleset, secret scanning and push protection, publish, and submit to the Paseo plugin registry | The maintainer approves the public name and the release |
 
 ## Not planned
@@ -86,9 +86,64 @@ The maintainer ran these checks on 2026-12-07 on scratch daemons started with `p
 |---|---|
 | `/paseo-pstack` in the desktop app | The checks above ran only in the web app. |
 
+### Proven in P3 by tests
+
+These ran on 2026-12-07 without a Paseo daemon, in `test/role-models.test.ts`, `test/role-models-draft.test.ts` and `test/hook.test.ts`.
+
+| Check | Evidence |
+|---|---|
+| One schema refuses and accepts the same values on a save and on a load | The tests run `roleModelsSchema` through stand-ins for the store's write and read. Each refusal in the [input contracts](architecture.md#role-models) gives its exact message on both paths, and a saved value parses again to itself. |
+| A model ID missing from the family table saves, with a warning | An unknown ID gets its prefix as its family and a warning that names it. A panel of a known family and an unknown ID saves. |
+| A retired role name is accepted, changes no role and gets a warning | `hardest tasks` and the nine other retired names load, leave every role at its default, and get a warning that names them. A save from the screen drops them. |
+| The hook writes the role models file and names it in the coordinator line | With no setting, the file holds the defaults. After a save, the next coordinator's file holds the new entries. Two opens around a save leave the newer file. Warnings appear in the file and in the log. An invalid value, `principles` off, or a failed write gives no file or no line, and a worker gets no file and an unchanged line. |
+| The screen builds the value it saves through the same schema | A one-family panel typed in a field gets the message a hand-edited file gets, an emptied field gives the role back its default, and a stale draft gets a conflict. |
+
+### Proven in P3 on providers
+
+These ran on 2026-12-07 on a scratch daemon started with `paseo daemon run --home <temporary folder>`, beside the daemon in daily use, which they did not touch. The plugin ran from a clean clone at `1b7e895`, with `principles: on`. The settings set `interrogate reviewers` to `claude/claude-opus-5-5 high` and `antigravity/gemini-4-neon xhigh`, and `swarm workers` to `antigravity/gemini-4-neon high`. Both differ from the defaults, so a child on them shows that its coordinator read the role models file. One coordinator ran on Claude Code and one on Antigravity, each running `interrogate` and `swarm`. After the run, `git status` in the clone was clean.
+
+Codex was out of quota, so no Codex coordinator or child ran. Because of that, the run changed two settings by hand:
+
+- `swarm workers` had been saved as `codex/gpt-6.2-sol high` during the settings screen check. It moved to `antigravity/gemini-4-neon high` at the last save.
+- `interrogate reviewers` was planned with a Codex entry and was saved without it, as the two entries above.
+
+One stop cut runs short. The scratch daemon stopped when its temporary folder ran out of disk quota, which ended both coordinators' first `interrogate` runs. Both reruns used no clone, worktree or package install, and finished. The same stop cut off a Claude Code `interrogate` child under the Antigravity coordinator while it was opening a child of its own. That kickoff started with `Reply with the single word OK.`, not with the `worker.md` line, and the transcript ends at the call, so whether that child opened is unknown.
+
+| Check | Evidence |
+|---|---|
+| The settings screen saves a change, refuses a one-family panel and shows an unknown-ID warning, on a running daemon | In a browser on the scratch daemon: a change to `swarm workers` saved to `settings.json`. A panel of one family got the panel message, and `settings.json` stayed the same. An unknown model ID saved with its warning. |
+| A save reaches the role models file | After the save, a Claude Code coordinator quoted the line that names `role-models.md` and read the file. The file showed the saved roles marked `(setting)`. |
+| A coordinator opens children with `create_agent`, not its harness's own subagent | Both coordinators opened every child with `create_agent`. |
+| An `interrogate` panel runs one child per entry, on two families | Each coordinator ran `interrogate` twice, and each run opened two children. Each Claude Code run called `create_agent` three times: once with `claude/claude-opus-5-5` and thinking level `high`, and twice with `antigravity/gemini-4-neon` and `xhigh`. The first Gemini call asked for full access and was refused. The coordinator then opened that child again in a mode that asks before commands. Each Antigravity run called `create_agent` twice. Its transcript shows only the start of each call's kickoff, so the provider and the thinking level do not appear. |
+| A swarm runs its workers on the `swarm workers` entry | Each coordinator's swarm called `create_agent` twice. The Claude Code swarm's calls show `antigravity/gemini-4-neon` and thinking level `high`. The Antigravity swarm's transcript shows only the start of each call's kickoff, so the provider and the thinking level do not appear. |
+| Every child carries `paseo.parent-agent-id`, and its kickoff starts with the `worker.md` line | The scratch daemon's agent list showed `paseo.parent-agent-id` on all 12 children and on the grandchild below. Each of the 12 kickoffs started with `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.` Two children, asked for their startup instructions, quoted the hook's worker line with its skill index sentence: an Antigravity swarm worker and a Claude Code `interrogate` child. |
+| A child's own child gets a kickoff that starts with the `worker.md` line | A Claude Code `interrogate` child opened a child whose kickoff started with `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.`, and that child's report reached its parent. This is the only grandchild that shows it, and only the Claude Code run checked this. |
+| A child's report reaches its coordinator in a run that finished | Both swarms reported both workers' results. Both `interrogate` reruns merged both adversaries' findings. In a first `interrogate` run, a child closed before it reported, and the run stopped there. |
+
+### Limits found in P3
+
+- **Quota is not read.** The plugin does not know whether a provider has quota left, so a child on a provider out of quota fails to open. Reading quota is a later change.
+- **Removing the plugin leaves the role models file.** Paseo deletes the plugin's settings, but not `<paseo home>/plugin-data/paseo-pstack/role-models.md`.
+- **The file reaches agents only with `principles` on.** Only the coordinator line names it. `/paseo-pstack` is unchanged.
+- **Providers and thinking levels are not checked against the host.** The schema checks their form, not that the host has them.
+- **An invalid `roleModels` stops every principle line.** A value written by hand that the rules refuse makes the whole settings document invalid, so no agent gets a line, and the plugin log says why.
+- **A save from the screen drops retired role names.** The screen has no field for them.
+- **The coordinator line names no permission mode for a child.** Each coordinator picks one. In the run above, a Claude Code coordinator in auto mode asked to open its Antigravity child with full access, the auto mode's classifier refused it, and the coordinator opened the child in another mode. The Antigravity coordinator opened its Claude Code child in `bypassPermissions`. So the same role can run with different permissions depending on the coordinator's provider and mode. Which mode a child should get, and whether the line should name it, is an open question for the maintainer.
+
 ### To be proven in P3
 
-| Check | Why it matters |
-|---|---|
-| A child agent created through the SDK with `parent` carries `paseo.parent-agent-id` | Seats and swarm workers must get the worker line and must not get the panel tools ([SDK agents](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/sdk/agents.md?plain=1#L88-L106)) |
-| A plugin can read each provider's remaining quota | The seat picker skips a model with no quota left. The CLI prints quota with `paseo usage --json` ([CLI](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/cli.md?plain=1#L52)) |
+The default `roleModels` name no Codex model, so a run on the defaults opens no Codex child. Each Codex row below sets a Codex entry first.
+
+| Check | Why it matters | Passes when |
+|---|---|---|
+| A Codex coordinator reads the role models file and opens a Codex child with `create_agent` | Codex was out of quota on 2026-12-07, and P2 found that Codex used its own subagent for `how` | With a Codex entry in `interrogate reviewers` and in `swarm workers`, a Codex coordinator says it read the file and runs both skills. The agent list shows each child under it on its entry's provider and model, a Codex child among them, and that Codex child confirms it read `worker.md`. |
+| `/paseo-pstack how <question>` on Codex opens a Paseo child | The coordinator line now names `create_agent`, which P2's Codex run did not have | With `principles: on`, a Codex agent given `/paseo-pstack how <question>` calls `create_agent`, and the agent list shows the child with `paseo.parent-agent-id`. Codex's own subagent does not run. |
+| `arena runners` run one child per entry | The run above used only `interrogate` and `swarm` | An `arena` run opens one candidate per `arena runners` entry, each on that entry's provider, model and thinking level. |
+| The cross-judge pool is tried in its order | No run has used `arena cross-judge pool` | `arena`'s Phase C takes the judge from another vendor than the coordinator's, with Fable counted as Claude. The judge opens on the first pool entry from another vendor: with the defaults and a Claude Code coordinator, `antigravity/gemini-4-neon xhigh`, not the Opus entry before it. With that entry's provider missing or out of quota, the judge opens on the next eligible entry in pool order, or the coordinator skips the judge and says so. |
+| `inherit-parent` opens a child on its coordinator's model | No run has used `inherit-parent` | With `swarm workers` set to `inherit-parent`, a Claude Code and an Antigravity coordinator each open their workers on their own provider and model. |
+| A panel opens exactly one child per entry, at each entry's thinking level | In the run above, the Claude Code coordinator's calls show each entry's thinking level. The Antigravity transcripts show only the start of each call's kickoff. No check compared the number of children with the entries or read a child's thinking level back | For each panel, the number of children under the coordinator in the agent list equals the number of entries, and each child's `settings.thinkingOptionId` equals its entry's thinking level. |
+| `arena` and `interrogate` children work in separate worktrees | The skills give each child its own worktree. The run above dropped worktrees after the scratch daemon ran out of disk quota | During a run, `git worktree list` shows one worktree per child. Each child's changes stay in its worktree, and the coordinator's checkout is clean afterwards. |
+| A coordinator resumes a child and reads several children | The adapter maps `resume` to `send_agent_prompt` and transcripts to `get_agent_activity`. No run has resumed a child | A coordinator sends a finished child a follow-up with `send_agent_prompt` to the same agent ID, and the answer appears in that child's timeline. It reads each child's result with `get_agent_activity`, and its report cites each child. |
+| The hook gives each child and each child's own child the worker line | In the run above every kickoff started with the `worker.md` line, which the coordinator writes because `poteto-mode/SKILL.md` and `worker.md` tell it to, not the hook. Only two of 12 children quoted the hook's line itself, and no grandchild was asked. The hook gives the worker line to any agent that carries `paseo.parent-agent-id`; the label alone adds nothing | Each child of a coordinator, and each child's own child, asked for its startup instructions, quotes the worker line with the sentence `The pstack skills are listed in <abs>/pstack/skill-index.md.`, which a kickoff does not carry, and quotes no coordinator line, which names `SKILL.md` and `role-models.md`. |
+| A coordinator follows "Enter poteto-mode." | The coordinator line gained the sentence in P3 | A coordinator quotes the sentence, and its first reply restates the goal and the smallest change that meets it, as `poteto-mode/SKILL.md` requires for a first message. |
+| The Role models section in the desktop app | P2's checks and the run above used only the web app | In the desktop app, the section saves a change, refuses a one-family panel and shows an unknown-ID warning. |

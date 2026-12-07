@@ -6,7 +6,7 @@ Rules for agents and people who work on this repository.
 
 An unofficial Paseo plugin that ports Lauren Tan's pstack skills from `cursor/plugins` folder `pstack/`. It is not affiliated with Lauren Tan or with Cursor. It uses only pstack's concepts: coordinator, worker, panel. The [README](README.md) and [architecture](docs/architecture.md) describe it.
 
-Status: P2 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, and CI for both exist. The P2 provider checks ran in the web app; the desktop app is still to be proven.
+Status: P3 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, `roleModels` with its role models file, and CI for both exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs with Claude Code and Antigravity coordinators passed on a scratch daemon; the Codex runs are still to come.
 
 ## Layout
 
@@ -16,8 +16,8 @@ Status: P2 in progress. The port, the sync tool, the weekly sync, the plugin wit
 | `docs/` | Architecture, glossary, roadmap | P0, exists |
 | `docs/assets/` | Diagram generators, their style module, the generated HTML and PNG files, icons and logos | P0, exists |
 | `paseo-plugin.json`, `index.server.ts` | The plugin manifest, and its server entry with the principle hook, the settings and the `run-skill` RPC | P1, exists; the RPC P2 |
-| `server/`, `shared/` | The hook's line rules, how it finds its installed folder, the settings definition, and `/paseo-pstack`'s RPC contract and server side | P1, exists; `run-skill.ts` P2 |
-| `index.client.tsx`, `client/` | The settings screen, and the `/paseo-pstack` slash command | P1, exists; the command P2 |
+| `server/`, `shared/` | The hook's line rules, how it finds its installed folder, the settings definition, and `/paseo-pstack`'s RPC contract and server side; the roles, their defaults and the schema of `roleModels` in `shared/role-models.ts`, the model family table in `shared/model-families.ts`, and the role models file in `server/role-models-file.ts` | P1, exists; `run-skill.ts` P2; the role models P3 |
+| `index.client.tsx`, `client/` | The settings screen, and the `/paseo-pstack` slash command; the Role models section's save plan in `client/role-models-draft.ts` | P1, exists; the command P2; the Role models section P3 |
 | `package.json`, `tsconfig.json`, `test/` | The plugin's build setup, its node tests, the SDK floor typecheck and the ordering test plugin | P1, exists |
 | `pstack/` | The port, a mirror of upstream `pstack/` without its two plugin manifests. Written only by the sync tool, except the adapter. The sync tool also writes the skill index. | P1, exists |
 | `pstack/docs/harness/paseo.md` | The Paseo adapter, written by hand | P1, exists |
@@ -84,5 +84,5 @@ The generators use the Python standard library only. Running them twice leaves t
 
 - The rest of P1: two Codex checks that stopped on the usage limit.
 - The rest of P2: `/paseo-pstack` in the desktop app.
-- P3: the panel tools, the `swarm` tool, `panelLabels` and `roleModels`.
+- The rest of P3: the runs on providers that the [roadmap](docs/roadmap.md#to-be-proven-in-p3) lists. The plugin adds a generic agent tool only where a run on a scratch daemon shows that Paseo's tools fall short.
 - P4: the public release.
