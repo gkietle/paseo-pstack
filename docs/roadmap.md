@@ -1,6 +1,6 @@
 # Roadmap
 
-paseo-pstack is in P1. The port, the sync tool, the plugin and CI exist; the P1 checks that open agents are still to run. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
+paseo-pstack is in P2. The port, the sync tool, the plugin, the skill index, `/paseo-pstack` and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. The desktop app is still to be proven, and two Codex checks of P1 wait for a rerun. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
 
 ## Steps
 
@@ -10,7 +10,7 @@ Each step is one PR or a short series of them. The maintainer reviews each step'
 |---|---|---|
 | P0 | Architecture and docs: the README, `AGENTS.md`, `docs/` and the diagram generators | The maintainer accepts the approach |
 | P1 | Plugin, port and principles: the plugin manifest, the server entry, the settings screen in `index.client.tsx`, the pin file, the rules file, the Paseo adapter, the sync tool and its tests, the port folder `pstack/`, CI, the weekly sync workflow, the principle hook with `principles` and `excludeLabels`, `CODEOWNERS`, an MIT `LICENSE` that keeps Lauren Tan's copyright, and `NOTICE` | `python3 sync/pstack_sync.py check` passes on the port and fails after a one-byte edit. The port link check and the hook's tests pass. The plugin installs on a scratch Paseo daemon. Every P1 platform check below has run. The provider check counts as done once it has run on each of the three providers, whatever it finds. Every other P1 check passes. |
-| P2 | Skill index and `/pstack` | The check has run on each of the three providers: an agent lists the skills and runs one through `/pstack`. A provider that misses the skill index is a documented limit and a question for the maintainer, as in P1. |
+| P2 | Skill index, `/paseo-pstack` and the leftover-term check. The index that the sync tool writes into `pstack/skill-index.md`, its path in the principle line, the slash command across the client and the server, the wider term table in the lint, and adapter rows for the new terms | `check` passes and fails after a one-byte edit to the index. On a test upstream, an added skill folder gets an entry and a removed one drops out with no code or rule change. The lint fails on a test file for each new term without cover and passes on the real port. CI runs `check` and `lint` on every PR, the weekly sync PR included. The hook tests show the index path on the agents that get a principle line, and not with `principles` off or an excluded label. The check has run on each of the three providers: `/paseo-pstack how <question>` makes the agent read and follow `how/SKILL.md`, and an agent with `principles` on lists skills from the index. A provider that misses either is a documented limit and a question for the maintainer, as in P1. |
 | P3 | Panel tools for `arena` and `interrogate`, a fan-out tool for `swarm`, the seat picker, and `panelLabels` and `roleModels` on the settings screen | A panel runs one seat per entry of its role's list, a swarm runs its workers on the `swarm workers` model, and each seat and worker gets the worker line |
 | P4 | Public release: make the repository public, turn on a ruleset, secret scanning and push protection, publish, and submit to the Paseo plugin registry | The maintainer approves the public name and the release |
 
@@ -49,11 +49,42 @@ The provider checks ran on 2026-12-07 on a scratch daemon started with `paseo da
 | A skill's subagent runs as a `create_agent` child, through the adapter's `Task` row | With `principles: "off"`, an agent was told to read and follow `pstack/skills/how/SKILL.md`. On all three providers, it read `how/SKILL.md`, then the adapter `pstack/docs/harness/paseo.md`. It called `create_agent` on its own provider and model with "Do not edit files." in the brief, got Paseo's finish notice, read the result with `get_agent_activity` and ran `git status`. No child edited a file. The Codex run used a second Codex account and needed no plugin. |
 | "Send write tokens to workflows from pull requests" and "Send secrets to workflows from pull requests" are off | On 2026-12-07 the fork PR settings endpoint answered `send_write_tokens_to_workflows: false`, `send_secrets_and_variables: false` and `run_workflows_from_fork_pull_requests: false` |
 
+### Proven in P2 by tests
+
+These ran on 2026-12-07 without a Paseo daemon.
+
+| Check | Evidence |
+|---|---|
+| The index follows the skill folders | `IndexTest` in `sync/test_pstack_sync.py`: on a test upstream, an added skill folder gets an entry and a removed one drops out, and `sync/rules.toml` stays byte for byte the same. `FrontMatterTest`: each accepted front matter form reads as PyYAML reads it, and 50 other forms fail and name the file and the key, among them a byte-order mark, CRLF, a comment, single quotes, `>2`, a less-indented line in a `>-` block, `True` and `false`. `test_front_matter_outside_the_accepted_forms_fails_build_and_check` fails `build` and `check` on one of them. |
+| `check` covers the index | `test_one_byte_edit_to_the_index_fails`. On the real port, `check` passes with 643 files. |
+| The lint fails on each new term without cover | `LeftoverTermTest`: for each term P2 added, a new upstream file fails the lint with the file, the line and the term, and passes once the adapter has a row. A `[[replace]]` rule that rewrites the term away also passes. A row for a longer path, such as `.cursor/rules/`, does not cover `.cursor/rule`, a bare `~/.cursor` or `.cursor/.env`, and a row for `.cursor/rules/` does not cover `.cursor/rules+local`. A heading or the Paseo column does not stand in for a deleted row. `HarnessFolderTest`: a new file under `docs/harness/`, a guide or another adapter, gets the adapter line and the lint. `RealAdapterTest`: each row of the committed adapter gives a key, the adapter maps every fixed term but `composer-`, and `gpt-5` and `grok-4` pass the lint. `NonMarkdownTest`: a term in a script fails with the file, the line and the term, until an `[[allow]]` names that term in that file. |
+| The index path reaches the agents that get a principle line, and only those | `test/hook.test.ts`: the coordinator and worker lines end with the index path, the file exists at that path, and an agent with `principles` off or an excluded label gets no line. A folder without the index gives no line. |
+| `/paseo-pstack` sends the right message, or nothing | `test/hook.test.ts`, through the plugin's real `contribute()` with a stand-in for Paseo's API: a known skill sends the agent the exact message, with and without arguments, also with `principles` off. An unknown skill, a name that is not one folder name, an empty command and a missing installation send nothing and return an error. |
+| The APIs the command uses exist at the manifest's floor | `test/sdk-floor.sh` typechecks the plugin against `@getpaseo/plugin` 0.17.0. |
+
+### Proven in P2 on providers
+
+The maintainer ran these checks on 2026-12-07 on scratch daemons started with `paseo daemon run --home <temporary folder>`. Paseo was 0.19.1, with `principles: on`. The plugin ran from a clean clone at `e963705`. The commands were typed into the web app that each scratch daemon serves, and screenshots were taken there. The models were `claude-opus-5-5` on Claude Code, `gpt-6.2-sol` on Codex and `gemini-4-neon` on Antigravity. After every run, `git status` in the clone was clean.
+
+| Check | Evidence |
+|---|---|
+| An agent with `principles` on lists skills from the index | On all three providers, an agent asked for five pstack skills read `skill-index.md` and named skills with their paths. |
+| The plugin's server sends the current agent a message from the slash command's RPC | On all three providers, `/paseo-pstack how <question>` put `Read <abs>/pstack/skills/how/SKILL.md and follow it with these arguments: <question>` in the agent's timeline, and the `/paseo-pstack` text did not appear there. The server send ran, so the client-side fallback was not needed. |
+| `/paseo-pstack how <question>` makes the agent read and follow `how/SKILL.md` | On all three providers, the agent read `how/SKILL.md` and answered. The Claude Code and Antigravity agents also read the adapter and opened a `create_agent` child that read `worker.md`. The Codex agent used its own subagent, as the first limit below says. |
+| An unknown skill shows Paseo's error toast and sends nothing | On all three providers, `/paseo-pstack no-such-skill` showed the toast `No pstack skill is named "no-such-skill". The skills are listed in <abs>/pstack/skill-index.md.`, and the agent got no message. |
+| `/paseo-pstack` sent while the agent runs interrupts the turn | On all three providers, the running turn stopped and a new turn started on the `how` message. The server's send names neither a source agent nor a turn behaviour, so Paseo 0.19.1 uses `interrupt`. On Antigravity, the new turn also finished the interrupted task. |
+| `/paseo-pstack` works with `principles` off | On Antigravity, with `principles: "off"`, the command sent the message to a new agent, and the agent read `how/SKILL.md`. |
+
+### Limits found in P2
+
+- **Codex does not use the adapter's `Task` row for `how`.** The Codex agent read `how/SKILL.md` and answered with Codex's own subagent. It made no `create_agent` call, so no Paseo child ran. The maintainer decides whether the adapter should name `create_agent` more strongly for Codex.
+- **Claude Code agents in the "Always ask" mode stop at permission prompts.** A Claude Code agent opened with `paseo run` ran in the mode the app shows as "Always ask". Each `create_agent` call and each Paseo status call, `get_agent_status` and `get_agent_activity` among them, waited for a person to allow it. Codex and Antigravity agents asked nothing.
+
 ### To be proven in P2
 
 | Check | Why it matters |
 |---|---|
-| A slash command's client code can make the plugin's server send the current agent a message | Paseo does not send a slash command's text to the agent ([slash commands](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2637-L2640)) |
+| `/paseo-pstack` in the desktop app | The checks above ran only in the web app. |
 
 ### To be proven in P3
 

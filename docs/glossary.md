@@ -82,14 +82,18 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Sync tool.** The program that builds the port folder from upstream at the pin and the rules file. Its `check` command rebuilds the folder in a temporary folder and compares every file, the adapter included, with the committed folder, byte for byte.
 
-**Port link check.** A CI test that every relative link in the port folder, and every principle path in the ported `worker.md`, names a file that exists.
+**Port link check.** The sync tool's `lint`, which CI runs. It checks that every relative link in the port folder, and every principle path in the ported `worker.md`, names a file that exists. It also fails on each leftover Cursor name with no cover, and names the file, the line and the name.
+
+**Skill index.** `pstack/skill-index.md`, which the sync tool writes from the ported skill folders: each skill's name, its one-line description, its path, and whether it is user only. The principle line gives its path.
+
+**`/paseo-pstack`.** The plugin's slash command in the Paseo apps. `/paseo-pstack <skill> [args]` tells the current agent to read and follow that skill's `SKILL.md`.
 
 **Sync PR.** The PR that the weekly sync workflow opens. It changes the pin file and the ported files.
 
 **Pin PR.** A sync PR that touches no code owner path.
 
-**Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first. A top-level agent gets the coordinator line, and a child agent gets the worker line.
+**Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first, and where the skill index is. A top-level agent gets the coordinator line, and a child agent gets the worker line.
 
-**`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/pstack/skills/`.
+**`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/pstack/`.
 
-**Code owner path.** A path that `.github/CODEOWNERS` gives an owner. Every path is one except the ported files under `pstack/` and the pin file. A PR that touches one needs the code owner's review and merge.
+**Code owner path.** A path that `.github/CODEOWNERS` gives an owner. Every path is one except the ported files under `pstack/`, the skill index among them, and the pin file. A PR that touches one needs the code owner's review and merge.

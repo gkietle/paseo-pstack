@@ -19,12 +19,30 @@ from pathlib import Path
 import pstack_sync as tool
 
 LAST_WORKER_LINE = "- Put evidence logs in a file.\n"
+# The real adapter's shape: rows that name longer paths than a file may use,
+# and a heading and intro text that name a feature its row maps.
 ADAPTER_TEXT = """# pstack in Paseo
 
 | Cursor | Paseo |
 | --- | --- |
 | `Task` | `create_agent` |
 | Run another pstack skill | Read it. |
+
+## Paths
+
+| Cursor | Paseo |
+| --- | --- |
+| `.cursor/skills/`, `~/.cursor/skills/` | `<pstack>/skills/` |
+| `.cursor/rules/`, always-applied rules | `AGENTS.md` |
+| `.cursor/settings.json`, which turns a plugin on | Skip with the line. |
+
+## Cursor-only features
+
+Paseo has no Bugbot. Skip with the line.
+
+| Cursor | Paseo |
+| --- | --- |
+| Bugbot | Review threads. |
 """
 RULES = '''[adapter_line]
 text = "In Paseo, read [the Paseo adapter]({adapter}) before you follow this file."
@@ -49,12 +67,20 @@ UPSTREAM_FILES = {
     "pstack/README.md": "# pstack\n\nStart workers with the `Task` tool.\n",
     "pstack/docs/harness/claude-code.md": "# pstack in Claude Code\n\n| `Task` | `Agent` |\n",
     "pstack/skills/poteto-mode/SKILL.md": (
-        "---\nname: poteto-mode\n---\n\n# Poteto mode\n\nUse the **plain** skill.\n"
+        "---\nname: poteto-mode\ndescription: \"Coordinate. Use for \\\"poteto mode\\\".\"\n"
+        "disable-model-invocation: true\n---\n\n# Poteto mode\n\nUse the **plain** skill.\n"
     ),
     "pstack/skills/poteto-mode/worker.md": "You are a worker.\n\n" + LAST_WORKER_LINE,
-    "pstack/skills/principle-alpha/SKILL.md": "# Alpha\n\nFirst principle.\n",
-    "pstack/skills/principle-beta/SKILL.md": "# Beta\n\nSecond principle.\n",
+    "pstack/skills/principle-alpha/SKILL.md": (
+        "---\nname: principle-alpha\ndescription: Apply first. Plain text, no quotes.\n"
+        "disable-model-invocation: true\n---\n\n# Alpha\n\nFirst principle.\n"
+    ),
+    "pstack/skills/principle-beta/SKILL.md": (
+        "---\nname: principle-beta\ndescription: >-\n  Folded over\n  two lines.\n"
+        "disable-model-invocation: true\n---\n\n# Beta\n\nSecond principle.\n"
+    ),
     "pstack/skills/plain/SKILL.md": (
+        "---\nname: plain\ndescription: A skill with no Cursor names.\n---\n\n"
         "# Plain\n\nNo Cursor names. See [alpha](../principle-alpha/SKILL.md).\n"
     ),
     "pstack/skills/plain/scripts/run.sh": "#!/bin/sh\necho run\n",
@@ -146,7 +172,8 @@ class BuildTest(SyncTest):
         )
         self.assertEqual(
             self.fx.port("skills/poteto-mode/SKILL.md").read_text(),
-            "---\nname: poteto-mode\n---\n\n# Poteto mode\n\nIn Paseo, read [the Paseo "
+            "---\nname: poteto-mode\ndescription: \"Coordinate. Use for \\\"poteto mode\\\".\"\n"
+            "disable-model-invocation: true\n---\n\n# Poteto mode\n\nIn Paseo, read [the Paseo "
             "adapter](../../docs/harness/paseo.md) before you follow this file.\n\n"
             "Use the **plain** skill.\n",
         )
@@ -176,6 +203,276 @@ class BuildTest(SyncTest):
             self.assertEqual(self.fx.port(name).read_text(), f"{name}\n")
         code, out = self.fx.run("check")
         self.assertEqual(code, 0, out)
+
+
+INDEX_HEAD = (
+    "# pstack skills\n\n"
+    "The sync tool writes this file from the skill folders of the port. Each path is relative "
+    "to the folder of this file. To run a skill, read its SKILL.md in full and follow it.\n\n"
+    'A skill marked "user only" sets `disable-model-invocation: true`. Start it only when the '
+    "user asks for it, by name or with `/paseo-pstack <skill>`. You may start any other skill "
+    "when its description fits the task.\n\n"
+)
+
+
+class IndexTest(SyncTest):
+    def index(self) -> str:
+        return self.fx.port(tool.INDEX).read_text()
+
+    def test_index_lists_each_skill_with_its_description_and_path(self) -> None:
+        self.build()
+        self.assertEqual(
+            self.index(),
+            INDEX_HEAD
+            + "- [plain](skills/plain/SKILL.md): A skill with no Cursor names.\n"
+            '- [poteto-mode](skills/poteto-mode/SKILL.md), user only: Coordinate. Use for '
+            '"poteto mode".\n'
+            "- [principle-alpha](skills/principle-alpha/SKILL.md), user only: Apply first. "
+            "Plain text, no quotes.\n"
+            "- [principle-beta](skills/principle-beta/SKILL.md), user only: Folded over two "
+            "lines.\n",
+        )
+
+    def test_added_skill_gets_an_entry_and_removed_one_drops_out(self) -> None:
+        self.build()
+        rules = (self.fx.root / "sync/rules.toml").read_bytes()
+        newer = self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": (
+                "---\nname: fresh\ndescription: \"A new skill, \\\"quoted\\\" once.\"\n---\n\n"
+                "# Fresh\n"
+            ),
+            "pstack/skills/plain/SKILL.md": None,
+            "pstack/skills/plain/scripts/run.sh": None,
+        }, "add fresh, remove plain")
+        code, out = self.fx.run("bump", newer)
+        self.assertEqual(code, 0, out)
+        self.assertIn(
+            '- [fresh](skills/fresh/SKILL.md): A new skill, "quoted" once.\n', self.index()
+        )
+        self.assertNotIn("skills/plain/", self.index())
+        self.assertEqual((self.fx.root / "sync/rules.toml").read_bytes(), rules)
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+    def test_index_with_a_cursor_name_gets_the_adapter_line(self) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": (
+                "---\nname: fresh\ndescription: Start it with the `Task` tool.\n---\n"
+            ),
+        }, "description with a Cursor name"))
+        self.build()
+        self.assertTrue(self.index().startswith(
+            "# pstack skills\n\nIn Paseo, read [the Paseo adapter](docs/harness/paseo.md) "
+            "before you follow this file.\n\n"
+        ))
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_front_matter_outside_the_accepted_forms_fails_build_and_check(self) -> None:
+        self.build()
+        before = self.fx.snapshot()
+        tool.write_pin(self.fx.root, self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": "﻿" + skill_text(
+                "description: Describe it.\ndisable-model-invocation: true\n"
+            ),
+        }, "byte-order mark"))
+        for command in ("build", "check"):
+            with self.subTest(command):
+                code, out = self.fx.run(command)
+                self.assertEqual(code, 4, out)
+                self.assertIn(
+                    "skills/fresh/SKILL.md: cannot read the front matter value of description", out
+                )
+                self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+
+    def test_upstream_file_at_the_index_path_fails(self) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit(
+            {f"pstack/{tool.INDEX}": "# Upstream's own\n"}, "index upstream"
+        ))
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 2, out)
+
+
+def skill_text(front: str) -> str:
+    return f"---\nname: fresh\n{front}---\n\n# Fresh\n"
+
+
+def read_fresh(text: str) -> tool.SkillEntry:
+    [entry] = tool.skill_entries({"skills/fresh/SKILL.md": text}, frozenset({"fresh"}))
+    return entry
+
+
+# Each front matter form the reader accepts, with edge cases, and the
+# description PyYAML 6.0.3 reads for it, folded to one line as the index folds
+# it. The values came from PyYAML; the tests do not import it.
+ACCEPTED_FRONT = (
+    ("double quotes with escaped quotes",
+     'description: "Use for \\"poteto mode\\" and \\"pm\\"."\n',
+     'Use for "poteto mode" and "pm".'),
+    ("double quotes around #, colon and single quotes",
+     "description: \"Has # and: a colon, 'single' quotes.\"\n",
+     "Has # and: a colon, 'single' quotes."),
+    ("double quotes with inner edge spaces",
+     'description: "  Spaces   inside  "\n',
+     "Spaces inside"),
+    ("double quotes that start and end with an escaped quote",
+     'description: "\\"Quoted\\" at both \\"ends\\""\n',
+     '"Quoted" at both "ends"'),
+    ("double quotes with non-ASCII text",
+     'description: "Café → naïve."\n',
+     "Café → naïve."),
+    ("plain sentence",
+     "description: Apply first. Plain text, no quotes.\n",
+     "Apply first. Plain text, no quotes."),
+    ("plain with inner indicator characters",
+     "description: Use C# and a-b, [x] {y} *z* &w !v %u @t `code`, a|b > c.\n",
+     "Use C# and a-b, [x] {y} *z* &w !v %u @t `code`, a|b > c."),
+    ("plain with trailing spaces",
+     "description: Trailing spaces.   \n",
+     "Trailing spaces."),
+    ("plain with quotes and a URL",
+     "description: It's \"quoted\", see https://example.com/a:b for more.\n",
+     'It\'s "quoted", see https://example.com/a:b for more.'),
+    ("plain that starts with a YAML word",
+     "description: Yes please, true or null.\n",
+     "Yes please, true or null."),
+    ("folded two lines",
+     "description: >-\n  Folded over\n  two lines.\n",
+     "Folded over two lines."),
+    ("folded with four spaces of indent",
+     "description: >-\n    Four spaces\n    of indent.\n",
+     "Four spaces of indent."),
+    ("folded with # and colon content",
+     "description: >-\n  First line\n  # not a comment\n  a: b, c #d\n",
+     "First line # not a comment a: b, c #d"),
+    ("folded one line",
+     "description: >-\n  Only one line.\n",
+     "Only one line."),
+)
+
+# Front matter outside the accepted forms: the whole file, and the key the
+# error names. PyYAML reads some of these, and rejects others; the reader
+# rejects all of them.
+REJECTED_FRONT = (
+    ("byte-order mark", "﻿" + skill_text(
+        "description: Describe it.\ndisable-model-invocation: true\n"), "description"),
+    ("CRLF line endings", skill_text(
+        "description: Describe it.\ndisable-model-invocation: true\n").replace("\n", "\r\n"),
+     "description"),
+    ("no front matter", "# Fresh\n\nNo front matter.\n", "description"),
+    ("no closing line", "---\nname: fresh\ndescription: Describe it.\n\n# Fresh\n",
+     "description"),
+    ("no description", skill_text(""), "description"),
+    ("description twice", skill_text("description: One here.\ndescription: Two here.\n"),
+     "description"),
+    ("blank line", skill_text("description: Describe it.\n\ndisable-model-invocation: true\n"),
+     "description"),
+    ("comment line", skill_text("# a note\ndescription: Describe it.\n"), "name"),
+    ("single quotes", skill_text("description: 'It''s quoted.'\n"), "description"),
+    ("escaped backslash", skill_text('description: "Ends with a backslash\\\\"\n'),
+     "description"),
+    ("other escape", skill_text('description: "A tab\\there."\n'), "description"),
+    ("unclosed double quote", skill_text('description: "Ends with a backslash\\"\n'),
+     "description"),
+    ("comment after the quote", skill_text('description: "Quoted." # a note\n'),
+     "description"),
+    ("text after the quote", skill_text('description: "a" b\n'), "description"),
+    ("double quotes over two lines",
+     skill_text('description: "Starts here\n  and ends here."\n'), "description"),
+    ("empty double quotes", skill_text('description: "  "\n'), "description"),
+    ("plain with a mapping", skill_text("description: Use: this\n"), "description"),
+    ("plain with a comment", skill_text("description: Describe it. # a note\n"),
+     "description"),
+    ("plain ending in a colon", skill_text("description: Ends with:\n"), "description"),
+    ("plain over two lines", skill_text("description: Starts here\n  and ends here.\n"),
+     "description"),
+    ("plain one word", skill_text("description: Describe\n"), "description"),
+    ("plain true", skill_text("description: true\n"), "description"),
+    ("plain null", skill_text("description: null\n"), "description"),
+    ("plain tilde", skill_text("description: ~\n"), "description"),
+    ("plain that starts with a digit", skill_text("description: 3 ways to start\n"),
+     "description"),
+    ("plain sequence item", skill_text("description: - item one\n"), "description"),
+    ("flow sequence", skill_text("description: [a, b]\n"), "description"),
+    ("tab", skill_text("description: Has\ta tab.\n"), "description"),
+    ("no-break space", skill_text("description: No break here.\n"), "description"),
+    ("line separator", skill_text("description: Line separator here.\n"),
+     "description"),
+    ("folded keep", skill_text("description: >\n  Folded.\n"), "description"),
+    ("literal", skill_text("description: |\n  Kept as is.\n"), "description"),
+    ("indentation indicator", skill_text("description: >2\n  Folded here.\n"),
+     "description"),
+    ("literal too shallow", skill_text("description: |4\n  Too shallow\n"), "description"),
+    ("header comment", skill_text("description: >- # a note\n  Folded here.\n"),
+     "description"),
+    ("folded with no lines", skill_text("description: >-\n"), "description"),
+    ("folded line less indented", skill_text(
+        "description: >-\n  Describe the build.\n # editorial note\n"
+        "disable-model-invocation: true\n"), "description"),
+    ("folded line more indented", skill_text("description: >-\n  One\n    two.\n"),
+     "description"),
+    ("blank line in a folded block", skill_text("description: >-\n  One.\n\n  Two.\n"),
+     "description"),
+    ("tab in a folded block", skill_text("description: >-\n  Has\ta tab.\n"),
+     "description"),
+    ("flag True", skill_text("description: Describe it.\ndisable-model-invocation: True\n"),
+     "disable-model-invocation"),
+    ("flag false", skill_text("description: Describe it.\ndisable-model-invocation: false\n"),
+     "disable-model-invocation"),
+    ("flag yes", skill_text("description: Describe it.\ndisable-model-invocation: yes\n"),
+     "disable-model-invocation"),
+    ("flag quoted", skill_text(
+        'description: Describe it.\ndisable-model-invocation: "true"\n'),
+     "disable-model-invocation"),
+    ("flag comment", skill_text(
+        "description: Describe it.\ndisable-model-invocation: true # a note\n"),
+     "disable-model-invocation"),
+    ("flag on two lines", skill_text(
+        "description: Describe it.\ndisable-model-invocation:\n  true\n"),
+     "disable-model-invocation"),
+    ("block list", skill_text("description: Describe it.\npaths:\n  - a.ts\n"), "paths"),
+    ("unclosed flow list", skill_text('description: Describe it.\npaths: ["a.ts"\n'),
+     "paths"),
+    ("single-quoted value", skill_text("description: Describe it.\nicon: 'crown'\n"),
+     "icon"),
+    ("value with a mapping", skill_text("description: Describe it.\ncolor: a: b\n"),
+     "color"),
+)
+
+
+class FrontMatterTest(unittest.TestCase):
+    """The reader accepts only the forms the skills at the pin use, and reads
+    each as PyYAML does. Anything else fails and names the file and the key."""
+
+    def test_each_accepted_form_reads_as_pyyaml_reads_it(self) -> None:
+        for name, front, description in ACCEPTED_FRONT:
+            with self.subTest(name):
+                entry = read_fresh(skill_text(front))
+                self.assertEqual(entry.description, description)
+                self.assertFalse(entry.user_only)
+
+    def test_the_flag_is_true_or_absent(self) -> None:
+        self.assertTrue(read_fresh(skill_text(
+            "description: Fine here.\ndisable-model-invocation: true\n")).user_only)
+        self.assertFalse(read_fresh(skill_text("description: Fine here.\n")).user_only)
+
+    def test_the_other_keys_the_skills_use_are_accepted(self) -> None:
+        entry = read_fresh(skill_text(
+            "description: Fine here.\nicon: crown\ncolor: yellow\n"
+            'paths: ["**/*.ts", "**/*.tsx"]\ndisable-model-invocation: true\n'
+        ))
+        self.assertEqual((entry.description, entry.user_only), ("Fine here.", True))
+
+    def test_every_other_form_fails_and_names_the_file_and_the_key(self) -> None:
+        for name, text, key in REJECTED_FRONT:
+            with self.subTest(name):
+                with self.assertRaises(tool.SyncError) as caught:
+                    read_fresh(text)
+                self.assertEqual(
+                    str(caught.exception),
+                    f"skills/fresh/SKILL.md: cannot read the front matter value of {key}",
+                )
 
 
 class SymlinkTest(SyncTest):
@@ -261,6 +558,13 @@ class CheckTest(SyncTest):
         self.assertEqual(code, 1)
         self.assertIn("differs  skills/plain/SKILL.md", out)
 
+    def test_one_byte_edit_to_the_index_fails(self) -> None:
+        path = self.fx.port(tool.INDEX)
+        path.write_bytes(path.read_bytes().replace(b"Folded", b"folded", 1))
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 1)
+        self.assertIn(f"differs  {tool.INDEX}", out)
+
     def test_mode_change_fails(self) -> None:
         self.fx.port("skills/plain/scripts/run.sh").chmod(0o644)
         code, out = self.fx.run("check")
@@ -305,7 +609,10 @@ class RuleTest(SyncTest):
     def test_adapter_line_that_matches_no_file_fails(self) -> None:
         out = self.assert_rule_error({
             "pstack/README.md": "# pstack\n\nStart workers.\n",
-            "pstack/skills/poteto-mode/SKILL.md": "# Poteto mode\n\nWork.\n",
+            "pstack/skills/poteto-mode/SKILL.md": (
+                "---\nname: poteto-mode\ndescription: Coordinate the work.\n---\n\n"
+                "# Poteto mode\n\nWork.\n"
+            ),
         })
         self.assertIn("[adapter_line] matches no upstream file", out)
 
@@ -316,7 +623,8 @@ class RuleTest(SyncTest):
 class PinTest(SyncTest):
     def test_bump_to_an_older_commit_and_back_reproduces_the_port(self) -> None:
         newer = self.fx.commit(
-            {"pstack/skills/plain/SKILL.md": "# Plain\n\nChanged upstream.\n"}, "newer"
+            {"pstack/skills/plain/SKILL.md": skill_text("description: Changed upstream.\n")},
+            "newer",
         )
         tool.write_pin(self.fx.root, newer)
         self.build()
@@ -407,14 +715,14 @@ class LintTest(SyncTest):
         readme.write_text(UPSTREAM_FILES["pstack/README.md"])
         code, out = self.lint()
         self.assertEqual(code, 1)
-        self.assertIn("FAIL README.md uses `Task` and lacks the adapter line", out)
+        self.assertIn("FAIL README.md:3: `Task`: the file lacks the adapter line", out)
 
     def test_term_without_an_adapter_row_fails(self) -> None:
         adapter = self.fx.port("docs/harness/paseo.md")
         adapter.write_text(ADAPTER_TEXT.replace("| `Task` | `create_agent` |\n", ""))
         code, out = self.lint()
         self.assertEqual(code, 1)
-        self.assertIn("has no row for `Task`", out)
+        self.assertIn("FAIL README.md:5: `Task`: docs/harness/paseo.md has no row for it", out)
 
     def test_missing_principle_leaf_fails(self) -> None:
         shutil.rmtree(self.fx.port("skills/principle-beta"))
@@ -435,6 +743,298 @@ class LintTest(SyncTest):
         code, out = self.lint()
         self.assertEqual(code, 1)
         self.assertIn("skills/plain/SKILL.md links ../principle-alpha/SKILL.md", out)
+
+
+# Each leftover Cursor term P2 adds: its key, a line that uses it, and the
+# Cursor cell of an adapter row that maps it.
+LEFTOVER_TERMS = (
+    ("subagent_type", "Pass subagent_type: explore to the call.", "`subagent_type`"),
+    ("SendToUser", "Ask for the key with SendToUser.", "`SendToUser`"),
+    ("update_state", "The routine calls update_state when it ends.", "`update_state`"),
+    (".mdc", "Write the rule to models.mdc in the repository.", "A `.mdc` rule"),
+    ("gemini-", "Run the reviewer on gemini-4-neon.", "A `gemini-*` slug, such as `gemini-4`"),
+    ("composer-", "Run the worker on composer-2.", "`composer-2`"),
+    (".cursor/hooks.json", "Add the hook to .cursor/hooks.json first.", "`.cursor/hooks.json`"),
+    (".cursor/worktrees", "It lives at ~/.cursor/worktrees/repo/x.", "`.cursor/worktrees/`"),
+    ("~/.cursor", "Settings live in ~/.cursor, outside the repository.", "`~/.cursor`"),
+)
+
+# A path that only a longer adapter row names, and the key it must get. The
+# fixture adapter maps .cursor/skills, ~/.cursor/skills, .cursor/rules and
+# .cursor/settings.json, and nothing shorter.
+UNMAPPED_PATHS = (
+    (".cursor/rule", "Read .cursor/rule/x first."),
+    (".cursor/settings", "Edit .cursor/settings to turn it on."),
+    ("~/.cursor", "Settings live in ~/.cursor, outside the repository."),
+    (".cursor", "Create the .cursor directory first."),
+    (".cursor/.env", "Keys live in .cursor/.env here."),
+)
+
+
+class LeftoverTermTest(SyncTest):
+    """A new upstream file that uses a Cursor term the adapter does not map."""
+
+    def add_upstream_file(self, line: str) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit(
+            {"pstack/skills/plain/notes.md": f"# Notes\n\nFirst line.\n{line}\n"}, "notes"
+        ))
+        self.build()
+
+    def add_adapter_row(self, cell: str) -> None:
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(adapter.read_text() + f"| {cell} | mapped |\n")
+
+    def assert_no_row(self, key: str) -> None:
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        # build added the adapter line and a blank line after the H1.
+        self.assertIn(
+            f"FAIL skills/plain/notes.md:6: {key}: docs/harness/paseo.md has no row for it", out
+        )
+
+    def test_each_term_without_a_row_fails_with_file_line_and_term(self) -> None:
+        for key, line, cell in LEFTOVER_TERMS:
+            with self.subTest(key=key):
+                self.add_upstream_file(line)
+                self.assert_no_row(key)
+                self.add_adapter_row(cell)
+                code, out = self.fx.run("lint")
+                self.assertEqual(code, 0, out)
+                self.fx.port("docs/harness/paseo.md").write_text(ADAPTER_TEXT)
+
+    def test_a_row_for_a_longer_path_does_not_cover_a_shorter_one(self) -> None:
+        for key, line in UNMAPPED_PATHS:
+            with self.subTest(key=key):
+                self.add_upstream_file(line)
+                self.assert_no_row(key)
+
+    def test_the_mapped_paths_pass(self) -> None:
+        self.add_upstream_file(
+            "Copy ~/.cursor/skills/x to .cursor/rules/y and edit .cursor/settings.json."
+        )
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_a_heading_does_not_stand_in_for_a_deleted_row(self) -> None:
+        self.add_upstream_file("Wait for the Bugbot review.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(ADAPTER_TEXT.replace("| Bugbot | Review threads. |\n", ""))
+        self.assert_no_row("Bugbot")
+
+    def test_a_row_in_the_paseo_column_does_not_count(self) -> None:
+        self.add_upstream_file("Ask for the key with SendToUser.")
+        self.add_adapter_row("A secret request, not `SendToUser` | `SendToUser` has no tool")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(ADAPTER_TEXT + "| A secret request | `SendToUser` has no tool |\n")
+        self.assert_no_row("SendToUser")
+
+    def test_term_in_a_file_without_the_adapter_line_fails(self) -> None:
+        self.add_upstream_file("Ask for the key with SendToUser.")
+        self.add_adapter_row("`SendToUser`")
+        notes = self.fx.port("skills/plain/notes.md")
+        notes.write_text("# Notes\n\nFirst line.\nAsk for the key with SendToUser.\n")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "FAIL skills/plain/notes.md:4: SendToUser: the file lacks the adapter line", out
+        )
+
+    def test_a_rule_that_rewrites_the_term_covers_it(self) -> None:
+        rules = self.fx.root / "sync/rules.toml"
+        rules.write_text(rules.read_text() + (
+            '\n[[replace]]\nfile = "skills/plain/notes.md"\n'
+            'find = "Ask for the key with SendToUser."\n'
+            'replace = "Ask the user for the key."\n'
+        ))
+        self.add_upstream_file("Ask for the key with SendToUser.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_cursor_names_that_are_not_paths_get_no_path_key(self) -> None:
+        text = "See api2.cursor.sh/automations, the .cursor-plugin folder and .cursor/rules/x.mdc."
+        keys = {hit.key for hit in tool.terms_in("notes.md", text, frozenset())}
+        self.assertEqual(keys, {"Cursor Automations", ".cursor-plugin", ".cursor/rules", ".mdc"})
+
+    def test_a_path_key_is_the_whole_first_segment(self) -> None:
+        self.add_upstream_file("Read `.cursor/rules+local/file` first.")
+        self.assert_no_row(".cursor/rules+local")
+        cases = {
+            "See .cursor/rules.": ".cursor/rules",
+            "See .cursor/my.rules/x here.": ".cursor/my.rules",
+            "See (.cursor/rules@v2) here.": ".cursor/rules@v2",
+            "See `.cursor/rules/*.mdc` here.": ".cursor/rules",
+        }
+        for text, key in cases.items():
+            with self.subTest(text):
+                keys = [hit.key for hit in tool.terms_in("notes.md", text, frozenset())]
+                self.assertIn(key, keys)
+
+
+    def test_a_segment_followed_by_a_slash_is_its_own_key(self) -> None:
+        # Against a .cursor/rules/ row: a different first segment fails, and
+        # punctuation where the path ends does not make it a different path.
+        for text, key in (
+            ("Read `.cursor/rules(local)/file` first.", ".cursor/rules(local)"),
+            ("Read `.cursor/rules./file` first.", ".cursor/rules."),
+            ("Read `.cursor/rules+local/x` first.", ".cursor/rules+local"),
+            ("Read `.cursor/rules@dev/x` first.", ".cursor/rules@dev"),
+            ("Read `.cursor/rules.bak` first.", ".cursor/rules.bak"),
+        ):
+            with self.subTest(text):
+                self.add_upstream_file(text)
+                self.assert_no_row(key)
+        for text in (
+            "Read the rules in .cursor/rules.",
+            "Read the rules (.cursor/rules) first.",
+            "Read the rules in *.cursor/rules* first.",
+        ):
+            with self.subTest(text):
+                self.add_upstream_file(text)
+                code, out = self.fx.run("lint")
+                self.assertEqual(code, 0, out)
+
+
+class HarnessFolderTest(SyncTest):
+    """Only the adapters named in UPSTREAM_ADAPTERS skip the adapter line and
+    the lint. Any other file under docs/harness/ gets both."""
+
+    def test_other_files_under_docs_harness_get_the_line_and_the_lint(self) -> None:
+        for path, link in (
+            ("docs/harness/guide/quickstart.md", "../paseo.md"),
+            ("docs/harness/codex.md", "paseo.md"),
+        ):
+            with self.subTest(path):
+                tool.write_pin(self.fx.root, self.fx.commit({
+                    f"pstack/{path}": "# A guide\n\nAskQuestion prompts the user.\n",
+                }, path))
+                self.build()
+                self.assertIn(f"read [the Paseo adapter]({link})", self.fx.port(path).read_text())
+                code, out = self.fx.run("lint")
+                self.assertEqual(code, 1, out)
+                self.assertIn(
+                    f"FAIL {path}:5: `AskQuestion`: docs/harness/paseo.md has no row for it", out
+                )
+
+    def test_the_named_upstream_adapter_is_ported_as_is(self) -> None:
+        self.build()
+        self.assertEqual(
+            self.fx.port("docs/harness/claude-code.md").read_text(),
+            UPSTREAM_FILES["pstack/docs/harness/claude-code.md"],
+        )
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+
+REAL_ADAPTER = Path(__file__).resolve().parent.parent / "pstack" / tool.ADAPTER
+# Adapter rows whose Cursor cell names no term: a table's header and
+# separator, and two rows about pstack itself.
+CELLS_WITH_NO_TERM = frozenset({
+    "Cursor",
+    "---",
+    "A role value `<model> <effort>`, such as `opus high`",
+    "`https://github.com/cursor/plugins/blob/main/pstack/<path>`",
+})
+
+
+class RealAdapterTest(SyncTest):
+    """The committed adapter maps each term it has a row for."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.adapter = REAL_ADAPTER.read_text()
+
+    def test_each_row_yields_a_key(self) -> None:
+        for line in self.adapter.split("\n"):
+            cell = line.split("|")[1].strip() if line.startswith("|") else None
+            if cell is None or cell in CELLS_WITH_NO_TERM:
+                continue
+            with self.subTest(cell):
+                self.assertTrue(tool.adapter_keys(line), f"{line} gives no key")
+
+    def test_the_adapter_maps_every_fixed_term_but_composer(self) -> None:
+        fixed = {key for key, _ in tool.TERMS if key is not None} - {"composer-"}
+        keys = tool.adapter_keys(self.adapter)
+        self.assertEqual(fixed - keys, set())
+        self.assertIn(tool.ROUTE_KEY, keys)
+
+    def test_model_slugs_pass_the_lint(self) -> None:
+        self.build()
+        self.fx.port(tool.ADAPTER).write_text(self.adapter)
+        tool.write_pin(self.fx.root, self.fx.commit({
+            "pstack/skills/plain/notes.md": "# Notes\n\nRun it on gpt-5 or grok-4.\n",
+        }, "model slugs"))
+        self.build()
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+
+class NonMarkdownTest(SyncTest):
+    """A file that is not Markdown cannot carry the adapter line, so each
+    Cursor term in it needs an [[allow]] rule for that term in that file."""
+
+    SCRIPT = "skills/plain/scripts/check.sh"
+
+    def add_script(self, text: str = "#!/bin/sh\n# AskQuestion\n") -> None:
+        tool.write_pin(self.fx.root, self.fx.commit({f"pstack/{self.SCRIPT}": text}, "script"))
+        self.build()
+
+    def add_allow(self, file: str, term: str) -> None:
+        rules = self.fx.root / "sync/rules.toml"
+        rules.write_text(rules.read_text() + (
+            f'\n[[allow]]\nfile = "{file}"\nterm = "{term}"\nreason = "Checked by hand."\n'
+        ))
+
+    def test_term_in_a_script_fails_with_file_line_and_term(self) -> None:
+        self.add_script()
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            f"FAIL {self.SCRIPT}:2: `AskQuestion`: the file is not Markdown, so it cannot carry "
+            "the adapter line; add an [[allow]] rule to sync/rules.toml", out,
+        )
+        self.assertEqual(self.fx.port(self.SCRIPT).read_text(), "#!/bin/sh\n# AskQuestion\n")
+
+    def test_an_adapter_row_does_not_cover_a_script(self) -> None:
+        self.add_script("#!/bin/sh\n# Start it with the `Task` tool.\n")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"FAIL {self.SCRIPT}:2: `Task`: the file is not Markdown", out)
+
+    def test_an_allow_rule_for_that_term_in_that_file_covers_it(self) -> None:
+        self.add_script()
+        self.add_allow(self.SCRIPT, "`AskQuestion`")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_an_allow_rule_covers_only_its_own_term_and_file(self) -> None:
+        self.add_script("#!/bin/sh\n# AskQuestion\n# SendToUser\n")
+        self.add_allow(self.SCRIPT, "`AskQuestion`")
+        self.add_allow("skills/plain/scripts/run.sh", "SendToUser")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"FAIL {self.SCRIPT}:3: SendToUser: the file is not Markdown", out)
+        self.assertNotIn(f"{self.SCRIPT}:2:", out)
+
+    def test_an_allow_rule_that_matches_nothing_fails(self) -> None:
+        self.build()
+        self.add_allow("skills/plain/scripts/run.sh", "SendToUser")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "FAIL sync/rules.toml: [[allow]] for SendToUser in skills/plain/scripts/run.sh "
+            "matches nothing in the port", out,
+        )
+
+    def test_an_allow_rule_on_a_markdown_file_is_a_rule_error(self) -> None:
+        self.build()
+        self.add_allow("README.md", "`Task`")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 2, out)
+        self.assertIn("README.md", out)
 
 
 @unittest.skipUnless(os.environ.get("PSTACK_SYNC_NETWORK") == "1", "set PSTACK_SYNC_NETWORK=1")

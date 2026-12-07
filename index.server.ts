@@ -5,18 +5,26 @@ import type {
   PluginSettings,
 } from "@getpaseo/plugin/server";
 import { pstackSettings } from "./shared/settings.ts";
+import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
 import { findPortRoot, paseoHomeFromEnv } from "./server/port-root.ts";
+import { runSkillCommand, type SkillSender } from "./server/run-skill.ts";
+
+export type { SkillSender };
 
 const LOG_PREFIX = "[paseo-pstack]";
 
-/** The two registrations this plugin uses. Paseo's full server context satisfies it. */
+/** The registrations this plugin uses. Paseo's full server context satisfies it. */
 export interface PstackServer {
   registerSettings(definition: typeof pstackSettings): Pick<PluginSettings<typeof pstackSettings.schema>, "read">;
   addHook(
     name: "agent.open.before",
     handler: (payload: PluginHookPayload<"agent.open.before">) => Promise<PluginHookResult<"agent.open.before">>,
   ): () => void;
+  handle(
+    contract: typeof runSkill,
+    handler: (input: RunSkillInput, context: { paseo: SkillSender }) => Promise<RunSkillResult>,
+  ): void;
 }
 
 function contribute(server: PstackServer) {
@@ -62,6 +70,10 @@ function contribute(server: PstackServer) {
       return undefined;
     }
   });
+
+  server.handle(runSkill, (input, { paseo }) =>
+    runSkillCommand({ input, paseo, paseoHome: paseoHomeFromEnv(process.env) }),
+  );
 
   return () => {};
 }

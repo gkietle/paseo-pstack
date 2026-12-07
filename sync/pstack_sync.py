@@ -41,8 +41,12 @@ PIN_FILE = "pstack.pin"
 RULES_FILE = "sync/rules.toml"
 # The Paseo adapter is the one file in pstack/ that a person writes.
 ADAPTER = "docs/harness/paseo.md"
-# Upstream's adapters. Their text names the Cursor terms on purpose.
-ADAPTER_DIR = "docs/harness/"
+# The skill index, written by the sync tool from the ported skill folders.
+INDEX = "skill-index.md"
+# Upstream's adapters, named one by one. Their text names the Cursor terms on
+# purpose, so they get no adapter line and no lint. Any other file under
+# docs/harness/, an adapter upstream adds later among them, gets both.
+UPSTREAM_ADAPTERS = frozenset({"docs/harness/claude-code.md"})
 # Cursor's plugin manifest and the agent-plugins.org manifest. Paseo reads
 # paseo-plugin.json at the repository root instead.
 EXCLUDED = (".cursor-plugin/", "plugin.json")
@@ -51,14 +55,19 @@ PIN = re.compile(r"[0-9a-f]{40}")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 # Cursor-only names, after upstream's TERMS table in
-# scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:`.
-# The key is the text the adapter must contain; the lint fails without it.
-TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+# scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:` and
+# the leftover terms P2 added. A use is covered when a row of the adapter
+# gives the same key: the same pattern, run on the row's Cursor cell, must
+# find it. The path pattern, with no fixed key, takes its key from the text
+# it matched through path_key(), so a new `.cursor/` path needs its own
+# adapter row.
+TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
     (key, re.compile(pattern))
     for key, pattern in (
         ("`Task`", r"`Task`|\bTask (tool|subagent|call)"),
         ("`AskQuestion`", r"AskQuestion"),
         ("todolist", r"(?i)\btodo ?list\b"),
+        ("subagent_type", r"subagent_type"),
         ("generalPurpose", r"generalPurpose"),
         ("poteto-agent", r"poteto-agent"),
         ("comment-sicko", r"comment-sicko"),
@@ -69,19 +78,25 @@ TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("`resume`", r"`resume`"),
         ("`file_attachments`", r"file_attachments"),
         ("claude-", r"\bclaude-[a-z]+-\d"),
-        ("grok-", r"\bgrok-\d"),
-        ("gpt-", r"\bgpt-\d"),
+        # The adapter writes these two slugs as `grok-*` and `gpt-*`.
+        ("grok-", r"\bgrok-[\d*]"),
+        ("gpt-", r"\bgpt-[\d*]"),
+        ("gemini-", r"\bgemini-\d"),
+        ("composer-", r"\bcomposer-\d"),
         ("inherit-parent", r"inherit-parent"),
-        ("pstack-models.mdc", r"pstack-models\.mdc"),
-        (".cursor/skills/", r"\.cursor/skills"),
-        ("~/.cursor/plugins/", r"\.cursor/plugins|\.cursor-plugin"),
-        (".cursor/rules/", r"\.cursor/rules|always-applied rule"),
-        ("agent-transcripts", r"agent-transcripts|\.cursor/projects"),
-        (
-            "Cursor-only features",
-            r"Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)/automations"
-            r"|[Cc]loud [Aa]gent|built-in PR tool",
-        ),
+        (".mdc", r"\.mdc\b"),
+        # ~/.cursor, or .cursor/<first segment>, but not .cursor-plugin or cursor.sh.
+        # path_key() reads the key from the "dir" or "end" group.
+        (None, r"(?<![\w-])(?:~/)?\.cursor(?![\w.-])(?:/(?P<dir>[^/\s]+)(?=/)|/(?P<end>[^/\s]*))?"),
+        (".cursor-plugin", r"\.cursor-plugin"),
+        ("always-applied rule", r"always-applied rule"),
+        ("agent-transcripts", r"agent-transcripts"),
+        ("SendToUser", r"SendToUser"),
+        ("update_state", r"update_state"),
+        ("Bugbot", r"Bugbot"),
+        ("Cursor Automations", r"Cursor [Aa]utomation|cursor\.(sh|com)/automations"),
+        ("cloud agents", r"[Cc]loud [Aa]gent"),
+        ("built-in PR tool", r"built-in PR tool"),
         ("/pstack:<skill>", r"/pstack:"),
     )
 )
@@ -98,6 +113,32 @@ class Entry:
 
 
 @dataclass(frozen=True)
+class Hit:
+    """A Cursor-only name on one line of a file."""
+    key: str
+    line: int
+
+
+def path_key(match: re.Match[str]) -> str:
+    """`.cursor/<first segment>` for a path, else `~/.cursor` or `.cursor`.
+    When a `/` follows the segment, the key is the whole segment up to it, so
+    .cursor/rules(local)/x is not .cursor/rules. Where the path ends, the
+    punctuation after its last letter or digit, such as a period or a closing
+    bracket, ends the sentence or the markup, not the name."""
+    segment = match.group("dir") or re.sub(r"\W+$", "", match.group("end") or "")
+    if segment:
+        return f".cursor/{segment}"
+    return "~/.cursor" if match.group(0).startswith("~/") else ".cursor"
+
+
+@dataclass(frozen=True)
+class SkillEntry:
+    name: str
+    description: str
+    user_only: bool
+
+
+@dataclass(frozen=True)
 class Replace:
     file: str
     find: str
@@ -105,9 +146,18 @@ class Replace:
 
 
 @dataclass(frozen=True)
+class Allow:
+    """One Cursor term in one ported file that cannot carry the adapter line."""
+    file: str
+    term: str
+    reason: str
+
+
+@dataclass(frozen=True)
 class Rules:
     adapter_line: str
     replacements: tuple[Replace, ...]
+    allows: tuple[Allow, ...] = ()
 
 
 class SyncError(Exception):
@@ -155,8 +205,8 @@ def write_pin(root: Path, pin: str) -> None:
 
 def read_rules(root: Path) -> Rules:
     raw = tomllib.loads((root / RULES_FILE).read_text())
-    if set(raw) != {"adapter_line", "replace"}:
-        raise RuleError(f"{RULES_FILE} holds exactly [adapter_line] and [[replace]]")
+    if not {"adapter_line", "replace"} <= set(raw) <= {"adapter_line", "replace", "allow"}:
+        raise RuleError(f"{RULES_FILE} holds [adapter_line], [[replace]] and [[allow]] only")
     line = raw["adapter_line"].get("text")
     if not isinstance(line, str) or "{adapter}" not in line or "\n" in line:
         raise RuleError("[adapter_line] text is one line with {adapter} in it")
@@ -167,7 +217,18 @@ def read_rules(root: Path) -> Rules:
         ):
             raise RuleError("each [[replace]] has a non-empty file, find and replace")
         replacements.append(Replace(item["file"], item["find"], item["replace"]))
-    return Rules(line, tuple(replacements))
+    allows = []
+    for item in raw.get("allow", []):
+        if set(item) != {"file", "term", "reason"} or not all(
+            isinstance(v, str) and v for v in item.values()
+        ):
+            raise RuleError("each [[allow]] has a non-empty file, term and reason")
+        if item["file"].endswith(".md"):
+            raise RuleError(
+                f"[[allow]] names {item['file']}, a Markdown file; it gets the adapter line"
+            )
+        allows.append(Allow(item["file"], item["term"], item["reason"]))
+    return Rules(line, tuple(replacements), tuple(allows))
 
 
 def reject_symlinks(folder: Path) -> None:
@@ -303,19 +364,23 @@ def skill_of(path: str) -> str | None:
     return parts[1] if len(parts) > 2 and parts[0] == "skills" else None
 
 
-def terms_in(path: str, text: str, skills: frozenset[str]) -> set[str]:
-    """The Cursor-only names that a Markdown file of the port uses."""
-    found = {key for key, pattern in TERMS if pattern.search(text)}
+def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
+    """Each Cursor-only name that a file of the port uses, with its line,
+    once per key and line."""
     others = sorted(skills - {skill_of(path)})
-    if others:
-        names = "|".join(map(re.escape, others))
-        route = re.compile(rf"the \*\*(?P<bold>{names})\*\* skill|`/(?P<command>{names})`")
-        for line in text.split("\n"):
-            for match in route.finditer(line):
-                name = match.group("bold") or match.group("command")
-                if f"(../{name}/" not in line:
-                    found.add(ROUTE_KEY)
-    return found
+    names = "|".join(map(re.escape, others))
+    route = (re.compile(rf"the \*\*(?P<bold>{names})\*\* skill|`/(?P<command>{names})`")
+             if others else None)
+    hits: dict[Hit, None] = {}
+    for number, line in enumerate(text.split("\n"), start=1):
+        for key, pattern in TERMS:
+            for match in pattern.finditer(line):
+                hits[Hit(key or path_key(match), number)] = None
+        for match in route.finditer(line) if route else ():
+            name = match.group("bold") or match.group("command")
+            if f"(../{name}/" not in line:
+                hits[Hit(ROUTE_KEY, number)] = None
+    return list(hits)
 
 
 def skills_in(tree: Tree) -> frozenset[str]:
@@ -326,7 +391,7 @@ def skills_in(tree: Tree) -> frozenset[str]:
 
 
 def needs_adapter(path: str) -> bool:
-    return path.endswith(".md") and not path.startswith(ADAPTER_DIR)
+    return path.endswith(".md") and path != ADAPTER and path not in UPSTREAM_ADAPTERS
 
 
 def adapter_line_for(path: str, template: str) -> str:
@@ -355,15 +420,129 @@ def decode(path: str, data: bytes) -> str:
         raise SyncError(f"{path} is not UTF-8") from error
 
 
+# The reader accepts the front matter forms that the 60 skills at the pin use,
+# and no other. It reads each one as PyYAML does. Anything else fails the
+# build, so a new upstream form fails the sync PR's CI instead of writing a
+# wrong entry.
+KEY_LINE = re.compile(r"([A-Za-z0-9_-]+): (\S.*)")
+# One line in double quotes, with \" as its only escape.
+DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\")*)"')
+# One plain line: starts with a letter and holds a space, so YAML cannot read
+# it as a bool, null, number or date. A ": " or " #" would end it.
+PLAIN = re.compile(r"[A-Za-z](?!.*: )(?!.*[ \t]#)[^\t]* [^\t]*(?<!:)")
+FOLDED = ">-"
+FOLDED_LINE = re.compile(r"( +)\S.*")
+USER_ONLY = "disable-model-invocation: true"
+# The index reads no other key, but its value must still be YAML that parses:
+# one plain word, or a flow list of double-quoted strings.
+OTHER_VALUE = re.compile(r'[A-Za-z][\w-]*|\[("(?:[^"\\]|\\")*"(, "(?:[^"\\]|\\")*")*)?\]')
+
+
+INDEX_KEYS = ("description", "disable-model-invocation")
+
+
+def unreadable(path: str, key: str) -> SyncError:
+    return SyncError(f"{path}: cannot read the front matter value of {key}")
+
+
+def front_matter(path: str, text: str) -> dict[str, list[str]]:
+    """The front matter's lines, grouped by key: the key line, then its
+    continuation lines. Fails unless the file starts with a `---` line, has a
+    closing `---` line, has LF line endings and printable lines (no tab), each
+    key line is `key: value` at column 0, each key appears once, only
+    description spans lines, and each other key has a value OTHER_VALUE
+    matches."""
+    front = FRONT_MATTER.match(text)
+    if not front or "\r" in front.group(0):
+        raise unreadable(path, "description")
+    groups: dict[str, list[str]] = {}
+    key = None
+    for line in front.group(0).split("\n")[1:-2]:
+        match = KEY_LINE.fullmatch(line) if line.isprintable() else None
+        if match:
+            key = match.group(1)
+            if key in groups or (
+                key not in INDEX_KEYS and not OTHER_VALUE.fullmatch(match.group(2))
+            ):
+                raise unreadable(path, key)
+            groups[key] = [line]
+        elif key == "description" and line[:1] == " " and line.isprintable():
+            groups[key].append(line)
+        else:
+            named = re.match(r"([A-Za-z0-9_-]+):", line)
+            raise unreadable(path, named.group(1) if named else key or "description")
+    return groups
+
+
+def description_value(path: str, lines: list[str]) -> str:
+    """The description, folded to one line."""
+    value = lines[0].removeprefix("description: ")
+    more = lines[1:]
+    quoted = DOUBLE_QUOTED.fullmatch(value)
+    if quoted and not more:
+        text = quoted.group(1).replace('\\"', '"')
+    elif PLAIN.fullmatch(value.rstrip(" ")) and not more:
+        text = value
+    elif value == FOLDED and more:
+        folded = [FOLDED_LINE.fullmatch(line) for line in more]
+        if None in folded or len({match.group(1) for match in folded if match}) != 1:
+            raise unreadable(path, "description")
+        text = " ".join(more)
+    else:
+        raise unreadable(path, "description")
+    text = " ".join(text.split())
+    if not text:
+        raise unreadable(path, "description")
+    return text
+
+
+def skill_entries(texts: dict[str, str], skills: frozenset[str]) -> list[SkillEntry]:
+    entries = []
+    for name in sorted(skills):
+        path = f"skills/{name}/SKILL.md"
+        groups = front_matter(path, texts[path])
+        if "description" not in groups:
+            raise unreadable(path, "description")
+        flag = groups.get("disable-model-invocation")
+        if flag not in (None, [USER_ONLY]):
+            raise unreadable(path, "disable-model-invocation")
+        entries.append(SkillEntry(
+            name=name,
+            description=description_value(path, groups["description"]),
+            user_only=flag is not None,
+        ))
+    return entries
+
+
+def render_index(entries: list[SkillEntry]) -> str:
+    lines = [
+        "# pstack skills",
+        "",
+        "The sync tool writes this file from the skill folders of the port. Each path is "
+        "relative to the folder of this file. To run a skill, read its SKILL.md in full and "
+        "follow it.",
+        "",
+        'A skill marked "user only" sets `disable-model-invocation: true`. Start it only when '
+        "the user asks for it, by name or with `/paseo-pstack <skill>`. You may start any "
+        "other skill when its description fits the task.",
+        "",
+    ]
+    for entry in entries:
+        flag = ", user only" if entry.user_only else ""
+        lines.append(f"- [{entry.name}](skills/{entry.name}/SKILL.md){flag}: {entry.description}")
+    return "\n".join(lines) + "\n"
+
+
 def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
     """The port: upstream minus the manifests, with the rules applied, plus
-    the adapter."""
+    the adapter and the skill index."""
     port = {
         path: entry for path, entry in upstream.items()
         if not path.startswith(EXCLUDED[0]) and path != EXCLUDED[1]
     }
-    if ADAPTER in port:
-        raise RuleError(f"upstream now has {ADAPTER}; it would replace the Paseo adapter")
+    for own in (ADAPTER, INDEX):
+        if own in port:
+            raise RuleError(f"upstream now has {own}; it would replace the port's own file")
     skills = skills_in(port)
     texts = {path: decode(path, e.data) for path, e in port.items() if needs_adapter(path)}
     for rule in rules.replacements:
@@ -373,14 +552,15 @@ def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
         if count != 1:
             raise RuleError(f"[[replace]] in {rule.file}: find occurs {count} times, not once")
         texts[rule.file] = texts[rule.file].replace(rule.find, rule.replace)
+    texts[INDEX] = render_index(skill_entries(texts, skills))
     tagged = sorted(path for path, text in texts.items() if terms_in(path, text, skills))
     if not tagged:
         raise RuleError("[adapter_line] matches no upstream file")
     for path in tagged:
         texts[path] = insert_line(texts[path], adapter_line_for(path, rules.adapter_line))
     for path, text in texts.items():
-        if text.encode() != port[path].data:
-            port[path] = Entry(text.encode(), port[path].executable)
+        if path not in port or text.encode() != port[path].data:
+            port[path] = Entry(text.encode(), path in port and port[path].executable)
     port[ADAPTER] = Entry(adapter, False)
     return dict(sorted(port.items()))
 
@@ -423,28 +603,56 @@ def differences(expected: Tree, actual: Tree) -> list[str]:
 # ---------------------------------------------------------------- lint
 
 
+def adapter_keys(adapter: str) -> frozenset[str]:
+    """The keys that the adapter maps: those that terms_in() finds in the
+    Cursor cell, the first column, of each table row. Headings, intro text
+    and the Paseo column never count."""
+    keys: set[str] = set()
+    for line in adapter.split("\n"):
+        if not line.startswith("|"):
+            continue
+        cell = line.split("|")[1].strip()
+        keys.update(hit.key for hit in terms_in(ADAPTER, cell, frozenset()))
+        if cell.startswith(ROUTE_KEY):
+            keys.add(ROUTE_KEY)
+    return frozenset(keys)
+
+
 def lint(port: Tree, rules: Rules) -> list[str]:
     """Problems in a committed port. Reads only the port and the rules."""
     problems = []
     if ADAPTER not in port:
         return [f"{ADAPTER} is missing"]
-    adapter = decode(ADAPTER, port[ADAPTER].data)
+    mapped = adapter_keys(decode(ADAPTER, port[ADAPTER].data))
+    allowed = {(allow.file, allow.term) for allow in rules.allows}
+    used: set[tuple[str, str]] = set()
     skills = skills_in(port)
-    used: dict[str, list[str]] = {}
     for path, entry in sorted(port.items()):
+        if not path.endswith(".md"):
+            # Not Markdown, so no adapter line: each term needs an [[allow]].
+            text = entry.data.decode("utf-8", errors="replace")
+            for hit in terms_in(path, text, skills):
+                if (path, hit.key) in allowed:
+                    used.add((path, hit.key))
+                else:
+                    problems.append(
+                        f"{path}:{hit.line}: {hit.key}: the file is not Markdown, so it cannot "
+                        f"carry the adapter line; add an [[allow]] rule to {RULES_FILE}"
+                    )
+            continue
         if not needs_adapter(path):
             continue
         text = decode(path, entry.data)
         line = adapter_line_for(path, rules.adapter_line)
-        found = terms_in(path, text.replace(line, ""), skills)
-        for key in found:
-            used.setdefault(key, []).append(path)
-        if found and line not in text:
-            problems.append(f"{path} uses {', '.join(sorted(found))} and lacks the adapter line")
+        # Removing the line leaves its newline, so line numbers stay those of the file.
+        for hit in terms_in(path, text.replace(line, ""), skills):
+            if line not in text:
+                problems.append(f"{path}:{hit.line}: {hit.key}: the file lacks the adapter line")
+            if hit.key not in mapped:
+                problems.append(f"{path}:{hit.line}: {hit.key}: {ADAPTER} has no row for it")
         problems.extend(broken_links(path, text, port))
-    for key, paths in sorted(used.items()):
-        if key not in adapter:
-            problems.append(f"{ADAPTER} has no row for {key}, used by {len(paths)} files")
+    for file, term in sorted(allowed - used):
+        problems.append(f"{RULES_FILE}: [[allow]] for {term} in {file} matches nothing in the port")
     problems.extend(leaf_problems(port))
     return problems
 

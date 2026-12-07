@@ -37,7 +37,7 @@ The Paseo tools below, such as `create_agent`, are the tools that Paseo gives it
 | --- | --- |
 | `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | Provider `claude` with the model of that family and version from `list_models`, and the effort as the thinking option. Drop `-fast`. |
 | A `gpt-*` slug | Provider `codex` with the matching model from `list_models`. |
-| A `grok-*`, `gemini-*` or other slug | The provider that `list_providers` names for that vendor, if the host has one. Otherwise use your own provider and model, and say so. |
+| A `grok-*`, `gemini-*` or other slug, such as `gemini-4-neon-xhigh` | The provider that `list_providers` names for that vendor, if the host has one. Otherwise use your own provider and model, and say so. |
 | `auto` or `inherit-parent` | Your own provider and model. |
 | The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | Paseo loads no model rule. Use the skill's default slug for each role, mapped with the rows above, unless the user names a model. |
 | A role value `<model> <effort>`, such as `opus high` | That model from `list_models` with that thinking option. |
@@ -55,6 +55,7 @@ Paseo has no file that it loads into every session for model choices, so the rul
 | `.cursor/rules/*.mdc`, always-applied rules | The repository's `AGENTS.md`, or `CLAUDE.md` for a Claude Code agent when the repository has one. The model rule is the exception. See Models. |
 | `https://github.com/cursor/plugins/blob/main/pstack/<path>` | `<pstack>/<path>` when that file exists. Read the local copy and never fetch it. Give the user the URL when they need a link. |
 | Transcripts in `~/.cursor/projects/<slug>/agent-transcripts/` | `get_agent_activity` for an agent that Paseo runs. For your own earlier sessions, your provider's transcript folder. |
+| `.cursor/worktrees/`, Cursor's folder of worktrees | Paseo puts new worktrees under `$PASEO_HOME/worktrees/`, or under `worktrees.root` in Paseo's `config.json`. `git worktree list` lists every worktree of a repository wherever it lives. |
 
 ## Cursor-only features
 
@@ -63,6 +64,8 @@ Paseo has no Cursor Automations, Bugbot, Cursor cloud agents, or built-in PR too
 | Cursor | Paseo |
 | --- | --- |
 | Cursor Automations: routines, `update_state` routine calls, `api2.cursor.sh/automations` webhooks, routine wakes, and `SendToUser` secret requests | Skip with the line. |
+| `.cursor/automations/` and `.cursor/benny/`, the folders of an automation pack and its configuration | Paseo has no Cursor Automations. Skip with the line. |
+| `.cursor/settings.json`, which turns a Cursor plugin on for one repository, and the `.cursor` directory that holds it | Paseo has no plugin file for one repository. pstack is on for every agent of a host where the paseo-pstack plugin is installed. Skip with the line. |
 | Bugbot | Bugbot comments on a GitHub PR are ordinary review threads, so triage them with the forge command that the step gives. Skip a step that starts, waits for, or configures Bugbot when the PR has no Bugbot check or comment. |
 | Cursor cloud agents | `environment: "cloud"` maps to a worktree workspace, as in Subagent fields. Skip a step that needs the cloud agent itself, such as its dashboard status or its own machine. |
 | A built-in PR tool | Use the forge command that the step gives, such as `gh pr create`. That is not a skip, so write no line. |

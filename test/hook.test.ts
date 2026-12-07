@@ -16,23 +16,43 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { PluginSessionOpenRequest, PluginSettingsState } from "@getpaseo/plugin/server";
-import contribute, { type PstackServer } from "../index.server.ts";
+import contribute, { type PstackServer, type SkillSender } from "../index.server.ts";
 import { pstackSettings } from "../shared/settings.ts";
+import type { RunSkillInput, RunSkillResult } from "../shared/run-skill.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
 // The installed tree is this repository's `pstack/`, the port the plugin ships.
 const portSource = path.join(repoRoot, "pstack");
 
+const indexSentence = (root: string) => `The pstack skills are listed in ${root}/skill-index.md.`;
 const coordinatorLine = (root: string) =>
-  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.`;
-const workerLine = (root: string) => `Read ${root}/skills/poteto-mode/worker.md before anything else.`;
+  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)}`;
+const workerLine = (root: string) =>
+  `Read ${root}/skills/poteto-mode/worker.md before anything else. ${indexSentence(root)}`;
 
 type OpenHandler = Parameters<PstackServer["addHook"]>[1];
+type RunSkillHandler = Parameters<PstackServer["handle"]>[1];
 
-/** A server context with the two registrations the plugin uses, backed by a settings value. */
+/** A stand-in for Paseo's API that records each message an agent receives. */
+function recordingPaseo() {
+  const sent: { agentId: string; text: string }[] = [];
+  const paseo: SkillSender = {
+    agents: {
+      ref: (agentId) => ({
+        send: async (text) => {
+          sent.push({ agentId, text });
+        },
+      }),
+    },
+  };
+  return { sent, paseo };
+}
+
+/** A server context with the registrations the plugin uses, backed by a settings value. */
 function startPlugin(storedValues: unknown) {
   let openHook: OpenHandler | undefined;
+  let runSkillHandler: RunSkillHandler | undefined;
   const server: PstackServer = {
     registerSettings() {
       return {
@@ -51,10 +71,18 @@ function startPlugin(storedValues: unknown) {
       if (name === "agent.open.before") openHook = handler;
       return () => {};
     },
+    handle(contract, handler) {
+      if (contract.name === "run-skill") runSkillHandler = handler;
+    },
   };
   contribute(server);
+  /** Calls the plugin's run-skill RPC the way the slash command's client code does. */
+  const runSkill = async (input: RunSkillInput, paseo: SkillSender): Promise<RunSkillResult> => {
+    assert.ok(runSkillHandler, "the plugin registered no run-skill handler");
+    return runSkillHandler(input, { paseo });
+  };
   /** Opens an agent and returns the request the next plugin, or the provider, sees. */
-  return async (labels: Record<string, string>, overrides: Partial<PluginSessionOpenRequest> = {}) => {
+  const open = async (labels: Record<string, string>, overrides: Partial<PluginSessionOpenRequest> = {}) => {
     assert.ok(openHook, "the plugin registered no agent.open.before hook");
     const request: PluginSessionOpenRequest = {
       agentId: "agent-1",
@@ -76,6 +104,7 @@ function startPlugin(storedValues: unknown) {
     // Paseo's rule: a hook that returns undefined leaves the request unchanged.
     return (await openHook({ request })) ?? request;
   };
+  return Object.assign(open, { runSkill });
 }
 
 let scratch: string;
@@ -288,10 +317,10 @@ describe("finding the installed folder in config.json", () => {
     ]);
   });
 
-  for (const file of ["SKILL.md", "worker.md"]) {
+  for (const file of ["skills/poteto-mode/SKILL.md", "skills/poteto-mode/worker.md", "skill-index.md"]) {
     it(`adds no line to any agent when the installed folder lacks ${file}`, async (t) => {
       const directory = install("a");
-      rmSync(path.join(directory, "pstack", "skills", "poteto-mode", file));
+      rmSync(path.join(directory, "pstack", file));
       writeConfig({ "paseo-pstack": { path: directory } });
       const warn = warnings(t);
       const open = startPlugin({ principles: "on" });
@@ -379,10 +408,75 @@ describe("injected paths", () => {
     const agents: Record<string, string>[] = [{}, { "paseo.parent-agent-id": "parent-1" }];
     for (const labels of agents) {
       const line = (await open(labels)).appendSystemPrompt?.at(-1) ?? "";
-      const injected = /^Read (\/\S+) before anything else/.exec(line)?.[1];
-      assert.ok(injected, `no absolute path in ${JSON.stringify(line)}`);
-      assert.ok(injected.startsWith(path.join(directory, "pstack") + path.sep), injected);
-      assert.ok(existsSync(injected), `${injected} does not exist`);
+      const injected = line.match(/\/\S+?\.md/g) ?? [];
+      assert.equal(injected.length, 2, `not two absolute paths in ${JSON.stringify(line)}`);
+      assert.ok(injected[1]?.endsWith(`${path.sep}skill-index.md`), injected[1]);
+      for (const file of injected) {
+        assert.ok(file.startsWith(path.join(directory, "pstack") + path.sep), file);
+        assert.ok(existsSync(file), `${file} does not exist`);
+      }
     }
+  });
+});
+
+describe("/paseo-pstack", () => {
+  it("tells the agent to read and follow the skill, with the arguments", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const { sent, paseo } = recordingPaseo();
+    const plugin = startPlugin({});
+    const result = await plugin.runSkill({ agentId: "agent-7", args: "how  where does the  hook live?" }, paseo);
+    const root = path.join(directory, "pstack");
+    assert.deepEqual(result, { kind: "sent", skill: "how" });
+    assert.deepEqual(sent, [
+      {
+        agentId: "agent-7",
+        text: `Read ${root}/skills/how/SKILL.md and follow it with these arguments: where does the  hook live?`,
+      },
+    ]);
+    assert.ok(existsSync(path.join(root, "skills", "how", "SKILL.md")));
+  });
+
+  it("sends the skill alone when there are no arguments, with principles off", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const { sent, paseo } = recordingPaseo();
+    const result = await startPlugin({ principles: "off" }).runSkill({ agentId: "agent-7", args: "arena" }, paseo);
+    assert.deepEqual(result, { kind: "sent", skill: "arena" });
+    assert.deepEqual(sent, [
+      { agentId: "agent-7", text: `Read ${path.join(directory, "pstack")}/skills/arena/SKILL.md and follow it.` },
+    ]);
+  });
+
+  it("sends nothing and names the index for a skill that does not exist", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const { sent, paseo } = recordingPaseo();
+    const plugin = startPlugin({});
+    for (const name of ["no-such-skill", "../poteto-mode", "how/../arena", "How", "-x"]) {
+      const result = await plugin.runSkill({ agentId: "agent-7", args: `${name} question` }, paseo);
+      assert.equal(result.kind, "error", name);
+      assert.ok(
+        result.kind === "error" && result.message.includes(`${path.join(directory, "pstack")}/skill-index.md`),
+        JSON.stringify(result),
+      );
+    }
+    assert.deepEqual(sent, []);
+  });
+
+  it("sends nothing for an empty command", async () => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const { sent, paseo } = recordingPaseo();
+    const result = await startPlugin({}).runSkill({ agentId: "agent-7", args: "  " }, paseo);
+    assert.deepEqual(result, { kind: "error", message: "Usage: /paseo-pstack <skill> [args]" });
+    assert.deepEqual(sent, []);
+  });
+
+  it("sends nothing when it finds no single installed folder", async () => {
+    writeConfig({ other: { path: install("a", "other-plugin") } });
+    const { sent, paseo } = recordingPaseo();
+    const result = await startPlugin({}).runSkill({ agentId: "agent-7", args: "how x" }, paseo);
+    assert.equal(result.kind, "error");
+    assert.deepEqual(sent, []);
   });
 });

@@ -22,14 +22,18 @@ c.decision(760, 262, 84, 48, ["a label in", "excludeLabels?"])
 c.outcome(700, 360, 120, 44, ["No line"], SLATE)
 c.decision(960, 262, 88, 50, ["label paseo.", "parent-agent-id?"])
 
-c.quote(1080, 130, 360, 112, "No: the coordinator line", [
+c.quote(1080, 110, 360, 150, "No: the coordinator line", [
     "Read <abs>/pstack/skills/poteto-mode/",
     "SKILL.md before anything else and",
     "follow its principles and reply rules.",
+    "The pstack skills are listed in",
+    "<abs>/pstack/skill-index.md.",
 ], VIOLET)
-c.quote(1080, 300, 360, 96, "Yes: the worker line", [
+c.quote(1080, 280, 360, 134, "Yes: the worker line", [
     "Read <abs>/pstack/skills/poteto-mode/",
     "worker.md before anything else.",
+    "The pstack skills are listed in",
+    "<abs>/pstack/skill-index.md.",
 ], VIOLET)
 
 c.arrow([(230, 262), (260, 262)], VIOLET)
