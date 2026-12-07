@@ -505,14 +505,14 @@ class LintTest(SyncTest):
         readme.write_text(UPSTREAM_FILES["pstack/README.md"])
         code, out = self.lint()
         self.assertEqual(code, 1)
-        self.assertIn("FAIL README.md uses `Task` and lacks the adapter line", out)
+        self.assertIn("FAIL README.md:3: `Task`: the file lacks the adapter line", out)
 
     def test_term_without_an_adapter_row_fails(self) -> None:
         adapter = self.fx.port("docs/harness/paseo.md")
         adapter.write_text(ADAPTER_TEXT.replace("| `Task` | `create_agent` |\n", ""))
         code, out = self.lint()
         self.assertEqual(code, 1)
-        self.assertIn("has no row for `Task`", out)
+        self.assertIn("FAIL README.md:5: `Task`: docs/harness/paseo.md has no row for it", out)
 
     def test_missing_principle_leaf_fails(self) -> None:
         shutil.rmtree(self.fx.port("skills/principle-beta"))
@@ -533,6 +533,78 @@ class LintTest(SyncTest):
         code, out = self.lint()
         self.assertEqual(code, 1)
         self.assertIn("skills/plain/SKILL.md links ../principle-alpha/SKILL.md", out)
+
+
+# Each leftover Cursor term P2 adds, a line that uses it, and the key the
+# adapter must contain.
+LEFTOVER_TERMS = (
+    ("subagent_type", "Pass subagent_type: explore to the call."),
+    ("SendToUser", "Ask for the key with SendToUser."),
+    ("update_state", "The routine calls update_state when it ends."),
+    (".mdc", "Write the rule to models.mdc in the repository."),
+    ("gemini-", "Run the reviewer on gemini-4-neon."),
+    ("composer-", "Run the worker on composer-2."),
+    (".cursor/hooks.json", "Add the hook to .cursor/hooks.json first."),
+    (".cursor/worktrees", "It lives at ~/.cursor/worktrees/repo/x."),
+    ("~/.cursor", "Settings live in ~/.cursor, outside the repository."),
+)
+
+
+class LeftoverTermTest(SyncTest):
+    """A new upstream file that uses a Cursor term the adapter does not map."""
+
+    def add_upstream_file(self, line: str) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit(
+            {"pstack/skills/plain/notes.md": f"# Notes\n\nFirst line.\n{line}\n"}, "notes"
+        ))
+        self.build()
+
+    def add_adapter_row(self, key: str) -> None:
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(adapter.read_text() + f"| {key} | mapped |\n")
+
+    def test_each_term_without_a_row_fails_with_file_line_and_term(self) -> None:
+        for key, line in LEFTOVER_TERMS:
+            with self.subTest(key=key):
+                self.add_upstream_file(line)
+                code, out = self.fx.run("lint")
+                self.assertEqual(code, 1, out)
+                # build added the adapter line and a blank line after the H1.
+                self.assertIn(
+                    f"FAIL skills/plain/notes.md:6: {key}: docs/harness/paseo.md has no row "
+                    "for it", out,
+                )
+                self.add_adapter_row(key)
+                code, out = self.fx.run("lint")
+                self.assertEqual(code, 0, out)
+                self.fx.port("docs/harness/paseo.md").write_text(ADAPTER_TEXT)
+
+    def test_term_in_a_file_without_the_adapter_line_fails(self) -> None:
+        self.add_upstream_file("Ask for the key with SendToUser.")
+        self.add_adapter_row("SendToUser")
+        notes = self.fx.port("skills/plain/notes.md")
+        notes.write_text("# Notes\n\nFirst line.\nAsk for the key with SendToUser.\n")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "FAIL skills/plain/notes.md:4: SendToUser: the file lacks the adapter line", out
+        )
+
+    def test_a_rule_that_rewrites_the_term_covers_it(self) -> None:
+        rules = self.fx.root / "sync/rules.toml"
+        rules.write_text(rules.read_text() + (
+            '\n[[replace]]\nfile = "skills/plain/notes.md"\n'
+            'find = "Ask for the key with SendToUser."\n'
+            'replace = "Ask the user for the key."\n'
+        ))
+        self.add_upstream_file("Ask for the key with SendToUser.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_cursor_names_that_are_not_paths_get_no_path_key(self) -> None:
+        text = "See api2.cursor.sh/automations, the .cursor-plugin folder and .cursor/rules/x.mdc."
+        keys = {hit.key for hit in tool.terms_in("notes.md", text, frozenset())}
+        self.assertEqual(keys, {"Cursor-only features", ".cursor-plugin", ".cursor/rules", ".mdc"})
 
 
 @unittest.skipUnless(os.environ.get("PSTACK_SYNC_NETWORK") == "1", "set PSTACK_SYNC_NETWORK=1")

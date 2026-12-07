@@ -53,14 +53,17 @@ PIN = re.compile(r"[0-9a-f]{40}")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
 
 # Cursor-only names, after upstream's TERMS table in
-# scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:`.
-# The key is the text the adapter must contain; the lint fails without it.
-TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+# scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:` and
+# the leftover terms P2 added. The key is the text the adapter must contain;
+# the lint fails without it. A pattern with a "key" group takes its key from
+# the text it matched, so a new `.cursor/` path needs its own adapter row.
+TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
     (key, re.compile(pattern))
     for key, pattern in (
         ("`Task`", r"`Task`|\bTask (tool|subagent|call)"),
         ("`AskQuestion`", r"AskQuestion"),
         ("todolist", r"(?i)\btodo ?list\b"),
+        ("subagent_type", r"subagent_type"),
         ("generalPurpose", r"generalPurpose"),
         ("poteto-agent", r"poteto-agent"),
         ("comment-sicko", r"comment-sicko"),
@@ -73,12 +76,17 @@ TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("claude-", r"\bclaude-[a-z]+-\d"),
         ("grok-", r"\bgrok-\d"),
         ("gpt-", r"\bgpt-\d"),
+        ("gemini-", r"\bgemini-\d"),
+        ("composer-", r"\bcomposer-\d"),
         ("inherit-parent", r"inherit-parent"),
-        ("pstack-models.mdc", r"pstack-models\.mdc"),
-        (".cursor/skills/", r"\.cursor/skills"),
-        ("~/.cursor/plugins/", r"\.cursor/plugins|\.cursor-plugin"),
-        (".cursor/rules/", r"\.cursor/rules|always-applied rule"),
-        ("agent-transcripts", r"agent-transcripts|\.cursor/projects"),
+        (".mdc", r"\.mdc\b"),
+        # ~/.cursor, or .cursor/<first segment>, but not .cursor-plugin or cursor.sh.
+        (None, r"(?<![\w-])(?P<key>(?:~/)?\.cursor(?![\w.-])(?:/[\w-]+(?:\.[\w-]+)*)?)"),
+        (".cursor-plugin", r"\.cursor-plugin"),
+        ("always-applied rule", r"always-applied rule"),
+        ("agent-transcripts", r"agent-transcripts"),
+        ("SendToUser", r"SendToUser"),
+        ("update_state", r"update_state"),
         (
             "Cursor-only features",
             r"Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)/automations"
@@ -97,6 +105,19 @@ Tree = dict[str, "Entry"]
 class Entry:
     data: bytes
     executable: bool
+
+
+@dataclass(frozen=True)
+class Hit:
+    """A Cursor-only name on one line of a file."""
+    key: str
+    line: int
+
+
+def path_key(matched: str) -> str:
+    """`.cursor/<segment>` for a path, else `~/.cursor` or `.cursor`."""
+    rest = matched.split(".cursor", 1)[1]
+    return f".cursor{rest}" if rest else matched
 
 
 @dataclass(frozen=True)
@@ -312,19 +333,23 @@ def skill_of(path: str) -> str | None:
     return parts[1] if len(parts) > 2 and parts[0] == "skills" else None
 
 
-def terms_in(path: str, text: str, skills: frozenset[str]) -> set[str]:
-    """The Cursor-only names that a Markdown file of the port uses."""
-    found = {key for key, pattern in TERMS if pattern.search(text)}
+def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
+    """Each Cursor-only name that a Markdown file of the port uses, with its
+    line, once per key and line."""
     others = sorted(skills - {skill_of(path)})
-    if others:
-        names = "|".join(map(re.escape, others))
-        route = re.compile(rf"the \*\*(?P<bold>{names})\*\* skill|`/(?P<command>{names})`")
-        for line in text.split("\n"):
-            for match in route.finditer(line):
-                name = match.group("bold") or match.group("command")
-                if f"(../{name}/" not in line:
-                    found.add(ROUTE_KEY)
-    return found
+    names = "|".join(map(re.escape, others))
+    route = (re.compile(rf"the \*\*(?P<bold>{names})\*\* skill|`/(?P<command>{names})`")
+             if others else None)
+    hits: dict[Hit, None] = {}
+    for number, line in enumerate(text.split("\n"), start=1):
+        for key, pattern in TERMS:
+            for match in pattern.finditer(line):
+                hits[Hit(key or path_key(match.group("key")), number)] = None
+        for match in route.finditer(line) if route else ():
+            name = match.group("bold") or match.group("command")
+            if f"(../{name}/" not in line:
+                hits[Hit(ROUTE_KEY, number)] = None
+    return list(hits)
 
 
 def skills_in(tree: Tree) -> frozenset[str]:
@@ -534,21 +559,18 @@ def lint(port: Tree, rules: Rules) -> list[str]:
         return [f"{ADAPTER} is missing"]
     adapter = decode(ADAPTER, port[ADAPTER].data)
     skills = skills_in(port)
-    used: dict[str, list[str]] = {}
     for path, entry in sorted(port.items()):
         if not needs_adapter(path):
             continue
         text = decode(path, entry.data)
         line = adapter_line_for(path, rules.adapter_line)
-        found = terms_in(path, text.replace(line, ""), skills)
-        for key in found:
-            used.setdefault(key, []).append(path)
-        if found and line not in text:
-            problems.append(f"{path} uses {', '.join(sorted(found))} and lacks the adapter line")
+        # Removing the line leaves its newline, so line numbers stay those of the file.
+        for hit in terms_in(path, text.replace(line, ""), skills):
+            if line not in text:
+                problems.append(f"{path}:{hit.line}: {hit.key}: the file lacks the adapter line")
+            if hit.key not in adapter:
+                problems.append(f"{path}:{hit.line}: {hit.key}: {ADAPTER} has no row for it")
         problems.extend(broken_links(path, text, port))
-    for key, paths in sorted(used.items()):
-        if key not in adapter:
-            problems.append(f"{ADAPTER} has no row for {key}, used by {len(paths)} files")
     problems.extend(leaf_problems(port))
     return problems
 

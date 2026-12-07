@@ -1,5 +1,7 @@
 # benny
 
+In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+
 benny gives you two cursor automations for slack issue reports. one triages each report. the other reproduces confirmed bugs and may prepare a small draft fix.
 
 the files in this directory are dormant setup and automation sources. they do not appear as slash skills.

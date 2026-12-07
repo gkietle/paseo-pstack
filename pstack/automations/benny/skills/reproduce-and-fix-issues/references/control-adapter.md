@@ -1,5 +1,7 @@
 # Control-adapter contract
 
+In Paseo, read [the Paseo adapter](../../../../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+
 Benny does not know how to start or drive every app. The user must configure one control skill or adapter that implements this contract for the target app.
 
 Set its skill name in `control.skill_name`.

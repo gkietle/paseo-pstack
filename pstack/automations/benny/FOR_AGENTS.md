@@ -1,5 +1,7 @@
 # benny automation intent
 
+In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+
 ## what i want to automate
 
 i want two cursor automations that work together in one slack issue channel.
