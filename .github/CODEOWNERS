@@ -1,0 +1,8 @@
+# The last matching pattern wins. A pattern with no owner leaves its paths
+# unowned. docs/architecture.md, "Review rule", explains these paths.
+*                                     @gkietle
+/pstack/
+/pstack.pin
+/pstack/skills/poteto-mode/SKILL.md   @gkietle
+/pstack/skills/poteto-mode/worker.md  @gkietle
+/pstack/docs/harness/paseo.md         @gkietle
