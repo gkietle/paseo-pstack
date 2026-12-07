@@ -46,3 +46,41 @@ The Principles section of [SKILL.md](SKILL.md) says when each principle applies.
 - [principle-test-behavior-not-implementation](../principle-test-behavior-not-implementation/SKILL.md)
 - [principle-type-system-discipline](../principle-type-system-discipline/SKILL.md)
 """
+
+# Files that are not Markdown cannot carry the adapter line. Each [[allow]]
+# accepts one Cursor term in one such file, and says why.
+
+[[allow]]
+file = "automations/benny/templates/configuration.example.yaml"
+term = ".cursor/benny"
+reason = "The template names the files of the Benny automation pack. Paseo has no Cursor Automations, and the pack's Markdown files carry the adapter line."
+
+[[allow]]
+file = "skills/poteto-mode/scripts/watch-pr/github.ts"
+term = "Bugbot"
+reason = "watch-pr marks Bugbot review threads. They are ordinary GitHub review threads, as the adapter's Bugbot row says."
+
+[[allow]]
+file = "skills/poteto-mode/scripts/watch-pr/github.test.ts"
+term = "Bugbot"
+reason = "The tests of watch-pr's Bugbot thread marking."
+
+[[allow]]
+file = "skills/poteto-mode/scripts/watch-pr/render.ts"
+term = "Bugbot"
+reason = "watch-pr prints its Bugbot thread mark."
+
+[[allow]]
+file = "skills/poteto-mode/scripts/watch-pr/types.ts"
+term = "Bugbot"
+reason = "The type of watch-pr's Bugbot thread mark."
+
+[[allow]]
+file = "skills/poteto-mode/scripts/worktree-audit.sh"
+term = ".cursor/projects"
+reason = "The script reads Cursor transcripts to date a worktree's last chat, and finds none in Paseo. worktree-cleanup.md, which runs it, carries the adapter line."
+
+[[allow]]
+file = "skills/poteto-mode/scripts/worktree-audit.sh"
+term = "agent-transcripts"
+reason = "The same transcript folder as the .cursor/projects allow above."

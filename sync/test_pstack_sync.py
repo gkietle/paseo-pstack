@@ -19,12 +19,30 @@ from pathlib import Path
 import pstack_sync as tool
 
 LAST_WORKER_LINE = "- Put evidence logs in a file.\n"
+# The real adapter's shape: rows that name longer paths than a file may use,
+# and a heading and intro text that name a feature its row maps.
 ADAPTER_TEXT = """# pstack in Paseo
 
 | Cursor | Paseo |
 | --- | --- |
 | `Task` | `create_agent` |
 | Run another pstack skill | Read it. |
+
+## Paths
+
+| Cursor | Paseo |
+| --- | --- |
+| `.cursor/skills/`, `~/.cursor/skills/` | `<pstack>/skills/` |
+| `.cursor/rules/`, always-applied rules | `AGENTS.md` |
+| `.cursor/settings.json`, which turns a plugin on | Skip with the line. |
+
+## Cursor-only features
+
+Paseo has no Bugbot. Skip with the line.
+
+| Cursor | Paseo |
+| --- | --- |
+| Bugbot | Review threads. |
 """
 RULES = '''[adapter_line]
 text = "In Paseo, read [the Paseo adapter]({adapter}) before you follow this file."
@@ -260,6 +278,86 @@ class IndexTest(SyncTest):
         self.assertIn("skills/fresh/SKILL.md", out)
         self.assertIn("description", out)
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+    def fresh(self, front: str, newline: str = "\n") -> tuple[int, str]:
+        """Build with skills/fresh/SKILL.md holding this front matter."""
+        text = f"---\n{front}---\n\n# Fresh\n".replace("\n", newline)
+        tool.write_pin(self.fx.root, self.fx.commit(
+            {"pstack/skills/fresh/SKILL.md": text}, "fresh"
+        ))
+        return self.fx.run("build")
+
+    def fresh_entry(self, front: str, newline: str = "\n") -> str:
+        code, out = self.fresh(front, newline)
+        self.assertEqual(code, 0, out)
+        lines = [line for line in self.index().split("\n") if line.startswith("- [fresh]")]
+        self.assertEqual(len(lines), 1, self.index())
+        return lines[0]
+
+    def test_front_matter_forms_the_reader_reads(self) -> None:
+        user_only = "- [fresh](skills/fresh/SKILL.md), user only: "
+        model = "- [fresh](skills/fresh/SKILL.md): "
+        cases = (
+            ("crlf", "description: Describe it.\ndisable-model-invocation: true\n", "\r\n",
+             user_only + "Describe it."),
+            ("flag comment", "description: Describe it.\n"
+             "disable-model-invocation: true # explicit invocation only\n", "\n",
+             user_only + "Describe it."),
+            ("flag True", "description: Describe it.\ndisable-model-invocation: True\n", "\n",
+             user_only + "Describe it."),
+            ("flag FALSE", "description: Describe it.\ndisable-model-invocation: FALSE\n", "\n",
+             model + "Describe it."),
+            ("plain comment", "description: Describe it. # a note\n", "\n",
+             model + "Describe it."),
+            ("block indent", "description: >2\n   Folded\n  text.\n", "\n",
+             model + "Folded text."),
+            ("block comment", "description: >- # a note\n  Folded\n  text.\n", "\n",
+             model + "Folded text."),
+            ("block both", "description: |-2\n  Kept\n  text.\n", "\n",
+             model + "Kept text."),
+            ("escaped backslash", 'description: "Ends with a backslash\\\\"\n', "\n",
+             model + "Ends with a backslash\\"),
+            ("double quote comment", 'description: "Quoted." # a note\n', "\n",
+             model + "Quoted."),
+            ("single quotes", "description: 'It''s ''quoted'''\n", "\n",
+             model + "It's 'quoted'"),
+        )
+        for name, front, newline, entry in cases:
+            with self.subTest(name):
+                self.assertEqual(self.fresh_entry(front, newline), entry)
+
+    def test_front_matter_the_reader_rejects_fails_the_build(self) -> None:
+        self.build()
+        before = self.fx.snapshot()
+        cases = (
+            ("unclosed double quote", 'description: "Ends with a backslash\\"\n', "description"),
+            ("odd single quotes", "description: 'a'''b'\n", "description"),
+            ("text after the quote", 'description: "a" b\n', "description"),
+            ("block header text", "description: >2 Folded\n", "description"),
+            ("mapping in a plain value", "description: Use: this\n", "description"),
+            ("flag yes", "disable-model-invocation: yes\n", "disable-model-invocation"),
+            ("flag quoted", 'disable-model-invocation: "true"\n', "disable-model-invocation"),
+            ("flag on two lines", "disable-model-invocation:\n  true\n",
+             "disable-model-invocation"),
+        )
+        for name, front, key in cases:
+            with self.subTest(name):
+                code, out = self.fresh(
+                    "description: Fine.\n" + front if key != "description" else front
+                )
+                self.assertEqual(code, 4, out)
+                self.assertIn(
+                    f"skills/fresh/SKILL.md: cannot read the front matter value of {key}", out
+                )
+                self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+    def test_front_matter_with_no_closing_line_fails_the_build(self) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": "---\nname: fresh\ndescription: Fine.\n\n# Fresh\n",
+        }, "unclosed"))
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 4, out)
+        self.assertIn("skills/fresh/SKILL.md: the front matter has no closing ---", out)
 
     def test_upstream_file_at_the_index_path_fails(self) -> None:
         tool.write_pin(self.fx.root, self.fx.commit(
@@ -535,18 +633,29 @@ class LintTest(SyncTest):
         self.assertIn("skills/plain/SKILL.md links ../principle-alpha/SKILL.md", out)
 
 
-# Each leftover Cursor term P2 adds, a line that uses it, and the key the
-# adapter must contain.
+# Each leftover Cursor term P2 adds: its key, a line that uses it, and the
+# Cursor cell of an adapter row that maps it.
 LEFTOVER_TERMS = (
-    ("subagent_type", "Pass subagent_type: explore to the call."),
-    ("SendToUser", "Ask for the key with SendToUser."),
-    ("update_state", "The routine calls update_state when it ends."),
-    (".mdc", "Write the rule to models.mdc in the repository."),
-    ("gemini-", "Run the reviewer on gemini-4-neon."),
-    ("composer-", "Run the worker on composer-2."),
-    (".cursor/hooks.json", "Add the hook to .cursor/hooks.json first."),
-    (".cursor/worktrees", "It lives at ~/.cursor/worktrees/repo/x."),
+    ("subagent_type", "Pass subagent_type: explore to the call.", "`subagent_type`"),
+    ("SendToUser", "Ask for the key with SendToUser.", "`SendToUser`"),
+    ("update_state", "The routine calls update_state when it ends.", "`update_state`"),
+    (".mdc", "Write the rule to models.mdc in the repository.", "A `.mdc` rule"),
+    ("gemini-", "Run the reviewer on gemini-4-neon.", "A `gemini-*` slug, such as `gemini-4`"),
+    ("composer-", "Run the worker on composer-2.", "`composer-2`"),
+    (".cursor/hooks.json", "Add the hook to .cursor/hooks.json first.", "`.cursor/hooks.json`"),
+    (".cursor/worktrees", "It lives at ~/.cursor/worktrees/repo/x.", "`.cursor/worktrees/`"),
+    ("~/.cursor", "Settings live in ~/.cursor, outside the repository.", "`~/.cursor`"),
+)
+
+# A path that only a longer adapter row names, and the key it must get. The
+# fixture adapter maps .cursor/skills, ~/.cursor/skills, .cursor/rules and
+# .cursor/settings.json, and nothing shorter.
+UNMAPPED_PATHS = (
+    (".cursor/rule", "Read .cursor/rule/x first."),
+    (".cursor/settings", "Edit .cursor/settings to turn it on."),
     ("~/.cursor", "Settings live in ~/.cursor, outside the repository."),
+    (".cursor", "Create the .cursor directory first."),
+    (".cursor/.env", "Keys live in .cursor/.env here."),
 )
 
 
@@ -559,29 +668,61 @@ class LeftoverTermTest(SyncTest):
         ))
         self.build()
 
-    def add_adapter_row(self, key: str) -> None:
+    def add_adapter_row(self, cell: str) -> None:
         adapter = self.fx.port("docs/harness/paseo.md")
-        adapter.write_text(adapter.read_text() + f"| {key} | mapped |\n")
+        adapter.write_text(adapter.read_text() + f"| {cell} | mapped |\n")
+
+    def assert_no_row(self, key: str) -> None:
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        # build added the adapter line and a blank line after the H1.
+        self.assertIn(
+            f"FAIL skills/plain/notes.md:6: {key}: docs/harness/paseo.md has no row for it", out
+        )
 
     def test_each_term_without_a_row_fails_with_file_line_and_term(self) -> None:
-        for key, line in LEFTOVER_TERMS:
+        for key, line, cell in LEFTOVER_TERMS:
             with self.subTest(key=key):
                 self.add_upstream_file(line)
-                code, out = self.fx.run("lint")
-                self.assertEqual(code, 1, out)
-                # build added the adapter line and a blank line after the H1.
-                self.assertIn(
-                    f"FAIL skills/plain/notes.md:6: {key}: docs/harness/paseo.md has no row "
-                    "for it", out,
-                )
-                self.add_adapter_row(key)
+                self.assert_no_row(key)
+                self.add_adapter_row(cell)
                 code, out = self.fx.run("lint")
                 self.assertEqual(code, 0, out)
                 self.fx.port("docs/harness/paseo.md").write_text(ADAPTER_TEXT)
 
+    def test_a_row_for_a_longer_path_does_not_cover_a_shorter_one(self) -> None:
+        for key, line in UNMAPPED_PATHS:
+            with self.subTest(key=key):
+                self.add_upstream_file(line)
+                self.assert_no_row(key)
+
+    def test_the_mapped_paths_pass(self) -> None:
+        self.add_upstream_file(
+            "Copy ~/.cursor/skills/x to .cursor/rules/y and edit .cursor/settings.json."
+        )
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_a_heading_does_not_stand_in_for_a_deleted_row(self) -> None:
+        self.add_upstream_file("Wait for the Bugbot review.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(ADAPTER_TEXT.replace("| Bugbot | Review threads. |\n", ""))
+        self.assert_no_row("Bugbot")
+
+    def test_a_row_in_the_paseo_column_does_not_count(self) -> None:
+        self.add_upstream_file("Ask for the key with SendToUser.")
+        self.add_adapter_row("A secret request, not `SendToUser` | `SendToUser` has no tool")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(ADAPTER_TEXT + "| A secret request | `SendToUser` has no tool |\n")
+        self.assert_no_row("SendToUser")
+
     def test_term_in_a_file_without_the_adapter_line_fails(self) -> None:
         self.add_upstream_file("Ask for the key with SendToUser.")
-        self.add_adapter_row("SendToUser")
+        self.add_adapter_row("`SendToUser`")
         notes = self.fx.port("skills/plain/notes.md")
         notes.write_text("# Notes\n\nFirst line.\nAsk for the key with SendToUser.\n")
         code, out = self.fx.run("lint")
@@ -604,7 +745,72 @@ class LeftoverTermTest(SyncTest):
     def test_cursor_names_that_are_not_paths_get_no_path_key(self) -> None:
         text = "See api2.cursor.sh/automations, the .cursor-plugin folder and .cursor/rules/x.mdc."
         keys = {hit.key for hit in tool.terms_in("notes.md", text, frozenset())}
-        self.assertEqual(keys, {"Cursor-only features", ".cursor-plugin", ".cursor/rules", ".mdc"})
+        self.assertEqual(keys, {"Cursor Automations", ".cursor-plugin", ".cursor/rules", ".mdc"})
+
+
+class NonMarkdownTest(SyncTest):
+    """A file that is not Markdown cannot carry the adapter line, so each
+    Cursor term in it needs an [[allow]] rule for that term in that file."""
+
+    SCRIPT = "skills/plain/scripts/check.sh"
+
+    def add_script(self, text: str = "#!/bin/sh\n# AskQuestion\n") -> None:
+        tool.write_pin(self.fx.root, self.fx.commit({f"pstack/{self.SCRIPT}": text}, "script"))
+        self.build()
+
+    def add_allow(self, file: str, term: str) -> None:
+        rules = self.fx.root / "sync/rules.toml"
+        rules.write_text(rules.read_text() + (
+            f'\n[[allow]]\nfile = "{file}"\nterm = "{term}"\nreason = "Checked by hand."\n'
+        ))
+
+    def test_term_in_a_script_fails_with_file_line_and_term(self) -> None:
+        self.add_script()
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            f"FAIL {self.SCRIPT}:2: `AskQuestion`: the file is not Markdown, so it cannot carry "
+            "the adapter line; add an [[allow]] rule to sync/rules.toml", out,
+        )
+        self.assertEqual(self.fx.port(self.SCRIPT).read_text(), "#!/bin/sh\n# AskQuestion\n")
+
+    def test_an_adapter_row_does_not_cover_a_script(self) -> None:
+        self.add_script("#!/bin/sh\n# Start it with the `Task` tool.\n")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"FAIL {self.SCRIPT}:2: `Task`: the file is not Markdown", out)
+
+    def test_an_allow_rule_for_that_term_in_that_file_covers_it(self) -> None:
+        self.add_script()
+        self.add_allow(self.SCRIPT, "`AskQuestion`")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_an_allow_rule_covers_only_its_own_term_and_file(self) -> None:
+        self.add_script("#!/bin/sh\n# AskQuestion\n# SendToUser\n")
+        self.add_allow(self.SCRIPT, "`AskQuestion`")
+        self.add_allow("skills/plain/scripts/run.sh", "SendToUser")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(f"FAIL {self.SCRIPT}:3: SendToUser: the file is not Markdown", out)
+        self.assertNotIn(f"{self.SCRIPT}:2:", out)
+
+    def test_an_allow_rule_that_matches_nothing_fails(self) -> None:
+        self.build()
+        self.add_allow("skills/plain/scripts/run.sh", "SendToUser")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "FAIL sync/rules.toml: [[allow]] for SendToUser in skills/plain/scripts/run.sh "
+            "matches nothing in the port", out,
+        )
+
+    def test_an_allow_rule_on_a_markdown_file_is_a_rule_error(self) -> None:
+        self.build()
+        self.add_allow("README.md", "`Task`")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 2, out)
+        self.assertIn("README.md", out)
 
 
 @unittest.skipUnless(os.environ.get("PSTACK_SYNC_NETWORK") == "1", "set PSTACK_SYNC_NETWORK=1")
