@@ -28,6 +28,7 @@ function startPlugin(storedValues: unknown) {
       return {
         // Paseo parses the stored document with the schema; an unparseable one reads as invalid.
         async read(): Promise<PluginSettingsState<typeof pstackSettings.schema>> {
+          if (storedValues instanceof Error) throw storedValues;
           const parsed = pstackSettings.schema.safeParse(storedValues);
           return parsed.success
             ? { status: "ready", revision: "1", values: parsed.data }
@@ -247,6 +248,39 @@ describe("finding the installed folder in config.json", () => {
     assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
     assert.equal(warn.mock.callCount(), 2);
     for (const call of warn.mock.calls) assert.ok(!String(call.arguments[0]).includes("s3cret"), String(call.arguments[0]));
+  });
+});
+
+describe("failures never block an open", () => {
+  it("adds no line, and does not throw, for config.json shapes it cannot use", async (t) => {
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    const configFile = path.join(paseoHome, "config.json");
+    const notAFolder = path.join(scratch, "a-file");
+    writeFileSync(notAFolder, "x");
+    const shapes = [
+      "[]",
+      "null",
+      '{"plugins": []}',
+      '{"plugins": {"paseo-pstack": "not an object"}}',
+      '{"plugins": {"paseo-pstack": {"path": 42}}}',
+      JSON.stringify({ plugins: { "paseo-pstack": { source: "directory", path: notAFolder } } }),
+    ];
+    for (const shape of shapes) {
+      writeFileSync(configFile, shape);
+      assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"], shape);
+    }
+    rmSync(configFile);
+    mkdirSync(configFile);
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), shapes.length + 1);
+  });
+  it("adds no line, and does not throw, when reading the settings fails", async (t) => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const error = t.mock.method(console, "error", () => {});
+    const open = startPlugin(new Error("settings transport closed"));
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(error.mock.callCount(), 1);
   });
 });
 
