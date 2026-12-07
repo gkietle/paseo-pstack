@@ -21,10 +21,8 @@ import { pstackSettings } from "../shared/settings.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
-// The installed tree is this repository's `pstack/`. Until the port lands, a two-file fixture stands in.
-const portSource = existsSync(path.join(repoRoot, "pstack", "skills"))
-  ? path.join(repoRoot, "pstack")
-  : path.join(repoRoot, "test", "fixtures", "pstack");
+// The installed tree is this repository's `pstack/`, the port the plugin ships.
+const portSource = path.join(repoRoot, "pstack");
 
 const coordinatorLine = (root: string) =>
   `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.`;
