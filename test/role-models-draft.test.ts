@@ -108,3 +108,10 @@ describe("saving the role models", () => {
     assert.equal(followSavedRoleModels(draft, {}), draft);
   });
 });
+
+describe("a retired role name in the saved document", () => {
+  it("is dropped by a save from the screen, which has no field for it", () => {
+    const saved = { ...settingsWith({}), roleModels: { "hardest tasks": [opus] } } satisfies PstackSettings;
+    assert.deepEqual(planRoleModelsSave(openRoleModelsDraft(saved.roleModels), saved), { kind: "save", values: settingsWith({}) });
+  });
+});

@@ -22,6 +22,24 @@ export const PANEL_ROLES = [
   "interrogate reviewers",
 ] as const satisfies readonly Role[];
 
+/**
+ * Role names that upstream setup-pstack used before the pin. A document may still hold one: it is
+ * accepted, changes no role, and gets a warning, so the user can move its entries to a current role.
+ */
+export const RETIRED_ROLES = [
+  "bug-fix, perf-issue",
+  "hardest tasks",
+  "how explorer",
+  "how explainer",
+  "how critics",
+  "why investigators",
+  "why synthesizer",
+  "reflect tooling",
+  "reflect judgment, divergent, synthesizer",
+  "architect runners",
+] as const;
+type RetiredRole = (typeof RETIRED_ROLES)[number];
+
 export const INHERIT_PARENT = "inherit-parent";
 
 const field = (name: string, pattern: RegExp, rule: string) =>
@@ -50,8 +68,11 @@ export type ModelEntry = z.output<typeof modelEntrySchema>;
 export type Entry = typeof INHERIT_PARENT | ModelEntry;
 type Entries = readonly [Entry, ...Entry[]];
 
-/** The setting: only the roles the user changed. A role with no key keeps its default. */
-export type RoleModels = Partial<Record<Role, Entries>>;
+/**
+ * The setting: only the roles the user changed. A role with no key keeps its default. A retired
+ * role name keeps its value as written, which nothing reads.
+ */
+export type RoleModels = Partial<Record<Role, Entries>> & Partial<Record<RetiredRole, unknown>>;
 
 const opus = (thinking: string): ModelEntry => ({ provider: "claude", model: "claude-opus-5-5", thinking });
 const fable: ModelEntry = { provider: "claude", model: "claude-fable-5-2", thinking: "high" };
@@ -82,6 +103,7 @@ export function formatEntry(entry: Entry): string {
 }
 
 const isRole = (key: string): key is Role => (ROLES as readonly string[]).includes(key);
+const isRetiredRole = (key: string): key is RetiredRole => (RETIRED_ROLES as readonly string[]).includes(key);
 const isPanelRole = (role: Role): boolean => (PANEL_ROLES as readonly string[]).includes(role);
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -131,6 +153,10 @@ function parseRoleModels(raw: unknown): ParseResult {
   const messages: string[] = [];
   const value: RoleModels = {};
   for (const [key, list] of Object.entries(raw)) {
+    if (isRetiredRole(key)) {
+      value[key] = list;
+      continue;
+    }
     if (!isRole(key)) {
       messages.push(`roleModels: unknown role ${JSON.stringify(key)}. The roles are ${ROLES.map((role) => `"${role}"`).join(", ")}`);
       continue;
@@ -200,6 +226,11 @@ export function roleModelWarnings(overrides: RoleModels): string[] {
       warnings.push(
         `roleModels "${role}": the family table cannot show two model families here, so this panel may run on one family`,
       );
+    }
+  }
+  for (const retired of RETIRED_ROLES) {
+    if (Object.hasOwn(overrides, retired)) {
+      warnings.push(`roleModels "${retired}" is a retired pstack role and changes no role. Move its entries to a current role.`);
     }
   }
   return warnings;

@@ -290,3 +290,36 @@ describe("the roleModels document: refused on save and on load", () => {
     );
   });
 });
+
+describe("retired role names", () => {
+  const retired = [
+    "bug-fix, perf-issue",
+    "hardest tasks",
+    "how explorer",
+    "how explainer",
+    "how critics",
+    "why investigators",
+    "why synthesizer",
+    "reflect tooling",
+    "reflect judgment, divergent, synthesizer",
+    "architect runners",
+  ];
+
+  for (const name of retired) {
+    it(`"${name}" is accepted on save and on load, changes no role, and gets a warning that names it`, async () => {
+      const values = { [name]: [gpt] };
+      for (const path of [load, save]) assert.equal((await path(doc(values))).status, "ready");
+      const roleModels = await roleModelsOf(values);
+      assert.deepEqual(resolveRoleModels(roleModels), resolveRoleModels({}));
+      assert.deepEqual(roleModelWarnings(roleModels), [
+        `roleModels "${name}" is a retired pstack role and changes no role. Move its entries to a current role.`,
+      ]);
+    });
+  }
+
+  it("sits beside the current role it resembles without changing it, whatever its value", async () => {
+    const values = { "architect runners": "anything", "arena runners": [gpt, gemini] };
+    const resolved = resolveRoleModels(await roleModelsOf(values));
+    assert.deepEqual(resolved.find(({ role }) => role === "arena runners")?.entries, [gpt, gemini]);
+  });
+});
