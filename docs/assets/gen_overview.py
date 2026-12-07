@@ -7,8 +7,8 @@ from diagram_style import MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1440, 650, "paseo-pstack: overview",
            "Lauren Tan's pstack skills, ported into a Paseo plugin. "
-           "Status: P2 in progress. The port, the plugin, the skill index and /paseo-pstack exist; "
-           "the P2 provider checks ran in the web app.")
+           "Status: P3 in progress. The port, the plugin, the skill index, /paseo-pstack and "
+           "roleModels exist; P3's provider runs are to be proven.")
 
 # Upstream
 c.zone(40, 100, 260, 450, "Upstream", SLATE, logo="github")
@@ -59,12 +59,14 @@ c.card(880, 150, 240, 100, "Principle hook", [
 c.card(1140, 150, 240, 100, "Settings", [
     "principles: off",
     "excludeLabels: []",
+    "roleModels: {}",
     "screen or file",
 ], VIOLET, icon="sliders-horizontal")
 c.card(880, 300, 240, 100, "Coordinator", [
     "a top-level agent",
     "reads poteto-mode/",
-    "SKILL.md",
+    "SKILL.md and the",
+    "role models file",
 ], VIOLET, icon="bot")
 c.card(1140, 300, 240, 100, "Worker", [
     "a child agent",
@@ -95,6 +97,6 @@ c.arrow([(1090, 250), (1090, 270), (1260, 270), (1260, 300)], VIOLET,
 c.arrow([(950, 440), (950, 400)], VIOLET, label="lists skills", at=(950, 420))
 
 c.legend(40, 620, [("arrow", TEAL, "P1: port and CI"), ("arrow", SLATE, "P1: install from git"),
-                   ("arrow", VIOLET, "P1 and P2: hook, settings, skills")])
+                   ("arrow", VIOLET, "P1 to P3: hook, settings, skills")])
 
 c.write("overview", "gen_overview.py")

@@ -1,4 +1,4 @@
-"""Detailed diagram: the port, the plugin at run time, and the later steps.
+"""Detailed diagram: the port, the plugin at run time, and what P2 and P3 add.
 
 Writes detailed.html beside this file. Run: python3 docs/assets/gen_detailed.py
 """
@@ -7,7 +7,7 @@ from diagram_style import AMBER, CRIMSON, MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1600, 1400, "paseo-pstack in detail",
            "Band 1 is the repository, built in P1. Band 2 is the plugin on your machine, "
-           "built in P1. Band 3 holds P2, built, and the steps planned for P3.")
+           "built in P1. Band 3 holds what P2 and P3 built.")
 
 # Band 1: the port
 c.zone(40, 100, 1520, 420, "1. Port: upstream to the port folder", TEAL, logo="github")
@@ -95,7 +95,7 @@ c.zone(390, 590, 660, 340, "paseo-pstack plugin", VIOLET, icon="webhook")
 c.card(410, 635, 290, 200, "Settings", [
     "principles: off or on; default off",
     "excludeLabels: label keys; default []",
-    "roleModels: P3",
+    "roleModels: role models; default {}",
     "",
     "screen: index.client.tsx, under",
     "  Settings, Plugins in the app",
@@ -103,12 +103,13 @@ c.card(410, 635, 290, 200, "Settings", [
     "  <paseo home>/plugin-settings/",
     "  paseo-pstack/<settings id>.json",
 ], VIOLET, icon="sliders-horizontal")
-c.card(740, 635, 290, 180, "agent.open.before hook", [
+c.card(740, 635, 290, 200, "agent.open.before hook", [
     "runs at each open, plugin-ID order",
     "principles off: no line",
     "an excluded label: no line",
     "no paseo.parent-agent-id label:",
-    "  the coordinator line",
+    "  the coordinator line, after it",
+    "  writes the role models file",
     "with that label: the worker line",
     "returns appendSystemPrompt",
 ], VIOLET, icon="webhook")
@@ -116,10 +117,11 @@ c.card(410, 850, 290, 70, "Another plugin or a user", [
     "lists a label in excludeLabels",
 ], SLATE, icon="users")
 
-c.card(1080, 610, 220, 110, "Coordinator", [
-    "top-level agent",
-    "reads poteto-mode/",
-    "SKILL.md",
+c.card(1080, 610, 220, 130, "Coordinator", [
+    "top-level agent; reads",
+    "poteto-mode/SKILL.md and",
+    "the role models file; opens",
+    "children with create_agent",
 ], VIOLET, icon="bot")
 c.card(1080, 750, 220, 110, "Worker", [
     "child agent with the",
@@ -153,7 +155,7 @@ c.arrow([(1300, 805), (1330, 805)], SLATE)
 c.arrow([(555, 850), (555, 835)], SLATE, dashed=True)
 
 # Band 3: later steps
-c.zone(40, 980, 1520, 360, "3. P2 built, P3 planned", AMBER, icon="list")
+c.zone(40, 980, 1520, 360, "3. Built in P2 and P3", AMBER, icon="list")
 c.card(60, 1030, 300, 120, "Skill index", [
     "pstack/skill-index.md, written by",
     "the sync tool: each skill, its",
@@ -165,10 +167,19 @@ c.card(60, 1170, 300, 105, "/paseo-pstack <skill>", [
     "the plugin's server tells the agent",
     "to read and follow that skill",
 ], VIOLET, icon="terminal", chip="P2")
-c.card(400, 1030, 300, 75, "roleModels setting", [
-    "each pstack role: a list of",
-    "provider and model entries",
-], AMBER, icon="sliders-horizontal", chip="P3", planned=True)
+c.card(400, 1030, 340, 245, "roleModels and its file", [
+    "each pstack role: one entry, or a",
+    "panel's list from two model families;",
+    "an entry is provider/model thinking",
+    "or inherit-parent",
+    "one schema checks a save and a load;",
+    "an unknown model ID gets a warning",
+    "",
+    "the hook writes the file, defaults",
+    "filled in, for each coordinator:",
+    "  <paseo home>/plugin-data/",
+    "  paseo-pstack/role-models.md",
+], VIOLET, icon="sliders-horizontal", chip="P3")
 c.text(1080, 1200, "An MCP skills server is not planned. Claude Code's docs list the", 11, MUTED)
 c.text(1080, 1218, "Agent SDK as unsupported. The MCP skills implementations list", 11, MUTED)
 c.text(1080, 1236, "marks Codex planned and does not list Antigravity.", 11, MUTED)
@@ -176,6 +187,6 @@ c.text(1080, 1236, "marks Codex planned and does not list Antigravity.", 11, MUT
 c.legend(40, 1375, [("arrow", TEAL, "port and CI"), ("dashed", TEAL, "weekly rerun"),
                     ("arrow", VIOLET, "hook and settings"),
                     ("arrow", SLATE, "install and providers"),
-                    ("dashed", SLATE, "a user's setting"), ("planned", AMBER, "planned step")])
+                    ("dashed", SLATE, "a user's setting")])
 
 c.write("detailed", "gen_detailed.py")

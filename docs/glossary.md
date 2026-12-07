@@ -64,7 +64,9 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Model family.** The group a model slug belongs to. `arena` tells families apart by slug prefix, and the longest match wins: `claude-fable-*`, `claude-*` and `gemini-*`, after dropping a leading `cursor-`. Any other slug's family is its text before the first hyphen ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). Fable is its own family ([setup-pstack line 38](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L38)). The review rule uses this definition.
 
-**Role.** A kind of work that pstack assigns a model to, such as `bug-fix`, `judgment and prose` or `arena runners`. The `setup-pstack` skill writes one line per role into a Cursor rule file ([setup-pstack/SKILL.md lines 59 to 67](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L59-L67)).
+**Role.** A kind of work that pstack assigns a model to, such as `bug-fix`, `judgment and prose` or `arena runners`. The `setup-pstack` skill writes one line per role into a Cursor rule file ([setup-pstack/SKILL.md lines 59 to 67](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L59-L67)). In Paseo, the `roleModels` setting holds the same choices.
+
+**Retired role name.** A role name that upstream `setup-pstack` used before the pinned commit, such as `hardest tasks` or `how critics`. `roleModels` accepts one with a warning, and it changes no role.
 
 ## Project terms
 
@@ -95,5 +97,11 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 **Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first, and where the skill index is. A top-level agent gets the coordinator line, and a child agent gets the worker line.
 
 **`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/pstack/`.
+
+**`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to a list of entries. An entry is `inherit-parent`, the parent's own provider and model, or a provider, a model and a thinking level. A role with no key keeps pstack's default.
+
+**Role models file.** `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels`, with every role's entries, defaults filled in, before each coordinator line, and the line names it. It takes the place of the Cursor rule file `pstack-models.mdc`.
+
+**Model family table.** The list of known model IDs and their families in `shared/model-families.ts`, which the panel rule of `roleModels` uses. An ID missing from it gets its text before the first `-` as its family, and a warning.
 
 **Code owner path.** A path that `.github/CODEOWNERS` gives an owner. Every path is one except the ported files under `pstack/`, the skill index among them, and the pin file. A PR that touches one needs the code owner's review and merge.

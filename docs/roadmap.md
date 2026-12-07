@@ -1,6 +1,6 @@
 # Roadmap
 
-paseo-pstack is in P2. The port, the sync tool, the plugin, the skill index, `/paseo-pstack` and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. The desktop app is still to be proven, and two Codex checks of P1 wait for a rerun. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
+paseo-pstack is in P3. The port, the sync tool, the plugin, the skill index, `/paseo-pstack`, `roleModels` with its role models file, and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. The desktop app is still to be proven, two Codex checks of P1 wait for a rerun, and P3's runs on providers are still to come. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
 
 ## Steps
 
@@ -11,7 +11,7 @@ Each step is one PR or a short series of them. The maintainer reviews each step'
 | P0 | Architecture and docs: the README, `AGENTS.md`, `docs/` and the diagram generators | The maintainer accepts the approach |
 | P1 | Plugin, port and principles: the plugin manifest, the server entry, the settings screen in `index.client.tsx`, the pin file, the rules file, the Paseo adapter, the sync tool and its tests, the port folder `pstack/`, CI, the weekly sync workflow, the principle hook with `principles` and `excludeLabels`, `CODEOWNERS`, an MIT `LICENSE` that keeps Lauren Tan's copyright, and `NOTICE` | `python3 sync/pstack_sync.py check` passes on the port and fails after a one-byte edit. The port link check and the hook's tests pass. The plugin installs on a scratch Paseo daemon. Every P1 platform check below has run. The provider check counts as done once it has run on each of the three providers, whatever it finds. Every other P1 check passes. |
 | P2 | Skill index, `/paseo-pstack` and the leftover-term check. The index that the sync tool writes into `pstack/skill-index.md`, its path in the principle line, the slash command across the client and the server, the wider term table in the lint, and adapter rows for the new terms | `check` passes and fails after a one-byte edit to the index. On a test upstream, an added skill folder gets an entry and a removed one drops out with no code or rule change. The lint fails on a test file for each new term without cover and passes on the real port. CI runs `check` and `lint` on every PR, the weekly sync PR included. The hook tests show the index path on the agents that get a principle line, and not with `principles` off or an excluded label. The check has run on each of the three providers: `/paseo-pstack how <question>` makes the agent read and follow `how/SKILL.md`, and an agent with `principles` on lists skills from the index. A provider that misses either is a documented limit and a question for the maintainer, as in P1. |
-| P3 | `roleModels` on the settings screen and in a file that agents read, and the coordinator line's new sentences. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. | A panel runs one child per entry of its role's list, a swarm runs its workers on the `swarm workers` entry, and each child gets the worker line |
+| P3 | `roleModels` on the settings screen and in the role models file that agents read, the model family table, the coordinator line's new sentences, and the adapter's Models row. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. | The tests, `check` and `lint` pass. The settings screen saves a change, refuses a one-family panel, and shows the warning for an unknown model ID. On a scratch daemon with three providers, a panel runs one child per entry of its role's list, a swarm runs its workers on the `swarm workers` entry, and each child gets the worker line |
 | P4 | Public release: make the repository public, turn on a ruleset, secret scanning and push protection, publish, and submit to the Paseo plugin registry | The maintainer approves the public name and the release |
 
 ## Not planned
@@ -86,8 +86,33 @@ The maintainer ran these checks on 2026-12-07 on scratch daemons started with `p
 |---|---|
 | `/paseo-pstack` in the desktop app | The checks above ran only in the web app. |
 
+### Proven in P3 by tests
+
+These ran on 2026-12-07 without a Paseo daemon, in `test/role-models.test.ts`, `test/role-models-draft.test.ts` and `test/hook.test.ts`.
+
+| Check | Evidence |
+|---|---|
+| One schema refuses and accepts the same values on a save and on a load | The tests run `roleModelsSchema` through stand-ins for the store's write and read. Each refusal in the [input contracts](architecture.md#role-models) gives its exact message on both paths, and a saved value parses again to itself. |
+| A model ID missing from the family table saves, with a warning | An unknown ID gets its prefix as its family and a warning that names it. A panel of a known family and an unknown ID saves. |
+| A retired role name is accepted, changes no role and gets a warning | `hardest tasks` and the nine other retired names load, leave every role at its default, and get a warning that names them. A save from the screen drops them. |
+| The hook writes the role models file and names it in the coordinator line | With no setting, the file holds the defaults. After a save, the next coordinator's file holds the new entries. Two opens around a save leave the newer file. Warnings appear in the file and in the log. An invalid value, `principles` off, or a failed write gives no file or no line, and a worker gets no file and an unchanged line. |
+| The screen builds the value it saves through the same schema | A one-family panel typed in a field gets the message a hand-edited file gets, an emptied field gives the role back its default, and a stale draft gets a conflict. |
+
+### Limits found in P3
+
+- **Quota is not read.** The plugin does not know whether a provider has quota left, so a child on a provider out of quota fails to open. Reading quota is a later change.
+- **Removing the plugin leaves the role models file.** Paseo deletes the plugin's settings, but not `<paseo home>/plugin-data/paseo-pstack/role-models.md`.
+- **The file reaches agents only with `principles` on.** Only the coordinator line names it. `/paseo-pstack` is unchanged.
+- **Providers and thinking levels are not checked against the host.** The schema checks their form, not that the host has them.
+- **An invalid `roleModels` stops every principle line.** A value written by hand that the rules refuse makes the whole settings document invalid, so no agent gets a line, and the plugin log says why.
+- **A save from the screen drops retired role names.** The screen has no field for them.
+
 ### To be proven in P3
 
 | Check | Why it matters |
 |---|---|
-| A panel's and a swarm's children run on the providers and models that `roleModels` names | The plugin has no tool for these skills, so the coordinator opens each child with `create_agent` |
+| A panel's and a swarm's children run on the providers and models that `roleModels` names | The plugin has no tool for these skills, so the coordinator opens each child with `create_agent` on the role models file's entries |
+| A coordinator on Claude Code, Codex and Antigravity reads the role models file and uses `create_agent`, not the provider's own subagent tool | P2 found that Codex used its own subagent for `how`. The coordinator line now names `create_agent` |
+| The children of a panel and a swarm get the worker line, and a child's own children read `worker.md` first | Each child carries `paseo.parent-agent-id`, as P1 showed for one child |
+| The settings screen saves a change, refuses a one-family panel and shows an unknown-ID warning, in the web app | The tests run the screen's save plan, not the screen |
+| The Role models section in the desktop app | P2's checks ran only in the web app |
