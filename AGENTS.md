@@ -84,5 +84,5 @@ The generators use the Python standard library only. Running them twice leaves t
 
 - The rest of P1: two Codex checks that stopped on the usage limit.
 - The rest of P2: `/paseo-pstack` in the desktop app.
-- P3: the panel tools, the `swarm` tool, `panelLabels` and `roleModels`.
+- P3: `roleModels`. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. The plugin adds a generic agent tool only where a run on a scratch daemon shows that Paseo's tools fall short.
 - P4: the public release.

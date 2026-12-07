@@ -3,7 +3,7 @@
 Writes overview.html beside this file. Run: python3 docs/assets/gen_overview.py
 """
 
-from diagram_style import AMBER, MUTED, SLATE, TEAL, VIOLET, Canvas
+from diagram_style import MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1440, 650, "paseo-pstack: overview",
            "Lauren Tan's pstack skills, ported into a Paseo plugin. "
@@ -75,10 +75,6 @@ c.card(880, 440, 240, 90, "Skill index", [
     "and /paseo-pstack,",
     "which runs one skill",
 ], VIOLET, icon="list", chip="P2")
-c.card(1140, 440, 240, 90, "Panel and swarm tools", [
-    "arena, interrogate,",
-    "and the swarm tool",
-], AMBER, icon="users", chip="P3", planned=True)
 
 c.text(860, 578, "Providers the hook must reach:", 11, MUTED, 600)
 c.logo_line(1050, 578, [("claude", "Claude Code"), ("codex", "Codex"),
@@ -97,12 +93,8 @@ c.arrow([(990, 250), (990, 300)], VIOLET, label="coordinator line", at=(990, 275
 c.arrow([(1090, 250), (1090, 270), (1260, 270), (1260, 300)], VIOLET,
         label="worker line", at=(1260, 270))
 c.arrow([(950, 440), (950, 400)], VIOLET, label="lists skills", at=(950, 420))
-c.arrow([(1040, 400), (1040, 420), (1180, 420), (1180, 440)], AMBER, dashed=True,
-        label="calls", at=(1110, 420))
-c.arrow([(1310, 440), (1310, 400)], AMBER, dashed=True, label="opens seats and workers", at=(1310, 420))
 
 c.legend(40, 620, [("arrow", TEAL, "P1: port and CI"), ("arrow", SLATE, "P1: install from git"),
-                   ("arrow", VIOLET, "P1 and P2: hook, settings, skills"),
-                   ("planned", AMBER, "planned step"), ("dashed", AMBER, "planned flow")])
+                   ("arrow", VIOLET, "P1 and P2: hook, settings, skills")])
 
 c.write("overview", "gen_overview.py")

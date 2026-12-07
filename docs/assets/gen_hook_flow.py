@@ -60,7 +60,7 @@ c.card(40, 470, 440, 220, "Settings", [
     "",
     "set on the settings screen, or in",
     "the settings file without the app",
-    "panelLabels, roleModels: P3",
+    "roleModels: P3",
 ], VIOLET, icon="sliders-horizontal", mono_body=True, body_size=10.5)
 c.card(510, 470, 450, 220, "Another plugin that adds its own line", [
     "The supported way is for the user to put that",

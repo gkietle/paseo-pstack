@@ -95,7 +95,7 @@ c.zone(390, 590, 660, 340, "paseo-pstack plugin", VIOLET, icon="webhook")
 c.card(410, 635, 290, 200, "Settings", [
     "principles: off or on; default off",
     "excludeLabels: label keys; default []",
-    "panelLabels, roleModels: P3",
+    "roleModels: P3",
     "",
     "screen: index.client.tsx, under",
     "  Settings, Plugins in the app",
@@ -165,44 +165,17 @@ c.card(60, 1170, 300, 105, "/paseo-pstack <skill>", [
     "the plugin's server tells the agent",
     "to read and follow that skill",
 ], VIOLET, icon="terminal", chip="P2")
-c.card(400, 1030, 300, 115, "Panel tools", [
-    "arena and interrogate as agent",
-    "tools on top-level agents that",
-    "match panelLabels; child agents",
-    "never get them",
-], AMBER, icon="users", chip="P3", planned=True)
-c.card(400, 1160, 300, 80, "swarm tool", [
-    "fans work out to workers on",
-    "the swarm workers model",
-], AMBER, icon="users", chip="P3", planned=True)
-c.card(400, 1255, 300, 75, "roleModels setting", [
+c.card(400, 1030, 300, 75, "roleModels setting", [
     "each pstack role: a list of",
     "provider and model entries",
 ], AMBER, icon="sliders-horizontal", chip="P3", planned=True)
-c.card(740, 1030, 300, 130, "Seat picker", [
-    "one seat per entry of the",
-    "role's list in roleModels;",
-    "skips a model with no quota left;",
-    "quota from Paseo usage reports",
-], AMBER, icon="refresh-cw", chip="P3", planned=True)
-c.card(1080, 1030, 460, 130, "Seats and workers: child Paseo agents", [
-    "opened by the plugin as children of the caller, so each",
-    "carries paseo.parent-agent-id and gets the worker line;",
-    "results come back to the caller as one report",
-], AMBER, icon="bot", chip="P3", planned=True)
 c.text(1080, 1200, "An MCP skills server is not planned. Claude Code's docs list the", 11, MUTED)
 c.text(1080, 1218, "Agent SDK as unsupported. The MCP skills implementations list", 11, MUTED)
 c.text(1080, 1236, "marks Codex planned and does not list Antigravity.", 11, MUTED)
 
-c.arrow([(700, 1087), (740, 1087)], AMBER, dashed=True, label="asks", at=(720, 1072))
-c.arrow([(700, 1200), (860, 1200), (860, 1160)], AMBER, dashed=True)
-c.arrow([(700, 1292), (920, 1292), (920, 1160)], AMBER, dashed=True)
-c.arrow([(1040, 1095), (1080, 1095)], AMBER, dashed=True, label="opens", at=(1060, 1080))
-
 c.legend(40, 1375, [("arrow", TEAL, "port and CI"), ("dashed", TEAL, "weekly rerun"),
                     ("arrow", VIOLET, "hook and settings"),
                     ("arrow", SLATE, "install and providers"),
-                    ("dashed", SLATE, "a user's setting"), ("planned", AMBER, "planned step"),
-                    ("dashed", AMBER, "planned flow")])
+                    ("dashed", SLATE, "a user's setting"), ("planned", AMBER, "planned step")])
 
 c.write("detailed", "gen_detailed.py")

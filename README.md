@@ -10,13 +10,13 @@ An unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that ports Laure
 - **Adds one principle line, if you ask.** With the setting `principles` on, each agent that opens gets one line. The coordinator line tells a top-level agent to read `poteto-mode/SKILL.md`. The worker line tells a child agent to read `poteto-mode/worker.md`. The setting is off by default.
 - **Lists the skills.** The sync tool writes `pstack/skill-index.md`, with each skill's name, its one-line description and its path. The principle line gives agents its path. Skills that upstream marks `disable-model-invocation: true` stay ones the user asks for.
 - **Runs one skill on demand.** In the Paseo apps, `/paseo-pstack <skill> [args]` tells the current agent to read and follow that skill's `SKILL.md`, with the arguments. It works with `principles` off. An unknown skill gets an error and sends nothing. Like a typed message, it interrupts a running turn.
-- **Later steps.** Panel tools for `arena` and `interrogate`, and a fan-out tool for `swarm`.
+- **Later steps.** `roleModels`, the models of each pstack role. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them.
 
 It uses only pstack's own concepts. A coordinator starts workers, and a panel runs several agents on one question at once.
 
 ## How it works
 
-![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, the skill index and /paseo-pstack, and the planned panel and swarm tools](docs/assets/overview.png)
+![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, the skill index and /paseo-pstack](docs/assets/overview.png)
 
 The [architecture](docs/architecture.md) explains each part and flow.
 

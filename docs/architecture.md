@@ -6,7 +6,7 @@ Facts about Paseo link to the tag `v0.19.3` of [getpaseo/paseo](https://github.c
 
 ## Overview
 
-![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, the skill index and /paseo-pstack, and the planned panel and swarm tools](assets/overview.png)
+![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, the skill index and /paseo-pstack](assets/overview.png)
 
 The sync tool builds the port folder `pstack/` from upstream pstack at a pinned commit, the rules file and the Paseo adapter. CI rebuilds that folder on every PR and fails if one byte differs. You install the repository as a Paseo plugin from git. When `principles` is `on`, the plugin's hook adds one line to each agent that opens. The coordinator line tells a top-level agent to read `poteto-mode/SKILL.md`. The worker line tells a child agent to read `poteto-mode/worker.md`.
 
@@ -14,7 +14,7 @@ The source of this diagram is [assets/overview.html](assets/overview.html), writ
 
 ## In detail
 
-![In detail: band 1 is the port, with upstream pstack, the rules file, the Paseo adapter, the sync tool, the port folder, CI, the weekly sync and the code owner paths; band 2 is the plugin at run time, with install, the settings screen and file, the hook, the coordinator, the worker and the providers; band 3 holds the skill index and /paseo-pstack, built in P2, and the steps planned for P3: the panel tools, the swarm tool, roleModels, the seat picker and the seats](assets/detailed.png)
+![In detail: band 1 is the port, with upstream pstack, the rules file, the Paseo adapter, the sync tool, the port folder, CI, the weekly sync and the code owner paths; band 2 is the plugin at run time, with install, the settings screen and file, the hook, the coordinator, the worker and the providers; band 3 holds the skill index and /paseo-pstack, built in P2, and roleModels, planned for P3](assets/detailed.png)
 
 Band 1 is the repository, built in P1. Band 2 is the plugin on your machine, built in P1. Band 3 holds P2, built, and the steps planned for P3. The [HTML version](assets/detailed.html) stays sharp at any zoom.
 
@@ -27,11 +27,10 @@ pstack is written for Cursor, and a generated copy of it installs in Claude Code
 | One daemon that runs Claude Code, Codex, Antigravity and other providers ([supported providers](https://github.com/getpaseo/paseo/tree/v0.19.3/public-docs/supported-providers)) | One copy of the skills for every provider |
 | The `agent.open.before` hook, which can add lines to `appendSystemPrompt` ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L427-L436)) | The principle line |
 | Labels in the hook's request, including `paseo.parent-agent-id` on child agents ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L400), [agent lifecycle](https://github.com/getpaseo/paseo/blob/v0.19.3/docs/agent-lifecycle.md?plain=1#L552)) | Telling a coordinator from a worker, and `excludeLabels` |
-| Settings documents that server code registers and reads, and settings screens in the apps ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1985)) | `principles` and `excludeLabels` in P1, then `panelLabels` and `roleModels` in P3 |
+| Settings documents that server code registers and reads, and settings screens in the apps ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1985)) | `principles` and `excludeLabels` in P1, then `roleModels` in P3 |
 | Install from a git repository, private ones included when the daemon has access ([publishing](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/publishing.md?plain=1#L239-L268)) | Installing this repository with no registry listing while it is private |
 | Slash commands in the Paseo apps ([slash commands](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2637)) | `/paseo-pstack`, built in P2 |
-| Agent tools that a plugin attaches when an agent opens ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L489)) | The panel tools and the `swarm` tool, in P3 |
-| Child agents created through the SDK with a `parent` ([SDK agents](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/sdk/agents.md?plain=1#L88-L106)) | Seats and swarm workers, in P3 |
+| The agent tools `create_agent`, `send_agent_prompt` and `get_agent_activity`, which Paseo gives its agents ([MCP tools](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/mcp.md?plain=1#L98-L106)) | The children that `arena`, `interrogate` and `swarm` open, as the adapter maps `Task` |
 
 Paseo plugins are trusted code. Their server code runs unsandboxed with the access of the user who runs the daemon ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3771)). The [trust model](#trust-model-and-limits) says what that means here.
 
@@ -48,12 +47,10 @@ Paseo plugins are trusted code. Their server code runs unsandboxed with the acce
 | CI | P1, built | `ci-port` checks that the pin is reachable from upstream `main`, then runs the sync tool's tests, `check` and the port link check on every PR. `ci-plugin` runs the plugin's typecheck, its tests and the typecheck against the lowest Paseo SDK version the manifest allows. |
 | Weekly sync workflow | P1, built | `weekly-sync` runs `sync/weekly_sync.sh`. It opens a sync PR when upstream `pstack/` moved, then starts CI on its branch. |
 | Principle hook | P1, built | An `agent.open.before` hook that adds one principle line, or none, by the rules below. |
-| Settings | P1, built | One settings document with `principles` and `excludeLabels`, registered with `server.registerSettings`. P3 adds `panelLabels` and `roleModels`. |
+| Settings | P1, built | One settings document with `principles` and `excludeLabels`, registered with `server.registerSettings`. P3 adds `roleModels`. |
 | Settings screen | P1, built | `index.client.tsx` registers one screen, `client/settings-screen.tsx`, with `client.addSettingsScreen`. P3 adds the panel settings to it. |
 | Skill index | P2, built | `pstack/skill-index.md`, which the sync tool writes on every build from the ported skill folders. The principle line gives its path. |
 | `/paseo-pstack` | P2, built | A slash command in the Paseo apps. The plugin's server tells the current agent to read and follow one skill. |
-| Panel tools | P3 | `arena` and `interrogate` as agent tools whose seats are child Paseo agents. |
-| `swarm` tool | P3 | An agent tool that fans work out to child Paseo agents on the `swarm workers` model. |
 
 ### Port folder, adapter and rules
 
@@ -133,15 +130,11 @@ The sync tool's term table lists the Cursor-only names that a ported file may us
 
 A path's key comes from the text it matched, so a new `.cursor/` path needs a new adapter row. At the pin, the paths in use are `.cursor/rules`, `.cursor/skills`, `.cursor/plugins`, `.cursor/projects`, `.cursor/automations`, `.cursor/benny`, `.cursor/settings.json` and `.cursor/worktrees`. P2 added rows for the last four, and for the bare `.cursor` directory that a Benny setup step creates. The lint then gave the adapter line to 8 files that had none: 7 files of the Benny automation pack under `automations/benny/`, and `skills/poteto-mode/playbooks/worktree-cleanup.md`.
 
-### Panel tools and the `swarm` tool, planned for P3
+### Panels and `swarm`
 
-Upstream has two panel skills, `arena` and `interrogate`. Each runs one subagent per entry of its role's model list: `arena runners` and `interrogate reviewers` ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)). `swarm` is not a panel. It fans work out to workers on the one model of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). Upstream starts these agents with Cursor's `Task` tool and reads the models from `~/.cursor/rules/pstack-models.mdc`. In Paseo, the plugin does that work:
+Upstream has two panel skills, `arena` and `interrogate`. Each runs one subagent per entry of its role's model list: `arena runners` and `interrogate reviewers` ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)). `swarm` is not a panel. It fans work out to workers on the one model of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). Upstream starts these agents with Cursor's `Task` tool and reads the models from `~/.cursor/rules/pstack-models.mdc`.
 
-- **Panel tools.** Agent tools for `arena` and `interrogate`. The hook attaches them to top-level agents whose labels match `panelLabels`. Child agents never get them, so a seat cannot open more seats.
-- **`swarm` tool.** An agent tool on the same agents. It opens the workers on the `swarm workers` model from `roleModels`.
-- **Seat picker.** Fills the seats from the role's list in `roleModels`, one seat per entry, as upstream does. It skips a model whose account has no quota left, and says so. `paseo usage --json` prints each account's quota ([CLI](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/cli.md?plain=1#L52)). How a plugin reads quota is **to be proven in P3**.
-- **Seats.** Child Paseo agents that the plugin opens with the caller as `parent` ([SDK agents](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/sdk/agents.md?plain=1#L88-L106)). Each one carries `paseo.parent-agent-id`, so with `principles: on` it gets the worker line. That the SDK's `parent` stamps this label is **to be proven in P3**.
-- **Report.** The tool returns one report to the caller when the seats or workers finish.
+The plugin has no tool for these skills. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. Each child carries `paseo.parent-agent-id`, so with `principles: on` it gets the worker line. The plugin adds a generic agent tool only where a run on a scratch daemon shows that Paseo's tools fall short. A tool for one skill needs the same evidence.
 
 ## Flows
 
@@ -220,7 +213,7 @@ The diagram's source is [assets/hook-flow.html](assets/hook-flow.html), written 
 
 ### Later steps
 
-Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill index and `/paseo-pstack`, so an agent can find and run any skill. In P3, a top-level agent calls a panel tool or the `swarm` tool. The seat picker fills the seats from `roleModels` and quota, the plugin opens them as child agents, and the caller gets one report. An MCP skills server is not planned; the [roadmap](roadmap.md#not-planned) says why.
+Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill index and `/paseo-pstack`, so an agent can find and run any skill. P3 adds `roleModels`, the models of each pstack role. An MCP skills server is not planned; the [roadmap](roadmap.md#not-planned) says why.
 
 ## Trust model and limits
 
@@ -241,7 +234,6 @@ Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill inde
 |---|---|---|---|---|
 | `principles` | `"off"` or `"on"` | `"off"` | P1 | `"on"` adds the coordinator line or the worker line, each with the skill index path, to each agent that opens. `"off"` adds nothing. |
 | `excludeLabels` | list of label keys | `[]` | P1 | An agent that carries a label with one of these keys, whatever its value, gets no line from this plugin. |
-| `panelLabels` | list of label keys | `[]` | P3, planned | Which top-level agents get the panel tools and the `swarm` tool. Empty means every top-level agent. Child agents never get them. |
 | `roleModels` | map from each pstack role to a list of provider and model entries | pstack's defaults | P3, planned | The models of each pstack role, such as `arena runners` or `swarm workers`. Replaces the Cursor rule file that `setup-pstack` writes. |
 
 ### Setting values
