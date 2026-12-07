@@ -136,8 +136,8 @@ c.card(1330, 610, 210, 300, "Providers", [
     "plugin provider applies the",
     "prompt itself; Antigravity's",
     "does when agy reports it",
-    "can. P1 checks all three; a",
-    "miss is a documented limit.",
+    "can. In P1 the line reached",
+    "all three providers.",
 ], SLATE)
 c.logo_line(1344, 662, [("claude", "Claude Code")])
 c.logo_line(1344, 684, [("codex", "Codex")])
