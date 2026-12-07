@@ -75,11 +75,20 @@ At the pin, `pstack/skills/` holds 60 skills, 24 of them principles. Every agent
 
 The plugin registers one `agent.open.before` hook. Paseo calls it each time an agent opens, for one of four reasons: `create`, `resume`, `refresh` or `import` ([hooks](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/hooks.md?plain=1#L404)). The hook reads the settings, looks at the agent's labels, and adds at most one line to `appendSystemPrompt`. The [principle hook flow](#principle-hook-flow) gives the rules and the exact text.
 
-The hook finds `<abs>` from the location of its own server entry file in the installed plugin folder. This is **to be proven in P1**.
+**How the hook finds `<abs>`.** Paseo gives a plugin's code no path to its own folder. The server bundle runs through an indirect `eval`, so it has no `__dirname` ([bundle-evaluator.ts line 29](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/bundle-evaluator.ts#L29)), and the plugin process runs in the daemon's working folder. The hook therefore reads Paseo's own configuration at each open:
+
+1. The Paseo home is `$PASEO_HOME`, or `~/.paseo` when the variable is unset. This is the rule of Paseo's [`resolvePaseoHome`](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/paseo-home.ts#L14-L17). The daemon is started with `PASEO_HOME` set ([config-environment.ts line 94](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/config-environment.ts#L94), [daemon-instance.ts line 235](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/daemon-instance.ts#L235)), and the plugin process inherits the daemon's environment ([runtime.ts line 326](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/runtime.ts#L326)).
+2. The hook reads `config.json` in that folder and keeps only its `plugins` key. Each installed plugin is an entry with a `path`, for git installs too ([plugins/index.ts lines 465 to 467](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/index.ts#L465-L467), [plugin-config.ts line 11](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/protocol/src/plugin-config.ts#L11)). The hook never logs or keeps another key of the file.
+3. It keeps the enabled entries whose folder holds a `paseo-plugin.json` with the id `paseo-pstack`, and both `pstack/skills/poteto-mode/SKILL.md` and `pstack/skills/poteto-mode/worker.md`.
+4. With exactly one such entry, `<abs>` is that folder. With none or several, the hook adds no line and writes the reason to the plugin log.
+
+The hook reads the file at each open, because `paseo plugin update` places the new version in a new folder. A hook that throws fails the agent's open, so any error in these steps adds no line and goes to the plugin log.
+
+**Limits.** `config.json` is not a public Paseo contract. A Paseo release that changes its `plugins` layout stops the line, and the plugin log says why. Two installations of this plugin on one daemon, such as a git install and a local copy, give no line at all.
 
 ### Settings and settings screen
 
-The server registers one settings document with `server.registerSettings`. `index.client.tsx` registers a settings screen with `client.addSettingsScreen`, which Paseo opens from the plugin's row under Settings, Plugins ([settings screens](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1908)). The [configuration](#configuration) section lists every setting, and the settings file for a host without the app.
+The server registers one settings document with `server.registerSettings`: ID `settings`, scope `host`, version 1, defined in `shared/settings.ts`. The hook reads it at each open. `index.client.tsx` registers one settings screen, Principles, with `client.addSettingsScreen`. Paseo shows it when you open the plugin's row under Settings, Plugins ([settings screens](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L1900-L1908)). The [configuration](#configuration) section lists every setting, and the settings file for a host without the app.
 
 ### Skill index and `/pstack`, planned for P2
 
@@ -144,8 +153,11 @@ The hook decides in this order:
 
 1. `principles` is `off`. No line. This is the default.
 2. The agent carries a label whose key is in `excludeLabels`. No line.
-3. The agent has no `paseo.parent-agent-id` label. The coordinator line.
-4. The agent has that label. The worker line.
+3. The hook finds no single installed folder in `config.json`, as described in [principle hook](#principle-hook). No line, and a log entry.
+4. The agent has no `paseo.parent-agent-id` label. The coordinator line.
+5. The agent has that label. The worker line.
+
+Paseo sets `paseo.parent-agent-id` on a child when it creates it ([intent.ts line 59](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/agent/create-agent/intent.ts#L59)), and detaching the child removes it ([agent-manager.ts line 1082](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/agent/agent-manager.ts#L1082)).
 
 The exact text, with `<abs>` replaced by the absolute path of the installed plugin:
 
@@ -193,16 +205,16 @@ Band 3 of the [detailed diagram](#in-detail) shows them. In P2, the skill index 
 
 ### Setting values
 
-- **The settings screen.** In the Paseo app, open Settings, Plugins, and the settings button on the paseo-pstack row. P1 builds it.
+- **The settings screen.** In the Paseo app, open Settings, Plugins, then the paseo-pstack row. The Principles section has a menu for `principles` and a field for `excludeLabels`. Type the label keys separated by commas, then press Save. A change to `principles` saves at once.
 - **The settings file, for a host without the app.** Paseo has no `paseo plugin` command that sets a plugin's settings ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3719-L3740)). Paseo keeps each settings document as JSON at `<paseo home>/plugin-settings/<plugin id>/<settings id>.json`. The folder comes from [bootstrap.ts line 727](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/bootstrap.ts#L727), the `<plugin id>` part from [runtime.ts line 1306](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/runtime.ts#L1306), and the file name from the [settings store, line 95](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L95). The file holds an object with `version` and `values` ([line 8](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L8)). The default Paseo home is `~/.paseo` ([configuration](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/configuration.md?plain=1#L15)).
 
-With the planned settings ID `settings`, a host turns the principles on with this file at `~/.paseo/plugin-settings/paseo-pstack/settings.json`:
+The settings ID is `settings`. A host turns the principles on with this file at `~/.paseo/plugin-settings/paseo-pstack/settings.json`:
 
 ```json
 {"version": 1, "values": {"principles": "on", "excludeLabels": []}}
 ```
 
-The store reads the file on each read, so the hook should see a new file at the next agent open. This is **to be proven in P1**. Removing the plugin deletes its settings, and reinstalling starts from the defaults ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2033-L2034)).
+The store reads the file on each read. On a scratch daemon, a file written by hand showed on the settings screen at once, with no plugin reload. The hook reads through the same store, so it sees the file at the next agent open. Removing the plugin deletes its settings, and reinstalling starts from the defaults ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2033-L2034)).
 
 ### Install
 
@@ -210,4 +222,4 @@ The store reads the file on each read, so the hook should see a new file at the 
 paseo plugin add git:<owner>/paseo-pstack
 ```
 
-While the repository is private, the daemon's host needs git access to it ([publishing](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/publishing.md?plain=1#L266-L268)). `requirements.paseo` in the manifest is the lowest Paseo version that has every API the plugin uses. P1 sets it.
+While the repository is private, the daemon's host needs git access to it ([publishing](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/publishing.md?plain=1#L266-L268)). `requirements.paseo` in the manifest is `>=0.17.0`, the lowest Paseo version that has every API the plugin uses. The constraint is `appendSystemPrompt` in the `agent.open.before` request. The change that added it, [#9781](https://github.com/getpaseo/paseo/pull/9781), is first in the tag `v0.17.0`. The [changelog](https://github.com/getpaseo/paseo/blob/v0.19.3/CHANGELOG.md?plain=1#L490) lists it under 0.17.1, because 0.17.0 went to npm with no GitHub release. The settings document and the settings components are older. CI typechecks the plugin against `@getpaseo/plugin` at the version in `requirements.paseo` with `test/sdk-floor.sh`. The check fails at 0.16.2.
