@@ -535,9 +535,8 @@ describe("the role models file", () => {
   });
 });
 
-// A hand-edited `roleModels` that breaks its contract costs only the broken part. These tests wait
-// for the fallback (todo), so each commit stays green; the commit that builds it removes the marker.
-describe("a hand-edited roleModels that breaks its contract", { todo: "the fallback is not built yet" }, () => {
+// A hand-edited `roleModels` that breaks its contract costs only the broken part.
+describe("a hand-edited roleModels that breaks its contract", () => {
   const readFile = () => readFileSync(roleModelsFile(), "utf8");
   const roleLine = (role: string) => readFile().split("\n").find((line) => line.startsWith(`${role}: `));
   const opus = { provider: "claude", model: "claude-opus-5-5", thinking: "high" };
@@ -586,7 +585,7 @@ describe("a hand-edited roleModels that breaks its contract", { todo: "the fallb
   it("gives every role its default, with one warning, when roleModels is not an object", async (t) => {
     const { warn } = await openCoordinator({ principles: "on", roleModels: [opus] }, t);
     assert.equal(roleLine("bug-fix"), defaultBugFix);
-    assert.ok(!readFile().includes("(setting)"), readFile());
+    assert.ok(!readFile().split("\n").some((line) => line.endsWith("(setting)")), readFile());
     const warning = "roleModels must be an object that maps role names to lists, got a list. Every role uses its default.";
     assert.ok(readFile().endsWith(`## Warnings\n\n- ${warning}\n`), readFile());
     assert.equal(warn.mock.callCount(), 1);

@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import {
   ROLE_MODELS_CONFLICT,
   draftText,
@@ -9,12 +10,16 @@ import {
   planRoleModelsSave,
   type RoleModelsDraft,
 } from "../client/role-models-draft.ts";
-import type { Role, RoleModels } from "../shared/role-models.ts";
+import { loadRoleModels, type Role, type RoleModels } from "../shared/role-models.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 
 const opus = { provider: "claude", model: "claude-opus-5-5", thinking: "high" };
 const gemini = { provider: "antigravity", model: "gemini-4-neon", thinking: "xhigh" };
-const settingsWith = (roleModels: RoleModels): PstackSettings => ({ principles: "on", excludeLabels: ["role"], roleModels });
+const settingsWith = (roleModels: RoleModels): PstackSettings => ({
+  principles: "on",
+  excludeLabels: ["role"],
+  roleModels: z.json().parse(roleModels),
+});
 const typed = (draft: RoleModelsDraft, role: Role, text: string): RoleModelsDraft => ({
   ...draft,
   texts: { ...draft.texts, [role]: text },
@@ -68,7 +73,7 @@ describe("saving the role models", () => {
 
   it("an emptied field gives the role back its default", () => {
     const saved = settingsWith({ "swarm workers": [opus] });
-    const draft = typed(openRoleModelsDraft(saved.roleModels), "swarm workers", "");
+    const draft = typed(openRoleModelsDraft(loadRoleModels(saved.roleModels).roles), "swarm workers", "");
     assert.deepEqual(planRoleModelsSave(draft, saved), { kind: "save", values: settingsWith({}) });
   });
 
@@ -112,6 +117,6 @@ describe("saving the role models", () => {
 describe("a retired role name in the saved document", () => {
   it("is dropped by a save from the screen, which has no field for it", () => {
     const saved = { ...settingsWith({}), roleModels: { "hardest tasks": [opus] } } satisfies PstackSettings;
-    assert.deepEqual(planRoleModelsSave(openRoleModelsDraft(saved.roleModels), saved), { kind: "save", values: settingsWith({}) });
+    assert.deepEqual(planRoleModelsSave(openRoleModelsDraft(loadRoleModels(saved.roleModels).roles), saved), { kind: "save", values: settingsWith({}) });
   });
 });

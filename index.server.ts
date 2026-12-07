@@ -4,7 +4,7 @@ import type {
   PluginServerContribution,
   PluginSettings,
 } from "@getpaseo/plugin/server";
-import { resolveRoleModels, roleModelWarnings, type RoleModels } from "./shared/role-models.ts";
+import { loadRoleModels, resolveRoleModels } from "./shared/role-models.ts";
 import { pstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
@@ -30,12 +30,12 @@ export interface PstackServer {
 }
 
 /** Writes the effective role models and names the file in the coordinator line. */
-async function coordinatorLine({ root, roleModels, agentId }: { root: PortRoot; roleModels: RoleModels; agentId: string }) {
-  const warnings = roleModelWarnings(roleModels);
+async function coordinatorLine({ root, roleModels, agentId }: { root: PortRoot; roleModels: unknown; agentId: string }) {
+  const { roles, warnings } = loadRoleModels(roleModels);
   for (const warning of warnings) console.warn(`${LOG_PREFIX} agent ${agentId}: ${warning}`);
   const roleModelsFile = await writeRoleModelsFile({
     paseoHome: paseoHomeFromEnv(process.env),
-    text: renderRoleModelsFile({ roles: resolveRoleModels(roleModels), warnings }),
+    text: renderRoleModelsFile({ roles: resolveRoleModels(roles), warnings }),
   });
   return lineText({ role: "coordinator", root, roleModelsFile });
 }

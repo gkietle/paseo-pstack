@@ -252,17 +252,6 @@ export function checkRoleModels(raw: unknown): RoleModelsCheck {
   return firstMessage === undefined ? { kind: "ok", value: roles } : { kind: "error", messages: [firstMessage, ...otherMessages] };
 }
 
-/**
- * The strict check as a schema. Paseo's settings store reports only the issue messages, without
- * their paths, so each message names the role, the entry and the value itself.
- */
-export const roleModelsSchema = z.unknown().transform((raw, context): RoleModels => {
-  const checked = checkRoleModels(raw);
-  if (checked.kind === "ok") return checked.value;
-  for (const message of checked.messages) context.addIssue({ code: "custom", message });
-  return z.NEVER;
-});
-
 export type ResolvedRole = { role: Role; source: "default" | "setting"; entries: Entries };
 
 /** Every role in pstack's order, with the entries that apply to it. */

@@ -1,8 +1,10 @@
+import { z } from "zod";
 import {
   INHERIT_PARENT,
   ROLES,
+  checkRoleModels,
   formatEntry,
-  roleModelsSchema,
+  loadRoleModels,
   type Entry,
   type Role,
   type RoleModels,
@@ -87,20 +89,18 @@ export function followSavedRoleModels(draft: RoleModelsDraft, saved: RoleModels)
 
 /**
  * Builds the document to save from every field, if the roles the draft was opened from are still
- * the saved ones. The fields go through the same schema that Paseo's client and server run on a
- * save and on a load, so the screen refuses a value with the message a hand-edited file gets.
+ * the saved ones. The fields go through the strict check, so the screen refuses a value that a
+ * hand-edited file would fall back on, with the message that names it.
  */
 export function planRoleModelsSave(draft: RoleModelsDraft, saved: PstackSettings): RoleModelsSave {
-  if (!sameRoleModels(draft.base, saved.roleModels)) return { kind: "conflict", message: ROLE_MODELS_CONFLICT };
+  if (!sameRoleModels(draft.base, loadRoleModels(saved.roleModels).roles)) return { kind: "conflict", message: ROLE_MODELS_CONFLICT };
   const roleModels: Record<string, unknown[]> = {};
   for (const role of ROLES) {
     const parsed = parseRoleLine(role, draftText(draft, role));
     if (parsed.kind === "error") return { kind: "invalid", message: parsed.message };
     if (parsed.kind === "entries") roleModels[role] = parsed.entries;
   }
-  const checked = roleModelsSchema.safeParse(roleModels);
-  if (!checked.success) {
-    return { kind: "invalid", message: checked.error.issues.map((issue) => issue.message).join("\n") };
-  }
-  return { kind: "save", values: { ...saved, roleModels: checked.data } };
+  const checked = checkRoleModels(roleModels);
+  if (checked.kind === "error") return { kind: "invalid", message: checked.messages.join("\n") };
+  return { kind: "save", values: { ...saved, roleModels: z.json().parse(checked.value) } };
 }

@@ -1,6 +1,5 @@
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
-import { roleModelsSchema } from "./role-models.ts";
 
 export const pstackSettings = defineSettings({
   id: "settings",
@@ -9,7 +8,8 @@ export const pstackSettings = defineSettings({
   schema: z.object({
     principles: z.enum(["off", "on"]).default("off"),
     excludeLabels: z.array(z.string()).default([]),
-    roleModels: roleModelsSchema.default({}),
+    // Kept as written. `loadRoleModels` judges it role by role, so one broken role cannot fail the document.
+    roleModels: z.json().default({}),
   }),
 });
 
