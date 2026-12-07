@@ -1,0 +1,455 @@
+"""Tests for pstack_sync.py. Run: python3 -m unittest discover -s sync
+
+Each test builds a small upstream repository with git and drives the tool
+through its command line, as a contributor or the weekly workflow does.
+PSTACK_SYNC_NETWORK=1 also runs the pin checks against GitHub.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import pstack_sync as tool
+
+LAST_WORKER_LINE = "- Put evidence logs in a file.\n"
+ADAPTER_TEXT = """# pstack in Paseo
+
+| Cursor | Paseo |
+| --- | --- |
+| `Task` | `create_agent` |
+| Run another pstack skill | Read it. |
+"""
+RULES = '''[adapter_line]
+text = "In Paseo, read [the Paseo adapter]({adapter}) before you follow this file."
+
+[[replace]]
+file = "skills/poteto-mode/worker.md"
+find = """
+- Put evidence logs in a file.
+"""
+replace = """
+- Put evidence logs in a file.
+
+## Principles
+
+- [principle-alpha](../principle-alpha/SKILL.md)
+- [principle-beta](../principle-beta/SKILL.md)
+"""
+'''
+UPSTREAM_FILES = {
+    "pstack/.cursor-plugin/plugin.json": '{"name": "pstack"}\n',
+    "pstack/plugin.json": '{"name": "pstack"}\n',
+    "pstack/README.md": "# pstack\n\nStart workers with the `Task` tool.\n",
+    "pstack/docs/harness/claude-code.md": "# pstack in Claude Code\n\n| `Task` | `Agent` |\n",
+    "pstack/skills/poteto-mode/SKILL.md": (
+        "---\nname: poteto-mode\n---\n\n# Poteto mode\n\nUse the **plain** skill.\n"
+    ),
+    "pstack/skills/poteto-mode/worker.md": "You are a worker.\n\n" + LAST_WORKER_LINE,
+    "pstack/skills/principle-alpha/SKILL.md": "# Alpha\n\nFirst principle.\n",
+    "pstack/skills/principle-beta/SKILL.md": "# Beta\n\nSecond principle.\n",
+    "pstack/skills/plain/SKILL.md": (
+        "# Plain\n\nNo Cursor names. See [alpha](../principle-alpha/SKILL.md).\n"
+    ),
+    "pstack/skills/plain/scripts/run.sh": "#!/bin/sh\necho run\n",
+}
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=test", "-c", "user.email=test@example.com", *args],
+        cwd=cwd, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+class Fixture:
+    """An upstream repository and a checkout of this repository's layout."""
+
+    def __init__(self, base: Path) -> None:
+        self.upstream = base / "upstream"
+        self.root = base / "root"
+        self.upstream.mkdir()
+        git(self.upstream, "init", "--quiet", "--initial-branch=main")
+        git(self.upstream, "config", "uploadpack.allowFilter", "true")
+        git(self.upstream, "config", "uploadpack.allowAnySHA1InWant", "true")
+        self.url = self.upstream.as_uri()
+        self.first = self.commit(UPSTREAM_FILES, "first")
+        (self.upstream / "pstack/skills/plain/scripts/run.sh").chmod(0o755)
+        self.first = self.commit({}, "make run.sh executable")
+        (self.root / "sync").mkdir(parents=True)
+        (self.root / "sync/rules.toml").write_text(RULES)
+        adapter = self.root / "pstack/docs/harness/paseo.md"
+        adapter.parent.mkdir(parents=True)
+        adapter.write_text(ADAPTER_TEXT)
+        tool.write_pin(self.root, self.first)
+
+    def commit(self, files: dict[str, str | None], message: str) -> str:
+        for rel, text in files.items():
+            path = self.upstream / rel
+            if text is None:
+                path.unlink()
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        git(self.upstream, "add", "--all")
+        git(self.upstream, "commit", "--quiet", "--allow-empty", "-m", message)
+        return git(self.upstream, "rev-parse", "HEAD")
+
+    def run(self, *args: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = tool.main(["--root", str(self.root), "--upstream", self.url, *args])
+        return code, out.getvalue()
+
+    def port(self, rel: str) -> Path:
+        return self.root / "pstack" / rel
+
+    def snapshot(self) -> tool.Tree:
+        return tool.read_tree(self.root / "pstack")
+
+
+class SyncTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.base)
+        self.fx = Fixture(self.base)
+
+    def build(self) -> None:
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 0, out)
+
+
+class BuildTest(SyncTest):
+    def test_port_mirrors_upstream_without_the_manifests(self) -> None:
+        self.build()
+        self.assertFalse(self.fx.port(".cursor-plugin").exists())
+        self.assertFalse(self.fx.port("plugin.json").exists())
+        self.assertEqual(self.fx.port("skills/plain/SKILL.md").read_text(),
+                         UPSTREAM_FILES["pstack/skills/plain/SKILL.md"])
+        self.assertEqual(self.fx.port("docs/harness/claude-code.md").read_text(),
+                         UPSTREAM_FILES["pstack/docs/harness/claude-code.md"])
+        self.assertTrue(os.access(self.fx.port("skills/plain/scripts/run.sh"), os.X_OK))
+        self.assertEqual(self.fx.port("docs/harness/paseo.md").read_text(), ADAPTER_TEXT)
+
+    def test_adapter_line_follows_the_h1_with_a_relative_link(self) -> None:
+        self.build()
+        self.assertEqual(
+            self.fx.port("README.md").read_text(),
+            "# pstack\n\nIn Paseo, read [the Paseo adapter](docs/harness/paseo.md) before "
+            "you follow this file.\n\nStart workers with the `Task` tool.\n",
+        )
+        self.assertEqual(
+            self.fx.port("skills/poteto-mode/SKILL.md").read_text(),
+            "---\nname: poteto-mode\n---\n\n# Poteto mode\n\nIn Paseo, read [the Paseo "
+            "adapter](../../docs/harness/paseo.md) before you follow this file.\n\n"
+            "Use the **plain** skill.\n",
+        )
+
+    def test_worker_gets_the_principle_index(self) -> None:
+        self.build()
+        self.assertEqual(
+            self.fx.port("skills/poteto-mode/worker.md").read_text(),
+            "You are a worker.\n\n" + LAST_WORKER_LINE + "\n## Principles\n\n"
+            "- [principle-alpha](../principle-alpha/SKILL.md)\n"
+            "- [principle-beta](../principle-beta/SKILL.md)\n",
+        )
+
+    def test_build_twice_gives_the_same_bytes(self) -> None:
+        self.build()
+        first = self.fx.snapshot()
+        self.build()
+        self.assertEqual(tool.differences(first, self.fx.snapshot()), [])
+
+
+    def test_upstream_paths_that_git_quotes_are_ported(self) -> None:
+        names = ["skills/plain/caf\u00e9.md", 'skills/plain/a"b.md', "skills/plain/tab\there.md"]
+        self.fx.commit({f"pstack/{name}": f"{name}\n" for name in names}, "odd names")
+        tool.write_pin(self.fx.root, git(self.fx.upstream, "rev-parse", "HEAD"))
+        self.build()
+        for name in names:
+            self.assertEqual(self.fx.port(name).read_text(), f"{name}\n")
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+
+class SymlinkTest(SyncTest):
+    """build and bump never write through a symbolic link in pstack/."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.build()
+        self.outside = self.base / "outside"
+        self.outside.mkdir()
+
+    def assert_refused(self, *args: str) -> None:
+        before = {p: p.read_bytes() for p in self.outside.rglob("*") if p.is_file()}
+        code, out = self.fx.run(*args)
+        self.assertEqual(code, 4, out)
+        self.assertIn("symbolic link", out)
+        after = {p: p.read_bytes() for p in self.outside.rglob("*") if p.is_file()}
+        self.assertEqual(after, before)
+
+    def test_file_symlink(self) -> None:
+        (self.outside / "victim.md").write_text("mine\n")
+        self.fx.port("README.md").unlink()
+        self.fx.port("README.md").symlink_to(self.outside / "victim.md")
+        self.assert_refused("build")
+        self.assert_refused("bump", self.fx.first)
+
+    def test_folder_symlink(self) -> None:
+        (self.outside / "keep.md").write_text("mine\n")
+        shutil.rmtree(self.fx.port("skills/plain"))
+        self.fx.port("skills/plain").symlink_to(self.outside, target_is_directory=True)
+        self.assert_refused("build")
+        self.assert_refused("bump", self.fx.first)
+
+    def test_empty_folder_symlink(self) -> None:
+        shutil.rmtree(self.fx.port("skills/plain"))
+        self.fx.port("skills/plain").symlink_to(self.outside, target_is_directory=True)
+        self.assert_refused("build")
+
+    def test_port_folder_symlink(self) -> None:
+        real = self.base / "real-port"
+        self.fx.port("").rename(real)
+        (self.fx.root / "pstack").symlink_to(real, target_is_directory=True)
+        self.outside = real
+        self.assert_refused("build")
+
+    def test_dangling_symlink(self) -> None:
+        self.fx.port("README.md").unlink()
+        self.fx.port("README.md").symlink_to(self.outside / "new.md")
+        self.assert_refused("build")
+        self.assertFalse((self.outside / "new.md").exists())
+
+    def test_refused_bump_keeps_the_pin(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "newer")
+        self.fx.port("README.md").unlink()
+        self.fx.port("README.md").symlink_to(self.outside / "victim.md")
+        self.assert_refused("bump", newer)
+        self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
+
+    def test_symlinked_pin_file(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "newer")
+        (self.outside / "pin").write_text(self.fx.first + "\n")
+        pin = self.fx.root / tool.PIN_FILE
+        pin.unlink()
+        pin.symlink_to(self.outside / "pin")
+        before = self.fx.snapshot()
+        self.assert_refused("bump", newer)
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+
+class CheckTest(SyncTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.build()
+
+    def test_fresh_port_passes(self) -> None:
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+    def test_one_byte_edit_fails(self) -> None:
+        path = self.fx.port("skills/plain/SKILL.md")
+        path.write_bytes(path.read_bytes().replace(b"No", b"no", 1))
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 1)
+        self.assertIn("differs  skills/plain/SKILL.md", out)
+
+    def test_mode_change_fails(self) -> None:
+        self.fx.port("skills/plain/scripts/run.sh").chmod(0o644)
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 1)
+        self.assertIn("mode     skills/plain/scripts/run.sh", out)
+
+    def test_extra_and_missing_files_fail(self) -> None:
+        self.fx.port("skills/plain/extra.md").write_text("extra\n")
+        self.fx.port("skills/principle-beta/SKILL.md").unlink()
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 1)
+        self.assertIn("extra    skills/plain/extra.md", out)
+        self.assertIn("missing  skills/principle-beta/SKILL.md", out)
+
+
+class RuleTest(SyncTest):
+    def assert_rule_error(self, files: dict[str, str | None]) -> str:
+        self.build()
+        before = self.fx.snapshot()
+        tool.write_pin(self.fx.root, self.fx.commit(files, "upstream change"))
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 2, out)
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+        return out
+
+    def test_replace_that_stops_matching_fails(self) -> None:
+        out = self.assert_rule_error(
+            {"pstack/skills/poteto-mode/worker.md": "You are a worker.\n- Logs go in a file.\n"}
+        )
+        self.assertIn("find occurs 0 times", out)
+
+    def test_replace_that_matches_twice_fails(self) -> None:
+        out = self.assert_rule_error(
+            {"pstack/skills/poteto-mode/worker.md": LAST_WORKER_LINE * 2}
+        )
+        self.assertIn("find occurs 2 times", out)
+
+    def test_replace_on_a_file_upstream_removed_fails(self) -> None:
+        out = self.assert_rule_error({"pstack/skills/poteto-mode/worker.md": None})
+        self.assertIn("which upstream does not have", out)
+
+    def test_adapter_line_that_matches_no_file_fails(self) -> None:
+        out = self.assert_rule_error({
+            "pstack/README.md": "# pstack\n\nStart workers.\n",
+            "pstack/skills/poteto-mode/SKILL.md": "# Poteto mode\n\nWork.\n",
+        })
+        self.assertIn("[adapter_line] matches no upstream file", out)
+
+    def test_upstream_file_at_the_adapter_path_fails(self) -> None:
+        self.assert_rule_error({"pstack/docs/harness/paseo.md": "# Upstream's own\n"})
+
+
+class PinTest(SyncTest):
+    def test_bump_to_an_older_commit_and_back_reproduces_the_port(self) -> None:
+        newer = self.fx.commit(
+            {"pstack/skills/plain/SKILL.md": "# Plain\n\nChanged upstream.\n"}, "newer"
+        )
+        tool.write_pin(self.fx.root, newer)
+        self.build()
+        committed = self.fx.snapshot()
+        code, out = self.fx.run("bump", self.fx.first)
+        self.assertEqual(code, 0, out)
+        self.assertNotEqual(tool.differences(committed, self.fx.snapshot()), [])
+        code, out = self.fx.run("bump", newer)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(tool.differences(committed, self.fx.snapshot()), [])
+        self.assertEqual(tool.read_pin(self.fx.root), newer)
+
+    def test_bump_latest_takes_the_newest_commit_that_touches_pstack(self) -> None:
+        touching = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "pstack")
+        self.fx.commit({"other/README.md": "other\n"}, "outside pstack")
+        code, out = self.fx.run("bump", "latest")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(tool.read_pin(self.fx.root), touching)
+        self.assertEqual(self.fx.port("skills/plain/notes.md").read_text(), "notes\n")
+
+    def test_pin_off_upstream_main_fails(self) -> None:
+        self.build()
+        before = self.fx.snapshot()
+        git(self.fx.upstream, "checkout", "--quiet", "-b", "fork")
+        fork_only = self.fx.commit({"pstack/README.md": "# pstack\n\n`Task`, forked.\n"}, "fork")
+        git(self.fx.upstream, "checkout", "--quiet", "main")
+        for command in (["check"], ["build"], ["bump", fork_only]):
+            tool.write_pin(self.fx.root, fork_only)
+            code, out = self.fx.run(*command)
+            self.assertEqual(code, 3, (command, out))
+            self.assertIn("not reachable from upstream main: compare gave 'ahead'", out)
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+    def assert_bump_refused(self, target: str, url: str | None = None) -> str:
+        self.build()
+        before = self.fx.snapshot()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = tool.main(["--root", str(self.fx.root), "--upstream", url or self.fx.url,
+                              "bump", target])
+        self.assertEqual(code, 3, out.getvalue())
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+        self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
+        return out.getvalue()
+
+    def test_bump_to_a_short_commit_changes_nothing(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/new.md": "new\n"}, "newer")
+        out = self.assert_bump_refused(newer[:12])
+        self.assertIn(f"not a 40-character commit: {newer[:12]}", out)
+
+    def test_bump_to_a_branch_name_changes_nothing(self) -> None:
+        self.fx.commit({"pstack/skills/plain/new.md": "new\n"}, "newer")
+        out = self.assert_bump_refused("main")
+        self.assertIn("not a 40-character commit: main", out)
+
+    def test_bump_rejects_a_bad_target_before_any_network_call(self) -> None:
+        missing = (self.base / "no-such-upstream").as_uri()
+        out = self.assert_bump_refused("main", url=missing)
+        self.assertIn("not a 40-character commit: main", out)
+
+    def test_malformed_pin_file_fails(self) -> None:
+        (self.fx.root / "pstack.pin").write_text(self.fx.first)
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 3, out)
+
+    def test_summary_lists_upstream_commits_and_files(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "add notes")
+        code, out = self.fx.run("summary", self.fx.first, newer)
+        self.assertEqual(code, 0, out)
+        self.assertIn("add notes", out)
+        self.assertIn("A\tpstack/skills/plain/notes.md", out)
+
+
+class LintTest(SyncTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.build()
+
+    def lint(self) -> tuple[int, str]:
+        return self.fx.run("lint")
+
+    def test_fresh_port_passes(self) -> None:
+        code, out = self.lint()
+        self.assertEqual(code, 0, out)
+
+    def test_file_without_its_adapter_line_fails(self) -> None:
+        readme = self.fx.port("README.md")
+        readme.write_text(UPSTREAM_FILES["pstack/README.md"])
+        code, out = self.lint()
+        self.assertEqual(code, 1)
+        self.assertIn("FAIL README.md uses `Task` and lacks the adapter line", out)
+
+    def test_term_without_an_adapter_row_fails(self) -> None:
+        adapter = self.fx.port("docs/harness/paseo.md")
+        adapter.write_text(ADAPTER_TEXT.replace("| `Task` | `create_agent` |\n", ""))
+        code, out = self.lint()
+        self.assertEqual(code, 1)
+        self.assertIn("has no row for `Task`", out)
+
+    def test_missing_principle_leaf_fails(self) -> None:
+        shutil.rmtree(self.fx.port("skills/principle-beta"))
+        code, out = self.lint()
+        self.assertEqual(code, 1)
+        self.assertIn("names ../principle-beta/SKILL.md, which is not in the port", out)
+
+    def test_principle_leaf_that_worker_does_not_name_fails(self) -> None:
+        leaf = self.fx.port("skills/principle-gamma/SKILL.md")
+        leaf.parent.mkdir()
+        leaf.write_text("# Gamma\n")
+        code, out = self.lint()
+        self.assertEqual(code, 1)
+        self.assertIn("does not name the principle leaf principle-gamma", out)
+
+    def test_broken_relative_link_fails(self) -> None:
+        shutil.rmtree(self.fx.port("skills/principle-alpha"))
+        code, out = self.lint()
+        self.assertEqual(code, 1)
+        self.assertIn("skills/plain/SKILL.md links ../principle-alpha/SKILL.md", out)
+
+
+@unittest.skipUnless(os.environ.get("PSTACK_SYNC_NETWORK") == "1", "set PSTACK_SYNC_NETWORK=1")
+class GitHubPinTest(unittest.TestCase):
+    """The real compare endpoint of cursor/plugins."""
+
+    def test_pinned_upstream_commit_passes(self) -> None:
+        tool.check_pin("aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb", tool.github_compare)
+
+    def test_commit_that_exists_only_in_a_fork_fails(self) -> None:
+        # From a fork of cursor/plugins. GitHub serves it under cursor/plugins
+        # too, and its compare with main is "ahead".
+        with self.assertRaises(tool.PinError):
+            tool.check_pin("3a5931ffc776ebdd439edb8f2545220fd5294ec8", tool.github_compare)
+
+
+if __name__ == "__main__":
+    unittest.main()

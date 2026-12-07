@@ -42,9 +42,9 @@ c.card(570, 290, 200, 100, "Port folder", [
     "plus the adapter",
 ], TEAL, icon="folder-tree")
 c.card(350, 430, 420, 100, "CI", [
-    "on every PR: rebuild pstack/ and compare byte for byte,",
-    "check every relative link and principle path,",
-    "run the hook tests",
+    "on every PR: check that the pin is on upstream main,",
+    "rebuild pstack/ and compare byte for byte, check every",
+    "relative link and principle path, run the hook tests",
 ], TEAL, icon="shield-check")
 
 # Paseo

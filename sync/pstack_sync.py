@@ -1,0 +1,586 @@
+#!/usr/bin/env python3
+"""Build pstack/ from upstream cursor/plugins at the pin, and check it.
+
+Python 3.11 or newer, standard library only. git must be on PATH.
+
+  build             rebuild pstack/ from the pin and sync/rules.toml
+  check             rebuild in a temporary folder, compare with pstack/
+  lint              check the committed pstack/: adapter lines, adapter rows,
+                    relative links, and the principle leaves in worker.md
+  bump <sha|latest> write a new pin, then build
+  summary <old> <new>
+                    print the upstream change to pstack/ between two commits
+
+Every command that reads upstream first checks that the pin is reachable
+from upstream main. Exit codes: 0 ok, 1 drift or lint failure, 2 rule error,
+3 pin error, 4 any other error.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import posixpath
+import re
+import subprocess
+import sys
+import tempfile
+import tomllib
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Literal
+
+UPSTREAM_URL = "https://github.com/cursor/plugins"
+UPSTREAM_SLUG = "cursor/plugins"
+UPSTREAM_DIR = "pstack"
+PORT_DIR = "pstack"
+PIN_FILE = "pstack.pin"
+RULES_FILE = "sync/rules.toml"
+# The Paseo adapter is the one file in pstack/ that a person writes.
+ADAPTER = "docs/harness/paseo.md"
+# Upstream's adapters. Their text names the Cursor terms on purpose.
+ADAPTER_DIR = "docs/harness/"
+# Cursor's plugin manifest and the agent-plugins.org manifest. Paseo reads
+# paseo-plugin.json at the repository root instead.
+EXCLUDED = (".cursor-plugin/", "plugin.json")
+POTETO = "skills/poteto-mode"
+PIN = re.compile(r"[0-9a-f]{40}")
+LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+# Cursor-only names, after upstream's TERMS table in
+# scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:`.
+# The key is the text the adapter must contain; the lint fails without it.
+TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
+    (key, re.compile(pattern))
+    for key, pattern in (
+        ("`Task`", r"`Task`|\bTask (tool|subagent|call)"),
+        ("`AskQuestion`", r"AskQuestion"),
+        ("todolist", r"(?i)\btodo ?list\b"),
+        ("generalPurpose", r"generalPurpose"),
+        ("poteto-agent", r"poteto-agent"),
+        ("comment-sicko", r"comment-sicko"),
+        ("`readonly: true`", r"readonly: (true|false)|readonly/Ask"),
+        ('`environment: "cloud"`', r'environment: "(cloud|local)"'),
+        ("cloud_base_branch", r"cloud_base_branch"),
+        ("`run_in_background: true`", r"run_in_background"),
+        ("`resume`", r"`resume`"),
+        ("`file_attachments`", r"file_attachments"),
+        ("claude-", r"\bclaude-[a-z]+-\d"),
+        ("grok-", r"\bgrok-\d"),
+        ("gpt-", r"\bgpt-\d"),
+        ("inherit-parent", r"inherit-parent"),
+        ("pstack-models.mdc", r"pstack-models\.mdc"),
+        (".cursor/skills/", r"\.cursor/skills"),
+        ("~/.cursor/plugins/", r"\.cursor/plugins|\.cursor-plugin"),
+        (".cursor/rules/", r"\.cursor/rules|always-applied rule"),
+        ("agent-transcripts", r"agent-transcripts|\.cursor/projects"),
+        (
+            "Cursor-only features",
+            r"Bugbot|Cursor [Aa]utomation|cursor\.(sh|com)/automations"
+            r"|[Cc]loud [Aa]gent|built-in PR tool",
+        ),
+        ("/pstack:<skill>", r"/pstack:"),
+    )
+)
+# A skill named in bold or as a slash command, on a line with no link to it.
+ROUTE_KEY = "Run another pstack skill"
+
+Tree = dict[str, "Entry"]
+
+
+@dataclass(frozen=True)
+class Entry:
+    data: bytes
+    executable: bool
+
+
+@dataclass(frozen=True)
+class Replace:
+    file: str
+    find: str
+    replace: str
+
+
+@dataclass(frozen=True)
+class Rules:
+    adapter_line: str
+    replacements: tuple[Replace, ...]
+
+
+class SyncError(Exception):
+    exit_code = 4
+
+
+class RuleError(SyncError):
+    exit_code = 2
+
+
+class PinError(SyncError):
+    exit_code = 3
+
+
+CompareStatus = Literal["identical", "behind", "ahead", "diverged"]
+
+
+# ---------------------------------------------------------------- inputs
+
+
+def read_pin(root: Path) -> str:
+    text = (root / PIN_FILE).read_text()
+    pin = text.strip()
+    if text != pin + "\n" or not PIN.fullmatch(pin):
+        raise PinError(f"{PIN_FILE} must hold one 40-character commit and a newline")
+    return pin
+
+
+def require_pin(pin: str) -> str:
+    if not PIN.fullmatch(pin):
+        raise PinError(f"not a 40-character commit: {pin}")
+    return pin
+
+
+def pin_path(root: Path) -> Path:
+    path = root / PIN_FILE
+    if path.is_symlink():
+        raise SyncError(f"{PIN_FILE} is a symbolic link")
+    return path
+
+
+def write_pin(root: Path, pin: str) -> None:
+    pin_path(root).write_text(require_pin(pin) + "\n")
+
+
+def read_rules(root: Path) -> Rules:
+    raw = tomllib.loads((root / RULES_FILE).read_text())
+    if set(raw) != {"adapter_line", "replace"}:
+        raise RuleError(f"{RULES_FILE} holds exactly [adapter_line] and [[replace]]")
+    line = raw["adapter_line"].get("text")
+    if not isinstance(line, str) or "{adapter}" not in line or "\n" in line:
+        raise RuleError("[adapter_line] text is one line with {adapter} in it")
+    replacements = []
+    for item in raw["replace"]:
+        if set(item) != {"file", "find", "replace"} or not all(
+            isinstance(v, str) and v for v in item.values()
+        ):
+            raise RuleError("each [[replace]] has a non-empty file, find and replace")
+        replacements.append(Replace(item["file"], item["find"], item["replace"]))
+    return Rules(line, tuple(replacements))
+
+
+def reject_symlinks(folder: Path) -> None:
+    """Fail on a symbolic link at folder or anywhere inside it, so that
+    nothing reads or writes through one to a path outside folder."""
+    if folder.is_symlink():
+        raise SyncError(f"{folder} is a symbolic link")
+    for path in folder.rglob("*"):
+        if path.is_symlink():
+            raise SyncError(f"symbolic link in {folder}: {path}")
+
+
+def read_tree(folder: Path) -> Tree:
+    reject_symlinks(folder)
+    tree: Tree = {}
+    for path in sorted(folder.rglob("*")):
+        if path.is_file():
+            rel = path.relative_to(folder).as_posix()
+            tree[rel] = Entry(path.read_bytes(), os.access(path, os.X_OK))
+    return tree
+
+
+# ---------------------------------------------------------------- upstream
+
+
+def git(*args: str, cwd: Path | None = None) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
+    )
+    if result.returncode != 0:
+        raise SyncError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+class Upstream:
+    """A partial clone of the upstream repository: commits and trees, and
+    blobs only for the checked-out pstack/ folder."""
+
+    def __init__(self, url: str, work: Path) -> None:
+        self.url = url
+        self.repo = work / "upstream"
+        git("clone", "--quiet", "--filter=blob:none", "--no-checkout", "--sparse",
+            url, str(self.repo))
+        git("sparse-checkout", "set", UPSTREAM_DIR, cwd=self.repo)
+
+    def latest(self) -> str:
+        """The newest commit on main that touches pstack/."""
+        return git("log", "-1", "--format=%H", "origin/main", "--", UPSTREAM_DIR,
+                   cwd=self.repo).strip()
+
+    def compare(self, pin: str) -> CompareStatus:
+        """Status of main...pin in GitHub's compare terms, from local history."""
+        main = git("rev-parse", "origin/main", cwd=self.repo).strip()
+        if pin == main:
+            return "identical"
+        if self._is_ancestor(pin, main):
+            return "behind"
+        if self._is_ancestor(main, pin):
+            return "ahead"
+        return "diverged"
+
+    def _is_ancestor(self, older: str, newer: str) -> bool:
+        return subprocess.run(
+            ["git", "merge-base", "--is-ancestor", older, newer], cwd=self.repo,
+            capture_output=True, check=False,
+        ).returncode == 0
+
+    def tree(self, commit: str) -> Tree:
+        git("-c", "advice.detachedHead=false", "checkout", "--quiet", commit, cwd=self.repo)
+        modes = {}
+        listing = git("ls-tree", "-r", "-z", commit, "--", UPSTREAM_DIR, cwd=self.repo)
+        for line in listing.split("\0")[:-1]:
+            meta, path = line.split("\t", 1)
+            mode, kind, _ = meta.split()
+            if kind != "blob" or mode not in ("100644", "100755"):
+                raise SyncError(f"upstream {path} is a {kind} with mode {mode}")
+            modes[path.removeprefix(UPSTREAM_DIR + "/")] = mode == "100755"
+        tree = {
+            rel: Entry((self.repo / UPSTREAM_DIR / rel).read_bytes(), executable)
+            for rel, executable in sorted(modes.items())
+        }
+        return tree
+
+    def summary(self, old: str, new: str) -> str:
+        log = git("log", "--format=- %h %s", f"{old}..{new}", "--", UPSTREAM_DIR,
+                  cwd=self.repo).strip()
+        names = git("diff", "--name-status", old, new, "--", UPSTREAM_DIR,
+                    cwd=self.repo).strip()
+        return (
+            f"Upstream `{UPSTREAM_DIR}/` from {old} to {new}.\n\n"
+            f"Commits:\n\n{log or '- none'}\n\n"
+            f"Files:\n\n```text\n{names or 'none'}\n```\n"
+        )
+
+
+def github_compare(pin: str) -> CompareStatus:
+    """GitHub's compare of upstream main...pin. No login needed; GITHUB_TOKEN,
+    when set, raises the rate limit."""
+    url = f"https://api.github.com/repos/{UPSTREAM_SLUG}/compare/main...{pin}?per_page=1"
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        request.add_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            status = json.load(response).get("status")
+    except urllib.error.HTTPError as error:
+        raise PinError(f"GitHub compare main...{pin} answered {error.code}") from error
+    if status not in ("identical", "behind", "ahead", "diverged"):
+        raise PinError(f"GitHub compare main...{pin} gave no status")
+    return status
+
+
+def check_pin(pin: str, compare: Callable[[str], CompareStatus]) -> None:
+    status = compare(pin)
+    if status not in ("behind", "identical"):
+        raise PinError(
+            f"pin {pin} is not reachable from upstream main: compare gave {status!r}"
+        )
+
+
+def pin_compare(upstream: Upstream) -> Callable[[str], CompareStatus]:
+    """GitHub's compare endpoint for the real upstream; local history for a
+    test repository, with the same statuses."""
+    return github_compare if upstream.url == UPSTREAM_URL else upstream.compare
+
+
+# ---------------------------------------------------------------- build
+
+
+def skill_of(path: str) -> str | None:
+    parts = path.split("/")
+    return parts[1] if len(parts) > 2 and parts[0] == "skills" else None
+
+
+def terms_in(path: str, text: str, skills: frozenset[str]) -> set[str]:
+    """The Cursor-only names that a Markdown file of the port uses."""
+    found = {key for key, pattern in TERMS if pattern.search(text)}
+    others = sorted(skills - {skill_of(path)})
+    if others:
+        names = "|".join(map(re.escape, others))
+        route = re.compile(rf"the \*\*(?P<bold>{names})\*\* skill|`/(?P<command>{names})`")
+        for line in text.split("\n"):
+            for match in route.finditer(line):
+                name = match.group("bold") or match.group("command")
+                if f"(../{name}/" not in line:
+                    found.add(ROUTE_KEY)
+    return found
+
+
+def skills_in(tree: Tree) -> frozenset[str]:
+    return frozenset(
+        path.split("/")[1] for path in tree
+        if path.startswith("skills/") and path.count("/") == 2 and path.endswith("/SKILL.md")
+    )
+
+
+def needs_adapter(path: str) -> bool:
+    return path.endswith(".md") and not path.startswith(ADAPTER_DIR)
+
+
+def adapter_line_for(path: str, template: str) -> str:
+    link = posixpath.relpath(ADAPTER, posixpath.dirname(path) or ".")
+    return template.replace("{adapter}", link)
+
+
+H1 = re.compile(r"^(# .*)\n+", re.M)
+FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n", re.S)
+
+
+def insert_line(text: str, line: str) -> str:
+    """After the first H1, else after the front matter, else at the top."""
+    if H1.search(text):
+        return H1.sub(lambda m: f"{m.group(1)}\n\n{line}\n\n", text, count=1)
+    front = FRONT_MATTER.match(text)
+    if front:
+        return f"{front.group(0)}\n{line}\n\n{text[front.end():].lstrip(chr(10))}"
+    return f"{line}\n\n{text}"
+
+
+def decode(path: str, data: bytes) -> str:
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise SyncError(f"{path} is not UTF-8") from error
+
+
+def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
+    """The port: upstream minus the manifests, with the rules applied, plus
+    the adapter."""
+    port = {
+        path: entry for path, entry in upstream.items()
+        if not path.startswith(EXCLUDED[0]) and path != EXCLUDED[1]
+    }
+    if ADAPTER in port:
+        raise RuleError(f"upstream now has {ADAPTER}; it would replace the Paseo adapter")
+    skills = skills_in(port)
+    texts = {path: decode(path, e.data) for path, e in port.items() if needs_adapter(path)}
+    for rule in rules.replacements:
+        if rule.file not in texts:
+            raise RuleError(f"[[replace]] names {rule.file}, which upstream does not have")
+        count = texts[rule.file].count(rule.find)
+        if count != 1:
+            raise RuleError(f"[[replace]] in {rule.file}: find occurs {count} times, not once")
+        texts[rule.file] = texts[rule.file].replace(rule.find, rule.replace)
+    tagged = sorted(path for path, text in texts.items() if terms_in(path, text, skills))
+    if not tagged:
+        raise RuleError("[adapter_line] matches no upstream file")
+    for path in tagged:
+        texts[path] = insert_line(texts[path], adapter_line_for(path, rules.adapter_line))
+    for path, text in texts.items():
+        if text.encode() != port[path].data:
+            port[path] = Entry(text.encode(), port[path].executable)
+    port[ADAPTER] = Entry(adapter, False)
+    return dict(sorted(port.items()))
+
+
+# ---------------------------------------------------------------- write, compare
+
+
+def write_tree(folder: Path, tree: Tree, keep: frozenset[str] = frozenset()) -> None:
+    """Make folder hold exactly tree, leaving the paths in keep alone."""
+    reject_symlinks(folder)
+    for path in sorted(folder.rglob("*"), reverse=True):
+        rel = path.relative_to(folder).as_posix()
+        if path.is_file() and rel not in tree and rel not in keep:
+            path.unlink()
+        elif path.is_dir() and not any(path.iterdir()):
+            path.rmdir()
+    for rel, entry in tree.items():
+        if rel in keep:
+            continue
+        target = folder / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(entry.data)
+        target.chmod(0o755 if entry.executable else 0o644)
+
+
+def differences(expected: Tree, actual: Tree) -> list[str]:
+    lines = []
+    for path in sorted(expected.keys() | actual.keys()):
+        if path not in actual:
+            lines.append(f"missing  {path}")
+        elif path not in expected:
+            lines.append(f"extra    {path}")
+        elif expected[path].data != actual[path].data:
+            lines.append(f"differs  {path}")
+        elif expected[path].executable != actual[path].executable:
+            lines.append(f"mode     {path}")
+    return lines
+
+
+# ---------------------------------------------------------------- lint
+
+
+def lint(port: Tree, rules: Rules) -> list[str]:
+    """Problems in a committed port. Reads only the port and the rules."""
+    problems = []
+    if ADAPTER not in port:
+        return [f"{ADAPTER} is missing"]
+    adapter = decode(ADAPTER, port[ADAPTER].data)
+    skills = skills_in(port)
+    used: dict[str, list[str]] = {}
+    for path, entry in sorted(port.items()):
+        if not needs_adapter(path):
+            continue
+        text = decode(path, entry.data)
+        line = adapter_line_for(path, rules.adapter_line)
+        found = terms_in(path, text.replace(line, ""), skills)
+        for key in found:
+            used.setdefault(key, []).append(path)
+        if found and line not in text:
+            problems.append(f"{path} uses {', '.join(sorted(found))} and lacks the adapter line")
+        problems.extend(broken_links(path, text, port))
+    for key, paths in sorted(used.items()):
+        if key not in adapter:
+            problems.append(f"{ADAPTER} has no row for {key}, used by {len(paths)} files")
+    problems.extend(leaf_problems(port))
+    return problems
+
+
+def broken_links(path: str, text: str, port: Tree) -> list[str]:
+    problems = []
+    for href in LINK.findall(text):
+        target = re.sub(r"[#?].*", "", href)
+        if not target or re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I):
+            continue
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+        if resolved.startswith("..") or not (
+            resolved in port or any(p.startswith(resolved + "/") for p in port)
+        ):
+            problems.append(f"{path} links {href}, which is not in the port")
+    return problems
+
+
+def leaf_problems(port: Tree) -> list[str]:
+    """worker.md must name every principle leaf by a path that resolves from
+    its own folder, and no other."""
+    worker = f"{POTETO}/worker.md"
+    if worker not in port:
+        return [f"{worker} is missing"]
+    text = decode(worker, port[worker].data)
+    named = set(re.findall(r"\]\(\.\./(principle-[a-z0-9-]+)/SKILL\.md\)", text))
+    leaves = {s for s in skills_in(port) if s.startswith("principle-")}
+    problems = [f"{worker} names ../{n}/SKILL.md, which is not in the port"
+                for n in sorted(named - leaves)]
+    problems += [f"{worker} does not name the principle leaf {n}" for n in sorted(leaves - named)]
+    if not leaves:
+        problems.append("the port has no principle leaves")
+    return problems
+
+
+# ---------------------------------------------------------------- commands
+
+
+def built_port(root: Path, upstream_url: str, work: Path, pin: str | None = None) -> Tree:
+    pin = pin or read_pin(root)
+    rules = read_rules(root)
+    adapter = (root / PORT_DIR / ADAPTER).read_bytes()
+    upstream = Upstream(upstream_url, work)
+    check_pin(pin, pin_compare(upstream))
+    return build(upstream.tree(pin), rules, adapter)
+
+
+def cmd_build(root: Path, url: str) -> int:
+    with tempfile.TemporaryDirectory() as work:
+        port = built_port(root, url, Path(work))
+    write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
+    print(f"built {PORT_DIR}/: {len(port)} files at {read_pin(root)}")
+    return 0
+
+
+def cmd_check(root: Path, url: str) -> int:
+    with tempfile.TemporaryDirectory() as work:
+        expected = built_port(root, url, Path(work))
+    diff = differences(expected, read_tree(root / PORT_DIR))
+    for line in diff:
+        print(line)
+    if diff:
+        print(f"{PORT_DIR}/ differs from a fresh build at the pin: {len(diff)} paths. "
+              "Run the build; never edit a ported file by hand.")
+        return 1
+    print(f"{PORT_DIR}/ matches a fresh build at {read_pin(root)}: {len(expected)} files")
+    return 0
+
+
+def cmd_lint(root: Path) -> int:
+    problems = lint(read_tree(root / PORT_DIR), read_rules(root))
+    for problem in problems:
+        print(f"FAIL {problem}")
+    if problems:
+        return 1
+    print(f"{PORT_DIR}/ passes the lint: adapter lines and rows, relative links, principle leaves")
+    return 0
+
+
+def cmd_bump(root: Path, url: str, target: str) -> int:
+    # Every check runs before the first write, so a bump that fails leaves
+    # pstack/ and the pin file as they were.
+    if target != "latest":
+        require_pin(target)
+    pin_path(root)
+    old = read_pin(root)
+    with tempfile.TemporaryDirectory() as work:
+        upstream = Upstream(url, Path(work))
+        pin = require_pin(upstream.latest()) if target == "latest" else target
+        check_pin(pin, pin_compare(upstream))
+        port = build(upstream.tree(pin), read_rules(root),
+                     (root / PORT_DIR / ADAPTER).read_bytes())
+    write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
+    write_pin(root, pin)
+    print(f"pin moved from {old} to {pin}" if old != pin else f"pin unchanged at {pin}")
+    return 0
+
+
+def cmd_summary(url: str, old: str, new: str) -> int:
+    with tempfile.TemporaryDirectory() as work:
+        print(Upstream(url, Path(work)).summary(old, new), end="")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
+                        help=argparse.SUPPRESS)
+    parser.add_argument("--upstream", default=UPSTREAM_URL, help=argparse.SUPPRESS)
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("build")
+    sub.add_parser("check")
+    sub.add_parser("lint")
+    bump = sub.add_parser("bump")
+    bump.add_argument("target", help="a 40-character upstream commit, or latest")
+    summary = sub.add_parser("summary")
+    summary.add_argument("old")
+    summary.add_argument("new")
+    args = parser.parse_args(argv)
+    try:
+        match args.command:
+            case "build":
+                return cmd_build(args.root, args.upstream)
+            case "check":
+                return cmd_check(args.root, args.upstream)
+            case "lint":
+                return cmd_lint(args.root)
+            case "bump":
+                return cmd_bump(args.root, args.upstream, args.target)
+            case "summary":
+                return cmd_summary(args.upstream, args.old, args.new)
+    except SyncError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return error.exit_code
+    return 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())

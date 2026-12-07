@@ -1,0 +1,28 @@
+# Opens a sync PR when upstream pstack/ moved, then dispatches CI on its
+# branch. It uses only the GITHUB_TOKEN of the run; the repository holds no
+# secret.
+name: weekly-sync
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Move the pin, open the sync PR, dispatch CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: sync/weekly_sync.sh

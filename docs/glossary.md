@@ -72,7 +72,7 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Pin.** The upstream commit of `cursor/plugins` that the port is built from. Today it is `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`, pstack 0.15.51.
 
-**Pin file.** The file that holds the pin, and nothing else. It is not a code owner path. The sync tool and CI fail unless the pin is reachable from upstream `main`.
+**Pin file.** `pstack.pin`, the file that holds the pin, and nothing else. It is not a code owner path. The sync tool and CI fail unless the pin is reachable from upstream `main`.
 
 **Port folder.** The `pstack/` folder of this repository. It mirrors upstream `pstack/` without its two plugin manifests, so upstream's relative links resolve unchanged.
 
@@ -80,7 +80,7 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Rules file.** The few substitutions that the sync tool applies to upstream files. They point a ported file to the adapter and add the principle index to `worker.md`. A rule that matches nothing fails the run.
 
-**Sync tool.** The program that builds the port folder from upstream at the pin and the rules file. With `--check`, it rebuilds the folder in a temporary folder and compares every file except the adapter with the committed folder, byte for byte.
+**Sync tool.** The program that builds the port folder from upstream at the pin and the rules file. Its `check` command rebuilds the folder in a temporary folder and compares every file, the adapter included, with the committed folder, byte for byte.
 
 **Port link check.** A CI test that every relative link in the port folder, and every principle path in the ported `worker.md`, names a file that exists.
 

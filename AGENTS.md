@@ -6,7 +6,7 @@ Rules for agents and people who work on this repository.
 
 An unofficial Paseo plugin that ports Lauren Tan's pstack skills from `cursor/plugins` folder `pstack/`. It is not affiliated with Lauren Tan or with Cursor. It uses only pstack's concepts: coordinator, worker, panel. The [README](README.md) and [architecture](docs/architecture.md) describe it.
 
-Status: design. Only the docs and the diagram tooling exist.
+Status: P1 in progress. The port, the sync tool, CI for the port and the weekly sync exist. The plugin does not yet.
 
 ## Layout
 
@@ -17,25 +17,33 @@ Status: design. Only the docs and the diagram tooling exist.
 | `docs/assets/` | Diagram generators, their style module, the generated HTML and PNG files, icons and logos | P0, exists |
 | `paseo-plugin.json`, `index.server.ts` | The plugin manifest, and its server entry with the principle hook and the settings | P1 |
 | `index.client.tsx` | The settings screen | P1 |
-| `pstack/` | The port, a mirror of upstream `pstack/` without its two plugin manifests. Written only by the sync tool, except the adapter. | P1 |
-| `pstack/docs/harness/paseo.md` | The Paseo adapter, written by hand | P1 |
-| The pin file | The pinned upstream commit, which must be reachable from upstream `main`. P1 names the file. | P1 |
-| The rules file | The substitution rules. P1 names the file. | P1 |
-| The sync tool and its tests | P1 names the folder and the language. | P1 |
-| `.github/workflows/` | CI and the weekly sync workflow | P1 |
-| `.github/CODEOWNERS` | The code owner paths | P1 |
-| `LICENSE`, `NOTICE` | MIT, with Lauren Tan's copyright; what came from upstream | P1 |
+| `pstack/` | The port, a mirror of upstream `pstack/` without its two plugin manifests. Written only by the sync tool, except the adapter. | P1, exists |
+| `pstack/docs/harness/paseo.md` | The Paseo adapter, written by hand | P1, exists |
+| `pstack.pin` | The pin file: the pinned upstream commit, which must be reachable from upstream `main` | P1, exists |
+| `sync/rules.toml` | The rules file: the substitution rules | P1, exists |
+| `sync/pstack_sync.py`, `sync/test_pstack_sync.py` | The sync tool and its tests, in Python 3.11 or newer with the standard library only | P1, exists |
+| `sync/weekly_sync.sh` | The steps of the weekly sync workflow | P1, exists |
+| `.github/workflows/ci-port.yml`, `.github/workflows/weekly-sync.yml` | CI for the port, and the weekly sync workflow | P1, exists |
+| `.github/CODEOWNERS` | The code owner paths | P1, exists |
+| `LICENSE`, `NOTICE` | MIT, with Lauren Tan's copyright; what came from upstream | P1, exists |
 
 ## Sync procedure
 
-Never edit a ported file under `pstack/` by hand. The adapter is the one file there that a person writes. To change the port, change the pin file, the rules file or the adapter, and run the sync tool.
+Never edit a ported file under `pstack/` by hand. The adapter is the one file there that a person writes. To change the port, change `pstack.pin`, `sync/rules.toml` or the adapter, and run the sync tool.
 
-1. Write the new upstream commit to the pin file, or edit the rules file or the adapter.
-2. Run the sync tool. It rebuilds `pstack/` from upstream at the pin and the rules.
-3. Run the sync tool with `--check`. It must exit 0.
-4. Open a PR with the upstream diff summary in its body.
+The sync tool needs Python 3.11 or newer, `git`, and network access to GitHub. It reads upstream with a partial `git clone` of `https://github.com/cursor/plugins`, never from a local plugin cache. It checks the pin with GitHub's public compare endpoint, which needs no login. When `GITHUB_TOKEN` is set, it sends it for the higher rate limit.
 
-The weekly workflow does steps 1 to 4 on its own when upstream `pstack/` moves. A rule that stops matching upstream fails the run. Fix the rule; never skip it.
+1. Move the pin with `python3 sync/pstack_sync.py bump <commit>`, where `<commit>` is a full 40-character upstream commit, or `bump latest` for the newest upstream commit that touches `pstack/`. Or edit `sync/rules.toml` or the adapter and run `python3 sync/pstack_sync.py build`.
+   `bump` runs all its checks before it writes, so a `bump` that fails a check changes neither `pstack/` nor `pstack.pin`.
+2. Run `python3 sync/pstack_sync.py check` and `python3 sync/pstack_sync.py lint`. Both must exit 0.
+3. Run the tests: `python3 -m unittest discover -s sync`. Set `PSTACK_SYNC_NETWORK=1` to include the pin checks against GitHub.
+4. Open a PR. For a pin change, put the output of `python3 sync/pstack_sync.py summary <old pin> <new pin>` in its body.
+
+The weekly workflow does steps 1 and 4 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run step 2 itself: it starts `ci-port` on the PR's branch, and that run does step 2 and the tests. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
+
+A rule that stops matching upstream fails the run. Fix the rule; never skip it. When the lint reports a file that uses a Cursor name with no adapter row, add the row to the adapter.
+
+**The check that counts on a sync PR.** The weekly workflow opens its PR with `GITHUB_TOKEN`, so the PR's `pull_request` run of `ci-port` waits for someone with write access to approve it. That waiting run does not count. The workflow then starts `ci-port` on the PR's branch with `workflow_dispatch`. That run, on the PR's head commit, is the check that counts.
 
 ## Review rule
 
@@ -43,7 +51,7 @@ The [architecture's review rule](docs/architecture.md#review-rule) is the one st
 
 ## Prose
 
-Every agent that writes prose runs the `unslop` skill on it before it pushes or posts. Prose means docs, the README, this file, PR bodies, commit messages and review comments. The skill is `pstack/skills/unslop/SKILL.md`, which the port adds in P1. Until then, use upstream pstack's [`unslop` skill](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/unslop/SKILL.md).
+Every agent that writes prose runs the `unslop` skill on it before it pushes or posts. Prose means docs, the README, this file, PR bodies, commit messages and review comments. The skill is [`pstack/skills/unslop/SKILL.md`](pstack/skills/unslop/SKILL.md).
 
 ## Names
 
@@ -66,7 +74,7 @@ The generators use the Python standard library only. Running them twice leaves t
 
 ## Not built yet
 
-- Everything in P1: the plugin and its settings screen, the sync tool, the pin file, the rules file, the adapter, the port, CI, the weekly workflow, `CODEOWNERS`, `LICENSE` and `NOTICE`.
+- The rest of P1: the plugin, its settings screen, the principle hook, and CI for the plugin.
 - P2: the skill index and `/pstack`.
 - P3: the panel tools, the `swarm` tool, `panelLabels` and `roleModels`.
 - P4: the public release.

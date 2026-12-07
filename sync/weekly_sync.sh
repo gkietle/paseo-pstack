@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# The weekly sync. Run from a clean checkout of main.
+#
+#   sync/weekly_sync.sh            move the pin to the newest upstream commit
+#                                  that touches pstack/, commit on a branch,
+#                                  push it, open the PR, dispatch CI on it
+#   sync/weekly_sync.sh --dry-run  stop after the commit and print the branch,
+#                                  the commit and the PR body
+#
+# Needs git, python3 and, without --dry-run, gh with GH_TOKEN.
+set -euo pipefail
+
+dry_run=false
+[[ "${1:-}" == "--dry-run" ]] && dry_run=true
+
+cd "$(git rev-parse --show-toplevel)"
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "error: the checkout has local changes" >&2
+  exit 4
+fi
+
+old=$(cat pstack.pin)
+python3 sync/pstack_sync.py bump latest
+new=$(cat pstack.pin)
+if [[ "$old" == "$new" ]]; then
+  echo "pstack/ is up to date at $new"
+  exit 0
+fi
+
+branch="sync/pstack-${new:0:12}"
+if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+  echo "branch $branch already exists on origin; its PR covers $new"
+  git checkout --quiet -- pstack.pin pstack
+  git clean --quiet -fd pstack
+  exit 0
+fi
+
+git switch --quiet -c "$branch"
+git add pstack.pin pstack
+git -c user.name="github-actions[bot]" \
+    -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+    commit --quiet -m "chore(sync): move the pstack pin to ${new:0:12}"
+
+body=$(mktemp)
+{
+  echo "The weekly sync moved \`pstack.pin\` from \`$old\` to \`$new\` and rebuilt \`pstack/\` with \`sync/pstack_sync.py\`."
+  echo
+  echo "The check that counts is the \`workflow_dispatch\` run of \`ci-port\` on this PR's head commit. The \`pull_request\` run waits for approval and does not count. The review rule is in docs/architecture.md."
+  echo
+  python3 sync/pstack_sync.py summary "$old" "$new"
+} > "$body"
+
+echo "branch: $branch"
+echo "commit: $(git rev-parse HEAD)"
+git show --stat --stat-count=15 --format='%an <%ae>%n%s' HEAD
+
+if $dry_run; then
+  echo "--- PR body ---"
+  cat "$body"
+  echo "dry run: nothing pushed, no PR opened, no CI dispatched"
+  exit 0
+fi
+
+git push --quiet origin "$branch"
+gh pr create --base main --head "$branch" \
+  --title "chore(sync): move the pstack pin to ${new:0:12}" --body-file "$body"
+gh workflow run ci-port.yml --ref "$branch"

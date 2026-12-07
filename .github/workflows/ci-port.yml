@@ -1,0 +1,35 @@
+# Checks the port on every PR. The weekly sync workflow dispatches this
+# workflow on its PR's branch; on a sync PR, the check that counts is that
+# workflow_dispatch run on the PR's head commit. AGENTS.md says why.
+name: ci-port
+run-name: ci-port on ${{ github.ref_name }} (${{ github.event_name }})
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  port:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python version
+        run: python3 --version
+      - name: Sync tool tests, including the pin checks against GitHub
+        env:
+          PSTACK_SYNC_NETWORK: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -m unittest discover -s sync -v
+      - name: Pin reachable from upstream main, and pstack/ equal to a fresh build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 sync/pstack_sync.py check
+      - name: Adapter lines and rows, relative links, principle leaves
+        run: python3 sync/pstack_sync.py lint

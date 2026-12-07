@@ -38,7 +38,7 @@ c.card(700, 150, 280, 150, "Sync tool", [
     "input: upstream at the pin in",
     "  the pin file, and the rules",
     "output: the pstack/ folder",
-    "--check: rebuild in a temporary",
+    "check: rebuild in a temporary",
     "  folder, compare byte for byte",
 ], TEAL, icon="refresh-cw", chip="CODE OWNER")
 c.card(1020, 150, 270, 260, "Port folder pstack/", [
@@ -55,9 +55,9 @@ c.card(1020, 150, 270, 260, "Port folder pstack/", [
     "  docs/harness/paseo.md",
 ], TEAL, icon="folder-tree")
 c.card(1330, 150, 210, 110, "CI", [
-    "on every PR: sync --check,",
-    "port link check,",
-    "hook tests",
+    "on every PR: pin on upstream",
+    "main, sync check, port",
+    "link check, hook tests",
 ], TEAL, icon="shield-check", chip="CODE OWNER")
 c.card(1330, 280, 210, 130, "Weekly sync", [
     "writes the new pin,",
