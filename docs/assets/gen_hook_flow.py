@@ -3,7 +3,7 @@
 Writes hook-flow.html beside this file. Run: python3 docs/assets/gen_hook_flow.py
 """
 
-from diagram_style import AMBER, MUTED, SLATE, VIOLET, Canvas
+from diagram_style import MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1500, 760, "Principle hook flow",
            "What the agent.open.before hook adds for each setting value. "
@@ -67,16 +67,16 @@ c.card(510, 470, 450, 220, "Another plugin that adds its own line", [
     "appear, in plugin-ID order. Paseo documents",
     "that order in hooks.md as the fallback.",
 ], SLATE, icon="users")
-c.card(990, 470, 470, 220, "To be proven in P1", [
+c.card(990, 470, 470, 220, "Checked in P1", [
     "Paseo's ACP adapter does not send system",
     "instructions. A plugin provider must apply the",
     "prompt itself, and the Antigravity provider does",
     "so when agy reports that it can.",
     "",
-    "P1 checks Claude Code, Codex and Antigravity.",
-    "A provider without the line is a documented",
-    "limit and a question for the maintainer.",
-], AMBER, icon="shield-check", chip="P1")
+    "On 2026-12-07 the line reached Claude Code,",
+    "Codex and Antigravity agents. Two Codex checks",
+    "wait for a rerun after a usage limit.",
+], TEAL, icon="shield-check", chip="P1")
 c.logo_line(1004, 670, [("claude", "Claude Code"), ("codex", "Codex"),
                         ("antigravity", "Antigravity")], size=10)
 

@@ -2,7 +2,7 @@
 
 An unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that ports Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack) skills, so that Claude Code, Codex and Antigravity agents in Paseo can use them. It is not affiliated with Lauren Tan or with Cursor.
 
-> Status: design. Nothing is built yet. The [roadmap](docs/roadmap.md) lists the steps and the platform checks still to prove.
+> Status: P1 in progress. The port, the sync tool, the plugin with its principle hook and settings screen, and CI exist. The checks that open Claude Code, Codex and Antigravity agents are still to run. The [roadmap](docs/roadmap.md) lists the steps and the platform checks still to prove.
 
 ## What it does
 
@@ -18,18 +18,54 @@ It uses only pstack's own concepts. A coordinator starts workers, and a panel ru
 
 The [architecture](docs/architecture.md) explains each part and flow.
 
+## Install
+
+```bash
+paseo plugin add git:<owner>/paseo-pstack
+```
+
+The plugin needs Paseo 0.17.0 or newer, on the daemon and in the app. Plugins must be on for the daemon. Turn them on in the app under Settings, Plugins, or set `"pluginsEnabled": true` in the daemon's `config.json`. While the repository is private, the daemon's host needs git access to it.
+
+The plugin is trusted code. Its server code runs with your user's access, like every Paseo plugin. Read it before you install it.
+
+## Settings
+
+| Setting | Type | Default | Effect |
+|---|---|---|---|
+| `principles` | `"off"` or `"on"` | `"off"` | `"on"` adds one principle line to each agent that opens. `"off"` adds nothing. |
+| `excludeLabels` | list of label keys | `[]` | An agent with a label whose key is in this list, whatever the label's value, gets no line from this plugin. |
+
+**In the Paseo app.** Open Settings, Plugins, then the paseo-pstack row. Choose Off or On for the principle line; that change saves at once. Type the excluded label keys separated by commas, then press Save.
+
+**On a host without the app.** Write the settings file at `<paseo home>/plugin-settings/paseo-pstack/settings.json`. The Paseo home is `$PASEO_HOME`, or `~/.paseo` by default. The file holds `version` and `values`:
+
+```json
+{"version": 1, "values": {"principles": "on", "excludeLabels": ["role"]}}
+```
+
+The next agent that opens reads the new values. If you installed the plugin with `--id <id>`, the folder is `plugin-settings/<id>/`. Removing the plugin deletes this file, and a new install starts from the defaults.
+
 ## The principle line
 
-`<abs>` stands for the absolute path of the installed plugin.
+`<abs>` stands for the absolute path of the folder where Paseo installed the plugin. The hook adds the line at the end of the agent's `appendSystemPrompt`.
 
 | Setting value and agent | Line added |
 |---|---|
 | `principles: "off"`, the default | none |
-| `principles: "on"`, agent with a label listed in `excludeLabels` | none |
-| `principles: "on"`, top-level agent | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.` |
-| `principles: "on"`, child agent | `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.` |
+| `principles: "on"`, agent with a label whose key is in `excludeLabels` | none |
+| `principles: "on"`, top-level agent, with no `paseo.parent-agent-id` label | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.` |
+| `principles: "on"`, child agent, with a `paseo.parent-agent-id` label | `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.` |
 
-Another plugin that adds its own line asks you to list its label in `excludeLabels`. Without that entry, both lines appear in plugin-ID order. The [hook flow](docs/architecture.md#principle-hook-flow) gives the details.
+### Limits
+
+- **Another plugin that adds its own line.** List that plugin's label key in `excludeLabels`. Agents with the label then get only the other plugin's line. Without that entry, both lines appear in plugin-ID order, because Paseo runs the `agent.open.before` hooks of different plugins in that order. This order is a fallback, not an interface. `test/fixtures/ordering-plugin/` is a test plugin whose ID sorts before `paseo-pstack`, for checking the order.
+- **A child that loses its parent label.** Detaching a child agent removes its `paseo.parent-agent-id` label. Archiving a parent also detaches a child that sits in another workspace or is open in a tab. From its next open, such an agent counts as top-level and gets the `SKILL.md` line.
+- **A child of an excluded agent.** A child agent does not inherit its parent's labels. It carries only `paseo.parent-agent-id` and `paseo.parent-server-id`. A label key in `excludeLabels` keeps the line from the agent with that label, not from its children. A child of an excluded agent gets the `worker.md` line, unless the child itself has a listed label key.
+- **Paseo's own helper agents.** Paseo opens short-lived agents of its own: the branch name generator, and the commit message and PR text generators. They are marked `internal` ([worktree-branch-name-generator.ts line 131](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/worktree-branch-name-generator.ts#L131), [git-metadata-generator.ts line 228](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/session/checkout/git-metadata-generator.ts#L228)). Paseo runs `agent.open.before` for them as for any agent ([agent-manager.ts lines 8226 to 8250](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/agent/agent-manager.ts#L8226-L8250)). The hook's request has no `internal` field ([plugins/lifecycle/index.ts lines 111 to 131](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/lifecycle/index.ts#L111-L131)), and these agents carry no labels, so `excludeLabels` cannot reach them. With `principles` on, they get the `SKILL.md` line. The plugin does not guess at them, for example from their title.
+- **How the plugin finds its folder.** Paseo gives a plugin no path to its own folder. At each agent open, the hook reads the `plugins` key of `<paseo home>/config.json` and looks for the one enabled entry whose folder holds this plugin, with both poteto-mode files. It reads no other key of that file. With no entry or several, for example a git install and a local copy on one daemon, it adds no line and writes the reason to the plugin log, `paseo plugin logs paseo-pstack`. `config.json` is not a public Paseo contract, so a Paseo release that changes it can stop the line.
+- **Providers.** Paseo's ACP adapter does not send system instructions, and a plugin provider must apply them itself. On 2026-12-07 the line reached Claude Code, Codex and Antigravity agents. The [roadmap](docs/roadmap.md#proven-in-p1) has the evidence, and it lists the two Codex checks still to run. The [architecture](docs/architecture.md#trust-model-and-limits) lists what this means for each provider.
+
+The [hook flow](docs/architecture.md#principle-hook-flow) gives the details.
 
 ## Review rule
 
