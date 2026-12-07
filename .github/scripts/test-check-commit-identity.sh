@@ -69,6 +69,25 @@ expect "look-alike addresses fail" 1 "$(bad lookalike author)
 $(bad lookalike committer)
 $hint" lookalike base
 
+# A noreply-looking suffix must not carry another address or any whitespace.
+domain=users.noreply.github.com
+# bad_author_case <branch> <name> <author email>
+bad_author_case() {
+  case_branch "$1" "$3" "$noreply"
+  expect "$2" 1 "$(bad "$1" author)
+$hint" "$1" base
+}
+bad_author_case two-ats "a second @ in the local part fails" "$other@$domain"
+bad_author_case space "a space in the local part fails" "real person@$domain"
+bad_author_case tab "a tab in the local part fails" "a"$'\t'"b@$domain"
+
+# git commit strips outer spaces from an email, so write this commit by hand.
+leading=$(printf 'tree %s\nparent %s\nauthor Fake < %s> 0 +0000\ncommitter Fake <%s> 0 +0000\n\ncase\n' \
+  "$(git rev-parse 'base^{tree}')" "$(git rev-parse base)" "$noreply" "$noreply" |
+  git hash-object -t commit -w --stdin)
+expect "a leading space in the local part fails" 1 "$(bad "$leading" author)
+$hint" "$leading" base
+
 git switch --quiet bad-author
 commit "$noreply" "$noreply"
 expect "a bad commit below a good head fails" 1 "$(bad bad-author~1 author)

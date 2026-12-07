@@ -15,6 +15,10 @@ head=$1
 shift
 commits=$(git rev-list "$head" --not "$@" --)
 
+# The local part holds no second "@" and no whitespace, so that another address
+# cannot ride in front of the noreply domain.
+accepted='^([^@[:space:]]+@users\.noreply\.github\.com|noreply@github\.com)$'
+
 checked=0
 failed=0
 for commit in $commits; do
@@ -22,13 +26,10 @@ for commit in $commits; do
   short=$(git rev-parse --short "$commit")
   for field in author:%ae committer:%ce; do
     email=$(git show --no-patch --format="${field#*:}" "$commit")
-    case $email in
-      ?*@users.noreply.github.com | noreply@github.com) ;;
-      *)
-        echo "FAIL $short: ${field%:*} email is not a GitHub noreply address"
-        failed=1
-        ;;
-    esac
+    if [[ ! $email =~ $accepted ]]; then
+      echo "FAIL $short: ${field%:*} email is not a GitHub noreply address"
+      failed=1
+    fi
   done
 done
 
