@@ -144,56 +144,122 @@ function roleRuleError(role: Role, entries: Entries): string | null {
   return `roleModels "${role}": every entry is in model family "${family}" (${entries.map(formatEntry).join(", ")}); a panel role needs two model families`;
 }
 
-type ParseResult = { kind: "ok"; value: RoleModels } | { kind: "error"; messages: [string, ...string[]] };
+/** What is wrong with the document, by the part it breaks. The messages name the role, the entry and the value. */
+export type RoleProblem =
+  | { kind: "document"; message: string }
+  | { kind: "unknown-role"; message: string }
+  | { kind: "role"; role: Role; messages: [string, ...string[]] };
 
-function parseRoleModels(raw: unknown): ParseResult {
+export type ParsedRoleModels = { roles: RoleModels; problems: RoleProblem[] };
+
+/**
+ * Reads a `roleModels` document role by role and throws nothing. `roles` holds the valid roles;
+ * `problems` holds each broken part. A broken role is left out, so it keeps its default, and a
+ * document that is not an object leaves every role out.
+ */
+export function parseRoleModels(raw: unknown): ParsedRoleModels {
   if (!isRecord(raw)) {
-    return { kind: "error", messages: [`roleModels must be an object that maps role names to lists, got ${describe(raw)}`] };
+    return {
+      roles: {},
+      problems: [{ kind: "document", message: `roleModels must be an object that maps role names to lists, got ${describe(raw)}` }],
+    };
   }
-  const messages: string[] = [];
-  const value: RoleModels = {};
+  const problems: RoleProblem[] = [];
+  const roles: RoleModels = {};
   for (const [key, list] of Object.entries(raw)) {
     if (isRetiredRole(key)) {
-      value[key] = list;
+      roles[key] = list;
       continue;
     }
     if (!isRole(key)) {
-      messages.push(`roleModels: unknown role ${JSON.stringify(key)}. The roles are ${ROLES.map((role) => `"${role}"`).join(", ")}`);
+      problems.push({
+        kind: "unknown-role",
+        message: `roleModels: unknown role ${JSON.stringify(key)}. The roles are ${ROLES.map((role) => `"${role}"`).join(", ")}`,
+      });
       continue;
     }
     if (!Array.isArray(list)) {
-      messages.push(`roleModels "${key}" must be a list of entries, got ${describe(list)}`);
+      problems.push({ kind: "role", role: key, messages: [`roleModels "${key}" must be a list of entries, got ${describe(list)}`] });
       continue;
     }
     const entries: Entry[] = [];
+    const messages: string[] = [];
     list.forEach((item: unknown, index) => {
       const parsed = parseEntry(item);
       if (parsed.kind === "ok") entries.push(parsed.entry);
       else for (const message of parsed.messages) messages.push(`roleModels "${key}" entry ${index + 1}: ${message}`);
     });
-    if (entries.length < list.length) continue;
+    const [firstMessage, ...otherMessages] = messages;
+    if (firstMessage !== undefined) {
+      problems.push({ kind: "role", role: key, messages: [firstMessage, ...otherMessages] });
+      continue;
+    }
     const [first, ...rest] = entries;
     if (first === undefined) {
-      messages.push(`roleModels "${key}": the list is empty; remove the role to use its default`);
+      problems.push({
+        kind: "role",
+        role: key,
+        messages: [`roleModels "${key}": the list is empty; remove the role to use its default`],
+      });
       continue;
     }
     const nonEmpty: Entries = [first, ...rest];
     const ruleError = roleRuleError(key, nonEmpty);
-    if (ruleError !== null) messages.push(ruleError);
-    else value[key] = nonEmpty;
+    if (ruleError !== null) problems.push({ kind: "role", role: key, messages: [ruleError] });
+    else roles[key] = nonEmpty;
   }
-  const [firstMessage, ...otherMessages] = messages;
-  return firstMessage === undefined ? { kind: "ok", value } : { kind: "error", messages: [firstMessage, ...otherMessages] };
+  return { roles, problems };
+}
+
+function problemMessages(problem: RoleProblem): string[] {
+  return problem.kind === "role" ? problem.messages : [problem.message];
+}
+
+/** The warning for a problem: what is wrong, then what the plugin does about it. */
+function problemWarning(problem: RoleProblem): string {
+  switch (problem.kind) {
+    case "document":
+      return `${problem.message}. Every role uses its default.`;
+    case "unknown-role":
+      return `${problem.message}. It is ignored.`;
+    case "role":
+      return `${problem.messages.join("; ")}. The default is used for "${problem.role}".`;
+    default: {
+      const exhaustive: never = problem;
+      return exhaustive;
+    }
+  }
+}
+
+export type LoadedRoleModels = { roles: RoleModels; warnings: string[] };
+
+/**
+ * The lenient view, for reading a stored document: the hook, the role models file and the
+ * settings screen's display. A broken role keeps its default and gets a warning; the warnings of
+ * the valid roles follow.
+ */
+export function loadRoleModels(raw: unknown): LoadedRoleModels {
+  const { roles, problems } = parseRoleModels(raw);
+  return { roles, warnings: [...problems.map(problemWarning), ...roleModelWarnings(roles)] };
+}
+
+export type RoleModelsCheck = { kind: "ok"; value: RoleModels } | { kind: "error"; messages: [string, ...string[]] };
+
+/** The strict view, for a save: any problem refuses the whole document, with each message. */
+export function checkRoleModels(raw: unknown): RoleModelsCheck {
+  const { roles, problems } = parseRoleModels(raw);
+  const [firstMessage, ...otherMessages] = problems.flatMap(problemMessages);
+  return firstMessage === undefined ? { kind: "ok", value: roles } : { kind: "error", messages: [firstMessage, ...otherMessages] };
 }
 
 /**
- * The `roleModels` setting. Paseo's settings store reports only the issue messages, without their
- * paths, so each message names the role, the entry and the value itself.
+ * The strict check as a schema. Paseo's settings store reports only the issue messages, without
+ * their paths, so each message names the role, the entry and the value itself.
  */
 export const roleModelsSchema = z.unknown().transform((raw, context): RoleModels => {
-  const parsed = parseRoleModels(raw);
-  if (parsed.kind === "ok") return parsed.value;
-  for (const message of parsed.messages) context.addIssue({ code: "custom", message });
+  const checked = checkRoleModels(raw);
+  if (checked.kind === "ok") return checked.value;
+  for (const message of checked.messages) context.addIssue({ code: "custom", message });
   return z.NEVER;
 });
 
