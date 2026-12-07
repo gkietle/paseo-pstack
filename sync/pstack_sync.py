@@ -41,6 +41,8 @@ PIN_FILE = "pstack.pin"
 RULES_FILE = "sync/rules.toml"
 # The Paseo adapter is the one file in pstack/ that a person writes.
 ADAPTER = "docs/harness/paseo.md"
+# The skill index, written by the sync tool from the ported skill folders.
+INDEX = "skill-index.md"
 # Upstream's adapters. Their text names the Cursor terms on purpose.
 ADAPTER_DIR = "docs/harness/"
 # Cursor's plugin manifest and the agent-plugins.org manifest. Paseo reads
@@ -95,6 +97,13 @@ Tree = dict[str, "Entry"]
 class Entry:
     data: bytes
     executable: bool
+
+
+@dataclass(frozen=True)
+class SkillEntry:
+    name: str
+    description: str | None
+    user_only: bool
 
 
 @dataclass(frozen=True)
@@ -355,15 +364,109 @@ def decode(path: str, data: bytes) -> str:
         raise SyncError(f"{path} is not UTF-8") from error
 
 
+FRONT_KEY = re.compile(r"([A-Za-z0-9_-]+):(?:[ \t]+(.*))?")
+DOUBLE_ESCAPES = {'"': '"', "\\": "\\", "/": "/", "n": " ", "t": " "}
+
+
+INDEX_KEYS = frozenset({"description", "disable-model-invocation"})
+
+
+def front_matter(path: str, text: str) -> dict[str, str]:
+    """The values of INDEX_KEYS in a file's front matter, each folded to one
+    line. Plain, quoted and block scalars; any other form fails. Other keys
+    are skipped unread."""
+    front = FRONT_MATTER.match(text)
+    if not front:
+        return {}
+    lines = front.group(0).split("\n")[1:-2]
+    values: dict[str, str] = {}
+    index = 0
+    while index < len(lines):
+        match = FRONT_KEY.fullmatch(lines[index])
+        if not match:
+            raise SyncError(f"{path}: cannot read front matter line {lines[index]!r}")
+        key, raw = match.group(1), (match.group(2) or "").strip()
+        index += 1
+        more = []
+        while index < len(lines) and (lines[index][:1] in (" ", "\t") or not lines[index]):
+            more.append(lines[index].strip())
+            index += 1
+        if key in INDEX_KEYS:
+            values[key] = scalar(path, key, raw, more)
+    return values
+
+
+def scalar(path: str, key: str, raw: str, more: list[str]) -> str:
+    def fail() -> SyncError:
+        return SyncError(f"{path}: cannot read the front matter value of {key}")
+
+    if re.fullmatch(r"[>|][+-]?", raw):
+        text = " ".join(more)
+    elif raw.startswith('"'):
+        body = " ".join([raw, *more])
+        if len(body) < 2 or not body.endswith('"'):
+            raise fail()
+        parts = re.split(r'(\\.)', body[1:-1])
+        if any('"' in part for part in parts[::2]):
+            raise fail()
+        if any(part[1] not in DOUBLE_ESCAPES for part in parts[1::2]):
+            raise fail()
+        text = "".join(DOUBLE_ESCAPES[p[1]] if i % 2 else p for i, p in enumerate(parts))
+    elif raw.startswith("'"):
+        body = " ".join([raw, *more])
+        if len(body) < 2 or not body.endswith("'") or re.search(r"(?<!')'(?!')", body[1:-1]):
+            raise fail()
+        text = body[1:-1].replace("''", "'")
+    elif raw[:1] in tuple("[{&*!@`%#"):
+        raise fail()
+    else:
+        text = " ".join([raw, *more])
+    return " ".join(text.split())
+
+
+def skill_entries(texts: dict[str, str], skills: frozenset[str]) -> list[SkillEntry]:
+    entries = []
+    for name in sorted(skills):
+        path = f"skills/{name}/SKILL.md"
+        values = front_matter(path, texts[path])
+        entries.append(SkillEntry(
+            name=name,
+            description=values.get("description") or None,
+            user_only=values.get("disable-model-invocation") == "true",
+        ))
+    return entries
+
+
+def render_index(entries: list[SkillEntry]) -> str:
+    lines = [
+        "# pstack skills",
+        "",
+        "The sync tool writes this file from the skill folders of the port. Each path is "
+        "relative to the folder of this file. To run a skill, read its SKILL.md in full and "
+        "follow it.",
+        "",
+        'A skill marked "user only" sets `disable-model-invocation: true`. Start it only when '
+        "the user asks for it, by name or with `/paseo-pstack <skill>`. You may start any "
+        "other skill when its description fits the task.",
+        "",
+    ]
+    for entry in entries:
+        flag = ", user only" if entry.user_only else ""
+        description = entry.description or "No description in its front matter."
+        lines.append(f"- [{entry.name}](skills/{entry.name}/SKILL.md){flag}: {description}")
+    return "\n".join(lines) + "\n"
+
+
 def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
     """The port: upstream minus the manifests, with the rules applied, plus
-    the adapter."""
+    the adapter and the skill index."""
     port = {
         path: entry for path, entry in upstream.items()
         if not path.startswith(EXCLUDED[0]) and path != EXCLUDED[1]
     }
-    if ADAPTER in port:
-        raise RuleError(f"upstream now has {ADAPTER}; it would replace the Paseo adapter")
+    for own in (ADAPTER, INDEX):
+        if own in port:
+            raise RuleError(f"upstream now has {own}; it would replace the port's own file")
     skills = skills_in(port)
     texts = {path: decode(path, e.data) for path, e in port.items() if needs_adapter(path)}
     for rule in rules.replacements:
@@ -373,14 +476,15 @@ def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
         if count != 1:
             raise RuleError(f"[[replace]] in {rule.file}: find occurs {count} times, not once")
         texts[rule.file] = texts[rule.file].replace(rule.find, rule.replace)
+    texts[INDEX] = render_index(skill_entries(texts, skills))
     tagged = sorted(path for path, text in texts.items() if terms_in(path, text, skills))
     if not tagged:
         raise RuleError("[adapter_line] matches no upstream file")
     for path in tagged:
         texts[path] = insert_line(texts[path], adapter_line_for(path, rules.adapter_line))
     for path, text in texts.items():
-        if text.encode() != port[path].data:
-            port[path] = Entry(text.encode(), port[path].executable)
+        if path not in port or text.encode() != port[path].data:
+            port[path] = Entry(text.encode(), path in port and port[path].executable)
     port[ADAPTER] = Entry(adapter, False)
     return dict(sorted(port.items()))
 

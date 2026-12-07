@@ -49,11 +49,18 @@ UPSTREAM_FILES = {
     "pstack/README.md": "# pstack\n\nStart workers with the `Task` tool.\n",
     "pstack/docs/harness/claude-code.md": "# pstack in Claude Code\n\n| `Task` | `Agent` |\n",
     "pstack/skills/poteto-mode/SKILL.md": (
-        "---\nname: poteto-mode\n---\n\n# Poteto mode\n\nUse the **plain** skill.\n"
+        "---\nname: poteto-mode\ndescription: \"Coordinate. Use for \\\"poteto mode\\\".\"\n"
+        "disable-model-invocation: true\n---\n\n# Poteto mode\n\nUse the **plain** skill.\n"
     ),
     "pstack/skills/poteto-mode/worker.md": "You are a worker.\n\n" + LAST_WORKER_LINE,
-    "pstack/skills/principle-alpha/SKILL.md": "# Alpha\n\nFirst principle.\n",
-    "pstack/skills/principle-beta/SKILL.md": "# Beta\n\nSecond principle.\n",
+    "pstack/skills/principle-alpha/SKILL.md": (
+        "---\nname: principle-alpha\ndescription: Apply first. Plain text, no quotes.\n"
+        "disable-model-invocation: true\n---\n\n# Alpha\n\nFirst principle.\n"
+    ),
+    "pstack/skills/principle-beta/SKILL.md": (
+        "---\nname: principle-beta\ndescription: >-\n  Folded over\n  two lines.\n"
+        "disable-model-invocation: true\n---\n\n# Beta\n\nSecond principle.\n"
+    ),
     "pstack/skills/plain/SKILL.md": (
         "# Plain\n\nNo Cursor names. See [alpha](../principle-alpha/SKILL.md).\n"
     ),
@@ -146,7 +153,8 @@ class BuildTest(SyncTest):
         )
         self.assertEqual(
             self.fx.port("skills/poteto-mode/SKILL.md").read_text(),
-            "---\nname: poteto-mode\n---\n\n# Poteto mode\n\nIn Paseo, read [the Paseo "
+            "---\nname: poteto-mode\ndescription: \"Coordinate. Use for \\\"poteto mode\\\".\"\n"
+            "disable-model-invocation: true\n---\n\n# Poteto mode\n\nIn Paseo, read [the Paseo "
             "adapter](../../docs/harness/paseo.md) before you follow this file.\n\n"
             "Use the **plain** skill.\n",
         )
@@ -176,6 +184,89 @@ class BuildTest(SyncTest):
             self.assertEqual(self.fx.port(name).read_text(), f"{name}\n")
         code, out = self.fx.run("check")
         self.assertEqual(code, 0, out)
+
+
+INDEX_HEAD = (
+    "# pstack skills\n\n"
+    "The sync tool writes this file from the skill folders of the port. Each path is relative "
+    "to the folder of this file. To run a skill, read its SKILL.md in full and follow it.\n\n"
+    'A skill marked "user only" sets `disable-model-invocation: true`. Start it only when the '
+    "user asks for it, by name or with `/paseo-pstack <skill>`. You may start any other skill "
+    "when its description fits the task.\n\n"
+)
+
+
+class IndexTest(SyncTest):
+    def index(self) -> str:
+        return self.fx.port(tool.INDEX).read_text()
+
+    def test_index_lists_each_skill_with_its_description_and_path(self) -> None:
+        self.build()
+        self.assertEqual(
+            self.index(),
+            INDEX_HEAD
+            + "- [plain](skills/plain/SKILL.md): No description in its front matter.\n"
+            '- [poteto-mode](skills/poteto-mode/SKILL.md), user only: Coordinate. Use for '
+            '"poteto mode".\n'
+            "- [principle-alpha](skills/principle-alpha/SKILL.md), user only: Apply first. "
+            "Plain text, no quotes.\n"
+            "- [principle-beta](skills/principle-beta/SKILL.md), user only: Folded over two "
+            "lines.\n",
+        )
+
+    def test_added_skill_gets_an_entry_and_removed_one_drops_out(self) -> None:
+        self.build()
+        rules = (self.fx.root / "sync/rules.toml").read_bytes()
+        newer = self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": (
+                "---\nname: fresh\ndescription: 'A new skill, it''s quoted once.'\n---\n\n"
+                "# Fresh\n"
+            ),
+            "pstack/skills/plain/SKILL.md": None,
+            "pstack/skills/plain/scripts/run.sh": None,
+        }, "add fresh, remove plain")
+        code, out = self.fx.run("bump", newer)
+        self.assertEqual(code, 0, out)
+        self.assertIn(
+            "- [fresh](skills/fresh/SKILL.md): A new skill, it's quoted once.\n", self.index()
+        )
+        self.assertNotIn("skills/plain/", self.index())
+        self.assertEqual((self.fx.root / "sync/rules.toml").read_bytes(), rules)
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+    def test_index_with_a_cursor_name_gets_the_adapter_line(self) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": (
+                "---\nname: fresh\ndescription: Start it with the `Task` tool.\n---\n"
+            ),
+        }, "description with a Cursor name"))
+        self.build()
+        self.assertTrue(self.index().startswith(
+            "# pstack skills\n\nIn Paseo, read [the Paseo adapter](docs/harness/paseo.md) "
+            "before you follow this file.\n\n"
+        ))
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_front_matter_the_reader_cannot_parse_fails_the_build(self) -> None:
+        self.build()
+        before = self.fx.snapshot()
+        tool.write_pin(self.fx.root, self.fx.commit({
+            "pstack/skills/fresh/SKILL.md": "---\nname: fresh\ndescription: [a, b]\n---\n",
+        }, "flow sequence"))
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 4, out)
+        self.assertIn("skills/fresh/SKILL.md", out)
+        self.assertIn("description", out)
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+    def test_upstream_file_at_the_index_path_fails(self) -> None:
+        tool.write_pin(self.fx.root, self.fx.commit(
+            {f"pstack/{tool.INDEX}": "# Upstream's own\n"}, "index upstream"
+        ))
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 2, out)
 
 
 class SymlinkTest(SyncTest):
@@ -260,6 +351,13 @@ class CheckTest(SyncTest):
         code, out = self.fx.run("check")
         self.assertEqual(code, 1)
         self.assertIn("differs  skills/plain/SKILL.md", out)
+
+    def test_one_byte_edit_to_the_index_fails(self) -> None:
+        path = self.fx.port(tool.INDEX)
+        path.write_bytes(path.read_bytes().replace(b"Folded", b"folded", 1))
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 1)
+        self.assertIn(f"differs  {tool.INDEX}", out)
 
     def test_mode_change_fails(self) -> None:
         self.fx.port("skills/plain/scripts/run.sh").chmod(0o644)
