@@ -139,7 +139,10 @@ def read_pin(root: Path) -> str:
 def write_pin(root: Path, pin: str) -> None:
     if not PIN.fullmatch(pin):
         raise PinError(f"not a 40-character commit: {pin}")
-    (root / PIN_FILE).write_text(pin + "\n")
+    path = root / PIN_FILE
+    if path.is_symlink():
+        raise SyncError(f"{PIN_FILE} is a symbolic link")
+    path.write_text(pin + "\n")
 
 
 def read_rules(root: Path) -> Rules:
@@ -159,11 +162,20 @@ def read_rules(root: Path) -> Rules:
     return Rules(line, tuple(replacements))
 
 
-def read_tree(folder: Path) -> Tree:
-    tree: Tree = {}
-    for path in sorted(folder.rglob("*")):
+def reject_symlinks(folder: Path) -> None:
+    """Fail on a symbolic link at folder or anywhere inside it, so that
+    nothing reads or writes through one to a path outside folder."""
+    if folder.is_symlink():
+        raise SyncError(f"{folder} is a symbolic link")
+    for path in folder.rglob("*"):
         if path.is_symlink():
             raise SyncError(f"symbolic link in {folder}: {path}")
+
+
+def read_tree(folder: Path) -> Tree:
+    reject_symlinks(folder)
+    tree: Tree = {}
+    for path in sorted(folder.rglob("*")):
         if path.is_file():
             rel = path.relative_to(folder).as_posix()
             tree[rel] = Entry(path.read_bytes(), os.access(path, os.X_OK))
@@ -218,7 +230,8 @@ class Upstream:
     def tree(self, commit: str) -> Tree:
         git("-c", "advice.detachedHead=false", "checkout", "--quiet", commit, cwd=self.repo)
         modes = {}
-        for line in git("ls-tree", "-r", commit, "--", UPSTREAM_DIR, cwd=self.repo).splitlines():
+        listing = git("ls-tree", "-r", "-z", commit, "--", UPSTREAM_DIR, cwd=self.repo)
+        for line in listing.split("\0")[:-1]:
             meta, path = line.split("\t", 1)
             mode, kind, _ = meta.split()
             if kind != "blob" or mode not in ("100644", "100755"):
@@ -369,6 +382,7 @@ def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
 
 def write_tree(folder: Path, tree: Tree, keep: frozenset[str] = frozenset()) -> None:
     """Make folder hold exactly tree, leaving the paths in keep alone."""
+    reject_symlinks(folder)
     for path in sorted(folder.rglob("*"), reverse=True):
         rel = path.relative_to(folder).as_posix()
         if path.is_file() and rel not in tree and rel not in keep:
@@ -510,8 +524,10 @@ def cmd_bump(root: Path, url: str, target: str) -> int:
         port = build(upstream.tree(pin), read_rules(root),
                      (root / PORT_DIR / ADAPTER).read_bytes())
     old = read_pin(root)
-    write_pin(root, pin)
+    if (root / PIN_FILE).is_symlink():
+        raise SyncError(f"{PIN_FILE} is a symbolic link")
     write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
+    write_pin(root, pin)
     print(f"pin moved from {old} to {pin}" if old != pin else f"pin unchanged at {pin}")
     return 0
 

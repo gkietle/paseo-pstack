@@ -38,7 +38,7 @@ The sync tool needs Python 3.11 or newer, `git`, and network access to GitHub. I
 3. Run the tests: `python3 -m unittest discover -s sync`. Set `PSTACK_SYNC_NETWORK=1` to include the pin checks against GitHub.
 4. Open a PR. For a pin change, put the output of `python3 sync/pstack_sync.py summary <old pin> <new pin>` in its body.
 
-The weekly workflow does steps 1, 2 and 4 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
+The weekly workflow does steps 1 and 4 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run step 2 itself: it starts `ci-port` on the PR's branch, and that run does step 2 and the tests. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
 
 A rule that stops matching upstream fails the run. Fix the rule; never skip it. When the lint reports a file that uses a Cursor name with no adapter row, add the row to the adapter.
 

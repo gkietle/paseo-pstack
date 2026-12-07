@@ -52,7 +52,7 @@ body=$(mktemp)
 
 echo "branch: $branch"
 echo "commit: $(git rev-parse HEAD)"
-git show --stat --format='%an <%ae>%n%s' HEAD | head -n 20
+git show --stat --stat-count=15 --format='%an <%ae>%n%s' HEAD
 
 if $dry_run; then
   echo "--- PR body ---"

@@ -167,6 +167,82 @@ class BuildTest(SyncTest):
         self.assertEqual(tool.differences(first, self.fx.snapshot()), [])
 
 
+    def test_upstream_paths_that_git_quotes_are_ported(self) -> None:
+        names = ["skills/plain/caf\u00e9.md", 'skills/plain/a"b.md', "skills/plain/tab\there.md"]
+        self.fx.commit({f"pstack/{name}": f"{name}\n" for name in names}, "odd names")
+        tool.write_pin(self.fx.root, git(self.fx.upstream, "rev-parse", "HEAD"))
+        self.build()
+        for name in names:
+            self.assertEqual(self.fx.port(name).read_text(), f"{name}\n")
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+
+class SymlinkTest(SyncTest):
+    """build and bump never write through a symbolic link in pstack/."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.build()
+        self.outside = self.base / "outside"
+        self.outside.mkdir()
+
+    def assert_refused(self, *args: str) -> None:
+        before = {p: p.read_bytes() for p in self.outside.rglob("*") if p.is_file()}
+        code, out = self.fx.run(*args)
+        self.assertEqual(code, 4, out)
+        self.assertIn("symbolic link", out)
+        after = {p: p.read_bytes() for p in self.outside.rglob("*") if p.is_file()}
+        self.assertEqual(after, before)
+
+    def test_file_symlink(self) -> None:
+        (self.outside / "victim.md").write_text("mine\n")
+        self.fx.port("README.md").unlink()
+        self.fx.port("README.md").symlink_to(self.outside / "victim.md")
+        self.assert_refused("build")
+        self.assert_refused("bump", self.fx.first)
+
+    def test_folder_symlink(self) -> None:
+        (self.outside / "keep.md").write_text("mine\n")
+        shutil.rmtree(self.fx.port("skills/plain"))
+        self.fx.port("skills/plain").symlink_to(self.outside, target_is_directory=True)
+        self.assert_refused("build")
+        self.assert_refused("bump", self.fx.first)
+
+    def test_empty_folder_symlink(self) -> None:
+        shutil.rmtree(self.fx.port("skills/plain"))
+        self.fx.port("skills/plain").symlink_to(self.outside, target_is_directory=True)
+        self.assert_refused("build")
+
+    def test_port_folder_symlink(self) -> None:
+        real = self.base / "real-port"
+        self.fx.port("").rename(real)
+        (self.fx.root / "pstack").symlink_to(real, target_is_directory=True)
+        self.outside = real
+        self.assert_refused("build")
+
+    def test_dangling_symlink(self) -> None:
+        self.fx.port("README.md").unlink()
+        self.fx.port("README.md").symlink_to(self.outside / "new.md")
+        self.assert_refused("build")
+        self.assertFalse((self.outside / "new.md").exists())
+
+    def test_refused_bump_keeps_the_pin(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "newer")
+        self.fx.port("README.md").unlink()
+        self.fx.port("README.md").symlink_to(self.outside / "victim.md")
+        self.assert_refused("bump", newer)
+        self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
+
+    def test_symlinked_pin_file(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "newer")
+        (self.outside / "pin").write_text(self.fx.first + "\n")
+        pin = self.fx.root / tool.PIN_FILE
+        pin.unlink()
+        pin.symlink_to(self.outside / "pin")
+        self.assert_refused("bump", newer)
+
+
 class CheckTest(SyncTest):
     def setUp(self) -> None:
         super().setUp()
