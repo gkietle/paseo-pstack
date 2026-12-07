@@ -770,6 +770,69 @@ UNMAPPED_PATHS = (
     (".cursor/.env", "Keys live in .cursor/.env here."),
 )
 
+# The path contract in docs/architecture.md, a line on each side of each of
+# its rules: the rule's number, a line, and the keys the line must get. A
+# fourth item gives the keys before the contract, where they differ.
+PATH_RULES = (
+    (1, "See (.cursor/rules@v2) here.", (".cursor/rules@v2",)),
+    (1, "See $HOME/.cursor/projects/x here.", (".cursor/projects",)),
+    (1, "See _.cursor/rules_ here.", (".cursor/rules",), ()),
+    (1, "See *.cursor/rules* here.", (".cursor/rules",)),
+    (1, "See foo.cursor/rules here.", ()),
+    (1, "See x-.cursor/rules here.", ()),
+    (1, "Settings live in ~/.cursor.", ("~/.cursor",), ()),
+    (1, "Settings live in ~/.cursor...", ("~/.cursor",), ()),
+    (1, "Settings live in ~/.cursor, outside.", ("~/.cursor",)),
+    (1, "See ~/.cursor.sh here.", ()),
+    (1, "See .cursor.json here.", ()),
+    (1, "See the .cursor-plugin folder.", (".cursor-plugin",)),
+    (1, "See .cursor+x here.", (".cursor",)),
+    (
+        2,
+        "Read `.cursor/rules archive/file.md` first.",
+        (".cursor/rules archive",),
+        (".cursor/rules",),
+    ),
+    (2, "Read `.cursor/rules/archive file.md` first.", (".cursor/rules",)),
+    (2, "Read `ls .cursor/rules | head` first.", (".cursor/rules | head",), (".cursor/rules",)),
+    (2, "See ``.cursor/a `b` c/x`` here.", (".cursor/a `b` c",), (".cursor/a",)),
+    (
+        2,
+        "See `.cursor/rules` and `.cursor/skills x/` here.",
+        (".cursor/rules", ".cursor/skills x"),
+        (".cursor/rules", ".cursor/skills"),
+    ),
+    (2, "See `[.cursor/rules](x/y)` here.", (".cursor/rules](x",)),
+    (2, "See `.cursor/rules here.", (".cursor/rules",)),
+    (3, "Read .cursor/rules archive/file.md first.", (".cursor/rules",)),
+    (3, "See [.cursor/rules](../../README.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
+    (3, "See [see .cursor/rules](../a/b.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
+    (
+        3,
+        "See [`.cursor/rules`](../../README.md) here.",
+        (".cursor/rules",),
+        (".cursor/rules`](..",),
+    ),
+    (3, "See [.cursor/rules/](x) here.", (".cursor/rules",)),
+    (3, "See [x](.cursor/rules/a.md) here.", (".cursor/rules",)),
+    (3, "See [x](../.cursor/rules/a.md) here.", (".cursor/rules",)),
+    (3, "See [x](.cursor/rules) here.", (".cursor/rules",)),
+    (3, "See <.cursor/rules/a.md> here.", (".cursor/rules",)),
+    (3, "See .cursor/rules(local)/file here.", (".cursor/rules(local)",)),
+    (4, "See .cursor/rules.", (".cursor/rules",)),
+    (4, "See '.cursor/rules'. Then go.", (".cursor/rules",)),
+    (4, "See |.cursor/rules| here.", (".cursor/rules",)),
+    (4, "See .cursor/settings.json`).", (".cursor/settings.json",)),
+    (4, "See .cursor/rules+.", (".cursor/rules+",), (".cursor/rules",)),
+    (4, "See .cursor/rules-", (".cursor/rules-",), (".cursor/rules",)),
+    (4, "See .cursor/rules.bak here.", (".cursor/rules.bak",)),
+    (4, "See .cursor/rules./file here.", (".cursor/rules.",)),
+    (4, "See .cursor/ here.", (".cursor",)),
+    (4, "See ~/.cursor/ here.", ("~/.cursor",)),
+    (4, "See ~/.cursor/skills/x here.", (".cursor/skills",)),
+    (4, "Keys live in .cursor/.env here.", (".cursor/.env",)),
+)
+
 
 class LeftoverTermTest(SyncTest):
     """A new upstream file that uses a Cursor term the adapter does not map."""
@@ -851,6 +914,31 @@ class LeftoverTermTest(SyncTest):
             'replace = "Ask the user for the key."\n'
         ))
         self.add_upstream_file("Ask for the key with SendToUser.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_each_path_rule_holds_on_both_sides(self) -> None:
+        for rule, line, keys, *_ in PATH_RULES:
+            with self.subTest(rule=rule, line=line):
+                hits = tool.terms_in("notes.md", line, frozenset())
+                self.assertEqual({hit.key for hit in hits}, set(keys))
+
+    def test_a_space_in_a_code_span_stays_in_the_path(self) -> None:
+        self.add_upstream_file("Read `.cursor/rules archive/file.md` first.")
+        self.assert_no_row(".cursor/rules archive")
+        self.add_adapter_row("`.cursor/rules archive/`")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_a_path_as_link_text_ends_with_the_link_text(self) -> None:
+        self.add_upstream_file("See [.cursor/rules](../../README.md) here.")
+        code, out = self.fx.run("lint")
+        self.assertEqual(code, 0, out)
+
+    def test_a_path_that_ends_a_sentence_is_read(self) -> None:
+        self.add_upstream_file("Settings live in ~/.cursor.")
+        self.assert_no_row("~/.cursor")
+        self.add_adapter_row("`~/.cursor`")
         code, out = self.fx.run("lint")
         self.assertEqual(code, 0, out)
 
@@ -956,7 +1044,7 @@ class RealAdapterTest(SyncTest):
                 self.assertTrue(tool.adapter_keys(line), f"{line} gives no key")
 
     def test_the_adapter_maps_every_fixed_term_but_composer(self) -> None:
-        fixed = {key for key, _ in tool.TERMS if key is not None} - {"composer-"}
+        fixed = {key for key, _ in tool.TERMS} - {"composer-"}
         keys = tool.adapter_keys(self.adapter)
         self.assertEqual(fixed - keys, set())
         self.assertIn(tool.ROUTE_KEY, keys)

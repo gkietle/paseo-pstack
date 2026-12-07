@@ -58,10 +58,9 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:` and
 # the leftover terms P2 added. A use is covered when a row of the adapter
 # gives the same key: the same pattern, run on the row's Cursor cell, must
-# find it. The path pattern, with no fixed key, takes its key from the text
-# it matched through path_key(), so a new `.cursor/` path needs its own
-# adapter row.
-TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
+# find it. A `.cursor` path takes its key from its text through path_keys(),
+# so a new `.cursor/` path needs its own adapter row.
+TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
     (key, re.compile(pattern))
     for key, pattern in (
         ("`Task`", r"`Task`|\bTask (tool|subagent|call)"),
@@ -85,9 +84,6 @@ TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
         ("composer-", r"\bcomposer-\d"),
         ("inherit-parent", r"inherit-parent"),
         (".mdc", r"\.mdc\b"),
-        # ~/.cursor, or .cursor/<first segment>, but not .cursor-plugin or cursor.sh.
-        # path_key() reads the key from the "dir" or "end" group.
-        (None, r"(?<![\w-])(?:~/)?\.cursor(?![\w.-])(?:/(?P<dir>[^/\s]+)(?=/)|/(?P<end>[^/\s]*))?"),
         (".cursor-plugin", r"\.cursor-plugin"),
         ("always-applied rule", r"always-applied rule"),
         ("agent-transcripts", r"agent-transcripts"),
@@ -100,6 +96,16 @@ TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
         ("/pstack:<skill>", r"/pstack:"),
     )
 )
+# The path contract in docs/architecture.md. A path starts at `.cursor` or
+# `~/.cursor` with no letter, digit or `-` before it, and with no letter,
+# digit, `_` or `-` after it, alone or after a `.`.
+PATH_START = re.compile(r"(?<![^\W_])(?<!-)(~/)?\.cursor(?![\w-]|\.[\w-])")
+# A run of backticks up to the next run of the same length.
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)")
+# Where a segment ends inside a code span, and outside one.
+SEGMENT_END = {True: re.compile(r"/"), False: re.compile(r"/|[ \t]|\]\(")}
+# What the last segment of a path drops at its end.
+TRAILING = re.compile(r"""[.,;:!?)\]}>"'*_`|]+$""")
 # A skill named in bold or as a slash command, on a line with no link to it.
 ROUTE_KEY = "Run another pstack skill"
 
@@ -119,16 +125,36 @@ class Hit:
     line: int
 
 
-def path_key(match: re.Match[str]) -> str:
-    """`.cursor/<first segment>` for a path, else `~/.cursor` or `.cursor`.
-    When a `/` follows the segment, the key is the whole segment up to it, so
-    .cursor/rules(local)/x is not .cursor/rules. Where the path ends, the
-    punctuation after its last letter or digit, such as a period or a closing
-    bracket, ends the sentence or the markup, not the name."""
-    segment = match.group("dir") or re.sub(r"\W+$", "", match.group("end") or "")
-    if segment:
-        return f".cursor/{segment}"
-    return "~/.cursor" if match.group(0).startswith("~/") else ".cursor"
+def path_keys(line: str) -> list[str]:
+    """The key of each `.cursor` path on a line: `.cursor/<first segment>`,
+    else `~/.cursor` or `.cursor`. Code spans and the text between them each
+    follow their own rule of the path contract."""
+    keys = []
+    start = 0
+    for span in CODE_SPAN.finditer(line):
+        keys += keys_in_text(line[start:span.start()], code=False)
+        keys += keys_in_text(span.group(2), code=True)
+        start = span.end()
+    return keys + keys_in_text(line[start:], code=False)
+
+
+def keys_in_text(text: str, code: bool) -> list[str]:
+    keys = []
+    position = 0
+    while match := PATH_START.search(text, position):
+        bare = "~/.cursor" if match.group(1) else ".cursor"
+        position = match.end()
+        if not text.startswith("/", position):
+            keys.append(bare)
+            continue
+        end = SEGMENT_END[code].search(text, position + 1)
+        stop = end.start() if end else len(text)
+        segment = text[position + 1:stop]
+        if not end or end.group() != "/":
+            segment = TRAILING.sub("", segment)
+        keys.append(f".cursor/{segment}" if segment else bare)
+        position = stop
+    return keys
 
 
 @dataclass(frozen=True)
@@ -375,7 +401,9 @@ def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
     for number, line in enumerate(text.split("\n"), start=1):
         for key, pattern in TERMS:
             for match in pattern.finditer(line):
-                hits[Hit(key or path_key(match), number)] = None
+                hits[Hit(key, number)] = None
+        for key in path_keys(line):
+            hits[Hit(key, number)] = None
         for match in route.finditer(line) if route else ():
             name = match.group("bold") or match.group("command")
             if f"(../{name}/" not in line:
