@@ -43,8 +43,10 @@ RULES_FILE = "sync/rules.toml"
 ADAPTER = "docs/harness/paseo.md"
 # The skill index, written by the sync tool from the ported skill folders.
 INDEX = "skill-index.md"
-# Upstream's adapters. Their text names the Cursor terms on purpose.
-ADAPTER_DIR = "docs/harness/"
+# Upstream's adapters, named one by one. Their text names the Cursor terms on
+# purpose, so they get no adapter line and no lint. Any other file under
+# docs/harness/, an adapter upstream adds later among them, gets both.
+UPSTREAM_ADAPTERS = frozenset({"docs/harness/claude-code.md"})
 # Cursor's plugin manifest and the agent-plugins.org manifest. Paseo reads
 # paseo-plugin.json at the repository root instead.
 EXCLUDED = (".cursor-plugin/", "plugin.json")
@@ -75,14 +77,17 @@ TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
         ("`resume`", r"`resume`"),
         ("`file_attachments`", r"file_attachments"),
         ("claude-", r"\bclaude-[a-z]+-\d"),
-        ("grok-", r"\bgrok-\d"),
-        ("gpt-", r"\bgpt-\d"),
+        # The adapter writes these two slugs as `grok-*` and `gpt-*`.
+        ("grok-", r"\bgrok-[\d*]"),
+        ("gpt-", r"\bgpt-[\d*]"),
         ("gemini-", r"\bgemini-\d"),
         ("composer-", r"\bcomposer-\d"),
         ("inherit-parent", r"inherit-parent"),
         (".mdc", r"\.mdc\b"),
         # ~/.cursor, or .cursor/<first segment>, but not .cursor-plugin or cursor.sh.
-        (None, r"(?<![\w-])(?P<key>(?:~/)?\.cursor(?![\w.-])(?:/\.?[\w-]+(?:\.[\w-]+)*)?)"),
+        # The segment runs to the next /, space, quote, bracket or punctuation
+        # mark, so .cursor/rules+local is its own path, not .cursor/rules.
+        (None, r"(?<![\w-])(?P<key>(?:~/)?\.cursor(?![\w.-])(?:/[^/\s`'\"()<>\[\]{},;:|*]+)?)"),
         (".cursor-plugin", r"\.cursor-plugin"),
         ("always-applied rule", r"always-applied rule"),
         ("agent-transcripts", r"agent-transcripts"),
@@ -115,15 +120,17 @@ class Hit:
 
 
 def path_key(matched: str) -> str:
-    """`.cursor/<segment>` for a path, else `~/.cursor` or `.cursor`."""
+    """`.cursor/<segment>` for a path, else `~/.cursor` or `.cursor`. A `.`
+    at the end of the segment ends a sentence, not the name."""
     rest = matched.split(".cursor", 1)[1]
-    return f".cursor{rest}" if rest else matched
+    segment = rest[1:].rstrip(".")
+    return f".cursor/{segment}" if segment else matched.removesuffix(rest)
 
 
 @dataclass(frozen=True)
 class SkillEntry:
     name: str
-    description: str | None
+    description: str
     user_only: bool
 
 
@@ -380,7 +387,7 @@ def skills_in(tree: Tree) -> frozenset[str]:
 
 
 def needs_adapter(path: str) -> bool:
-    return path.endswith(".md") and not path.startswith(ADAPTER_DIR)
+    return path.endswith(".md") and path != ADAPTER and path not in UPSTREAM_ADAPTERS
 
 
 def adapter_line_for(path: str, template: str) -> str:
@@ -409,109 +416,96 @@ def decode(path: str, data: bytes) -> str:
         raise SyncError(f"{path} is not UTF-8") from error
 
 
-FRONT_KEY = re.compile(r"([A-Za-z0-9_-]+):(?:[ \t]+(.*))?")
-DOUBLE_ESCAPES = {'"': '"', "\\": "\\", "/": "/", "n": " ", "t": " "}
-# A block scalar's header: `>` or `|`, then chomping and indentation
-# indicators in either order, then an optional comment.
-BLOCK_HEADER = re.compile(r"[>|](?:[1-9][+-]?|[+-][1-9]?)?(?:[ \t]+#.*)?")
-DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\.)*)"')
-SINGLE_QUOTED = re.compile(r"'((?:[^']|'')*)'")
-COMMENT = re.compile(r"(?:[ \t]+#.*)?")
-# YAML's core schema booleans. Any other value of the flag fails the build.
-FLAGS = {"true": True, "True": True, "TRUE": True,
-         "false": False, "False": False, "FALSE": False}
-NULLS = frozenset({"", "~", "null", "Null", "NULL"})
+# The reader accepts the front matter forms that the 60 skills at the pin use,
+# and no other. It reads each one as PyYAML does. Anything else fails the
+# build, so a new upstream form fails the sync PR's CI instead of writing a
+# wrong entry.
+KEY_LINE = re.compile(r"([A-Za-z0-9_-]+): (\S.*)")
+# One line in double quotes, with \" as its only escape.
+DOUBLE_QUOTED = re.compile(r'"((?:[^"\\]|\\")*)"')
+# One plain line: starts with a letter and holds a space, so YAML cannot read
+# it as a bool, null, number or date. A ": " or " #" would end it.
+PLAIN = re.compile(r"[A-Za-z](?!.*: )(?!.*[ \t]#)[^\t]* [^\t]*(?<!:)")
+FOLDED = ">-"
+FOLDED_LINE = re.compile(r"( +)\S.*")
+USER_ONLY = "disable-model-invocation: true"
+# The index reads no other key, but its value must still be YAML that parses:
+# one plain word, or a flow list of double-quoted strings.
+OTHER_VALUE = re.compile(r'[A-Za-z][\w-]*|\[("(?:[^"\\]|\\")*"(, "(?:[^"\\]|\\")*")*)?\]')
 
 
-INDEX_KEYS = frozenset({"description", "disable-model-invocation"})
-Raw = tuple[str, list[str]]
-
-
-def front_matter(path: str, text: str) -> dict[str, Raw]:
-    """The raw value and the continuation lines of each of INDEX_KEYS in a
-    file's front matter. Other keys are skipped unread."""
-    text = text.replace("\r\n", "\n")
-    if not text.startswith("---\n"):
-        return {}
-    front = FRONT_MATTER.match(text)
-    if not front:
-        raise SyncError(f"{path}: the front matter has no closing ---")
-    lines = front.group(0).split("\n")[1:-2]
-    values: dict[str, Raw] = {}
-    index = 0
-    while index < len(lines):
-        match = FRONT_KEY.fullmatch(lines[index])
-        if not match:
-            raise SyncError(f"{path}: cannot read front matter line {lines[index]!r}")
-        key, raw = match.group(1), (match.group(2) or "").strip()
-        index += 1
-        more = []
-        while index < len(lines) and (lines[index][:1] in (" ", "\t") or not lines[index]):
-            more.append(lines[index].strip())
-            index += 1
-        if key in INDEX_KEYS:
-            values[key] = (raw, more)
-    return values
+INDEX_KEYS = ("description", "disable-model-invocation")
 
 
 def unreadable(path: str, key: str) -> SyncError:
     return SyncError(f"{path}: cannot read the front matter value of {key}")
 
 
-def text_value(path: str, key: str, raw: str, more: list[str]) -> str:
-    """A plain, quoted or block value, folded to one line. Any form this
-    reader does not know fails, so no entry is ever written wrong."""
-    if raw[:1] in (">", "|"):
-        if not BLOCK_HEADER.fullmatch(raw):
-            raise unreadable(path, key)
-        text = " ".join(more)
-    elif raw[:1] in ('"', "'"):
-        body = " ".join([raw, *more])
-        quoted = (DOUBLE_QUOTED if raw[0] == '"' else SINGLE_QUOTED).match(body)
-        if not quoted or not COMMENT.fullmatch(body[quoted.end():]):
-            raise unreadable(path, key)
-        if raw[0] == "'":
-            text = quoted.group(1).replace("''", "'")
-        else:
-            parts = re.split(r"(\\.)", quoted.group(1))
-            if any(part[1] not in DOUBLE_ESCAPES for part in parts[1::2]):
+def front_matter(path: str, text: str) -> dict[str, list[str]]:
+    """The front matter's lines, grouped by key: the key line, then its
+    continuation lines. Fails unless the file starts with a `---` line, has a
+    closing `---` line, has LF line endings and printable lines (no tab), each
+    key line is `key: value` at column 0, each key appears once, only
+    description spans lines, and each other key has a value OTHER_VALUE
+    matches."""
+    front = FRONT_MATTER.match(text)
+    if not front or "\r" in front.group(0):
+        raise unreadable(path, "description")
+    groups: dict[str, list[str]] = {}
+    key = None
+    for line in front.group(0).split("\n")[1:-2]:
+        match = KEY_LINE.fullmatch(line) if line.isprintable() else None
+        if match:
+            key = match.group(1)
+            if key in groups or (
+                key not in INDEX_KEYS and not OTHER_VALUE.fullmatch(match.group(2))
+            ):
                 raise unreadable(path, key)
-            text = "".join(DOUBLE_ESCAPES[p[1]] if i % 2 else p for i, p in enumerate(parts))
+            groups[key] = [line]
+        elif key == "description" and line[:1] == " " and line.isprintable():
+            groups[key].append(line)
+        else:
+            named = re.match(r"([A-Za-z0-9_-]+):", line)
+            raise unreadable(path, named.group(1) if named else key or "description")
+    return groups
+
+
+def description_value(path: str, lines: list[str]) -> str:
+    """The description, folded to one line."""
+    value = lines[0].removeprefix("description: ")
+    more = lines[1:]
+    quoted = DOUBLE_QUOTED.fullmatch(value)
+    if quoted and not more:
+        text = quoted.group(1).replace('\\"', '"')
+    elif PLAIN.fullmatch(value.rstrip(" ")) and not more:
+        text = value
+    elif value == FOLDED and more:
+        folded = [FOLDED_LINE.fullmatch(line) for line in more]
+        if None in folded or len({match.group(1) for match in folded if match}) != 1:
+            raise unreadable(path, "description")
+        text = " ".join(more)
     else:
-        lines = [line for line in [raw, *more] if line]
-        comment = [i for i, line in enumerate(lines) if re.search(r"(^|[ \t])#", line)]
-        if comment and comment[0] != len(lines) - 1:
-            raise unreadable(path, key)
-        if comment:
-            lines[-1] = re.split(r"(?:^|[ \t]+)#", lines[-1], maxsplit=1)[0]
-        text = " ".join(lines)
-        if (re.match(r"[\[\]{},&*!@`%#|>'\"]|[-?:]( |$)", text)
-                or re.search(r":( |$)", text)):
-            raise unreadable(path, key)
-        if text.strip() in NULLS:
-            text = ""
-    return " ".join(text.split())
-
-
-def flag_value(path: str, key: str, raw: str, more: list[str]) -> bool:
-    """A plain YAML boolean on the key's own line, with an optional comment."""
-    match = re.fullmatch(r"(\S+?)(?:[ \t]+#.*)?", raw)
-    if any(more) or not match or match.group(1) not in FLAGS:
-        raise unreadable(path, key)
-    return FLAGS[match.group(1)]
+        raise unreadable(path, "description")
+    text = " ".join(text.split())
+    if not text:
+        raise unreadable(path, "description")
+    return text
 
 
 def skill_entries(texts: dict[str, str], skills: frozenset[str]) -> list[SkillEntry]:
     entries = []
     for name in sorted(skills):
         path = f"skills/{name}/SKILL.md"
-        values = front_matter(path, texts[path])
-        text = values.get("description")
-        flag = values.get("disable-model-invocation")
+        groups = front_matter(path, texts[path])
+        if "description" not in groups:
+            raise unreadable(path, "description")
+        flag = groups.get("disable-model-invocation")
+        if flag not in (None, [USER_ONLY]):
+            raise unreadable(path, "disable-model-invocation")
         entries.append(SkillEntry(
             name=name,
-            description=(text and text_value(path, "description", *text)) or None,
-            user_only=bool(flag) and flag_value(path, "disable-model-invocation", *flag),
+            description=description_value(path, groups["description"]),
+            user_only=flag is not None,
         ))
     return entries
 
@@ -531,8 +525,7 @@ def render_index(entries: list[SkillEntry]) -> str:
     ]
     for entry in entries:
         flag = ", user only" if entry.user_only else ""
-        description = entry.description or "No description in its front matter."
-        lines.append(f"- [{entry.name}](skills/{entry.name}/SKILL.md){flag}: {description}")
+        lines.append(f"- [{entry.name}](skills/{entry.name}/SKILL.md){flag}: {entry.description}")
     return "\n".join(lines) + "\n"
 
 
