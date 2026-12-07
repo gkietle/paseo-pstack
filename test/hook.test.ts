@@ -24,9 +24,11 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 // The installed tree is this repository's `pstack/`, the port the plugin ships.
 const portSource = path.join(repoRoot, "pstack");
 
+const indexSentence = (root: string) => `The pstack skills are listed in ${root}/skill-index.md.`;
 const coordinatorLine = (root: string) =>
-  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules.`;
-const workerLine = (root: string) => `Read ${root}/skills/poteto-mode/worker.md before anything else.`;
+  `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)}`;
+const workerLine = (root: string) =>
+  `Read ${root}/skills/poteto-mode/worker.md before anything else. ${indexSentence(root)}`;
 
 type OpenHandler = Parameters<PstackServer["addHook"]>[1];
 
@@ -288,10 +290,10 @@ describe("finding the installed folder in config.json", () => {
     ]);
   });
 
-  for (const file of ["SKILL.md", "worker.md"]) {
+  for (const file of ["skills/poteto-mode/SKILL.md", "skills/poteto-mode/worker.md", "skill-index.md"]) {
     it(`adds no line to any agent when the installed folder lacks ${file}`, async (t) => {
       const directory = install("a");
-      rmSync(path.join(directory, "pstack", "skills", "poteto-mode", file));
+      rmSync(path.join(directory, "pstack", file));
       writeConfig({ "paseo-pstack": { path: directory } });
       const warn = warnings(t);
       const open = startPlugin({ principles: "on" });
@@ -379,10 +381,13 @@ describe("injected paths", () => {
     const agents: Record<string, string>[] = [{}, { "paseo.parent-agent-id": "parent-1" }];
     for (const labels of agents) {
       const line = (await open(labels)).appendSystemPrompt?.at(-1) ?? "";
-      const injected = /^Read (\/\S+) before anything else/.exec(line)?.[1];
-      assert.ok(injected, `no absolute path in ${JSON.stringify(line)}`);
-      assert.ok(injected.startsWith(path.join(directory, "pstack") + path.sep), injected);
-      assert.ok(existsSync(injected), `${injected} does not exist`);
+      const injected = line.match(/\/\S+?\.md/g) ?? [];
+      assert.equal(injected.length, 2, `not two absolute paths in ${JSON.stringify(line)}`);
+      assert.ok(injected[1]?.endsWith(`${path.sep}skill-index.md`), injected[1]);
+      for (const file of injected) {
+        assert.ok(file.startsWith(path.join(directory, "pstack") + path.sep), file);
+        assert.ok(existsSync(file), `${file} does not exist`);
+      }
     }
   });
 });
