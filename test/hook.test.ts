@@ -1,8 +1,20 @@
 import { afterEach, beforeEach, describe, it, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  closeSync,
+  constants,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { PluginSessionOpenRequest, PluginSettingsState } from "@getpaseo/plugin/server";
 import contribute, { type PstackServer } from "../index.server.ts";
 import { pstackSettings } from "../shared/settings.ts";
@@ -44,7 +56,7 @@ function startPlugin(storedValues: unknown) {
   };
   contribute(server);
   /** Opens an agent and returns the request the next plugin, or the provider, sees. */
-  return async (labels: Record<string, string>) => {
+  return async (labels: Record<string, string>, overrides: Partial<PluginSessionOpenRequest> = {}) => {
     assert.ok(openHook, "the plugin registered no agent.open.before hook");
     const request: PluginSessionOpenRequest = {
       agentId: "agent-1",
@@ -61,6 +73,7 @@ function startPlugin(storedValues: unknown) {
       tools: [],
       env: {},
       mcpServers: {},
+      ...overrides,
     };
     // Paseo's rule: a hook that returns undefined leaves the request unchanged.
     return (await openHook({ request })) ?? request;
@@ -85,6 +98,16 @@ function writeConfig(plugins: Record<string, { path: string; enabled?: boolean }
     Object.entries(plugins).map(([id, entry]) => [id, { source: "directory", ...entry }]),
   );
   writeFileSync(path.join(paseoHome, "config.json"), JSON.stringify({ ...extra, plugins: entries }));
+}
+
+/** Lets any read waiting on the FIFO finish, so the test process can exit. */
+function releaseReaders(fifo: string) {
+  try {
+    closeSync(openSync(fifo, constants.O_WRONLY | constants.O_NONBLOCK));
+  } catch (error) {
+    // ENXIO: no reader is waiting.
+    if (!(error instanceof Error && "code" in error && error.code === "ENXIO")) throw error;
+  }
 }
 
 function warnings(t: TestContext) {
@@ -116,6 +139,19 @@ describe("principles setting", () => {
     ]);
   });
 
+  it("does not read config.json when principles is off", async () => {
+    // Opening a FIFO with no writer waits, so an open that reads config.json does not finish.
+    const configFile = path.join(paseoHome, "config.json");
+    execFileSync("mkfifo", [configFile]);
+    const open = startPlugin({});
+    const outcome = await Promise.race([
+      open({}).then(() => "opened"),
+      delay(1000, undefined, { ref: false }).then(() => "waiting"),
+    ]);
+    releaseReaders(configFile);
+    assert.equal(outcome, "opened");
+  });
+
   it("gives a top-level agent the SKILL.md line after earlier lines", async () => {
     const directory = install("a");
     writeConfig({ "paseo-pstack": { path: directory } });
@@ -124,6 +160,54 @@ describe("principles setting", () => {
       "line from a plugin that sorts first",
       coordinatorLine(path.join(directory, "pstack")),
     ]);
+  });
+
+  it("adds the line on every open reason, not only create", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    for (const reason of ["create", "resume", "refresh", "import"] as const) {
+      assert.deepEqual(
+        (await open({}, { reason })).appendSystemPrompt?.at(-1),
+        coordinatorLine(path.join(directory, "pstack")),
+        reason,
+      );
+    }
+  });
+
+  it("adds the line when no earlier plugin added one", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({}, { appendSystemPrompt: undefined })).appendSystemPrompt, [
+      coordinatorLine(path.join(directory, "pstack")),
+    ]);
+  });
+
+  it("changes nothing in the request but the appended line", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    const fields: Partial<PluginSessionOpenRequest> = {
+      env: { FROM_EARLIER_PLUGIN: "1" },
+      metadata: { note: "kept" },
+      mcpServers: { earlier: { type: "stdio", command: "earlier-server" } },
+    };
+    const { appendSystemPrompt, ...rest } = await open({ project: "x" }, fields);
+    assert.deepEqual(appendSystemPrompt?.at(-1), coordinatorLine(path.join(directory, "pstack")));
+    assert.deepEqual(rest, {
+      agentId: "agent-1",
+      workspaceId: null,
+      provider: "claude",
+      cwd: "/tmp",
+      reason: "create",
+      purpose: "interactive",
+      title: null,
+      background: false,
+      labels: { project: "x" },
+      tools: [],
+      ...fields,
+    });
   });
 
   it("gives a child agent the worker.md line", async () => {
@@ -206,15 +290,20 @@ describe("finding the installed folder in config.json", () => {
     ]);
   });
 
-  it("skips an entry whose folder lacks the poteto-mode files", async (t) => {
-    const directory = install("a");
-    rmSync(path.join(directory, "pstack", "skills", "poteto-mode", "worker.md"));
-    writeConfig({ "paseo-pstack": { path: directory } });
-    const warn = warnings(t);
-    const open = startPlugin({ principles: "on" });
-    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
-    assert.equal(warn.mock.callCount(), 1);
-  });
+  for (const file of ["SKILL.md", "worker.md"]) {
+    it(`adds no line to any agent when the installed folder lacks ${file}`, async (t) => {
+      const directory = install("a");
+      rmSync(path.join(directory, "pstack", "skills", "poteto-mode", file));
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const warn = warnings(t);
+      const open = startPlugin({ principles: "on" });
+      assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+      assert.deepEqual((await open({ "paseo.parent-agent-id": "p" })).appendSystemPrompt, [
+        "line from a plugin that sorts first",
+      ]);
+      assert.equal(warn.mock.callCount(), 2);
+    });
+  }
 
   it("reads config.json at each open, so an update that moves the folder is followed", async () => {
     const before = install("a");
