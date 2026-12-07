@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text } from "react-native";
 import { useSettings, type PluginSurfaceProps, type SettingsState } from "@getpaseo/plugin/client";
 import {
@@ -7,32 +7,69 @@ import {
   SettingsInput,
   SettingsSection,
   SettingsSelect,
+  type SettingsInputHandle,
 } from "@getpaseo/plugin/client/ui";
 import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
+import { followSaved, openDraft, planLabelsSave } from "./labels-draft.ts";
 
 type Ready = Extract<SettingsState<typeof pstackSettings.schema>, { status: "ready" }>;
+
+/** The control whose save failed; `message` is set for a conflict found before saving. */
+type Failure = { field: "principles" | "labels"; message?: string };
 
 const principleOptions = [
   { label: "Off", value: "off" },
   { label: "On", value: "on" },
 ] as const satisfies readonly { label: string; value: PstackSettings["principles"] }[];
 
-/** Turns "a, b,,a" into ["a", "b"]. */
-export function parseLabelKeys(text: string): string[] {
-  return [...new Set(text.split(",").map((key) => key.trim()).filter((key) => key.length > 0))];
-}
-
 function Controls({ settings }: { settings: Ready }) {
-  const [draft, setDraft] = useState(() => settings.values.excludeLabels.join(", "));
+  const input = useRef<SettingsInputHandle>(null);
+  const [draft, setDraft] = useState(() => openDraft(settings.values.excludeLabels));
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const savedKeys = settings.values.excludeLabels;
+
+  const showDraft = useCallback((next: typeof draft) => {
+    input.current?.replaceText(next.text);
+    setDraft(next);
+  }, []);
+
+  useEffect(() => {
+    const next = followSaved(draft, savedKeys);
+    if (next !== draft) showDraft(next);
+  }, [draft, savedKeys, showDraft]);
+
+  const changeText = useCallback((text: string) => setDraft((current) => ({ ...current, text })), []);
+
   const changePrinciples = useCallback(
-    (principles: PstackSettings["principles"]) => {
-      void settings.save({ ...settings.values, principles }, settings.revision);
+    async (principles: PstackSettings["principles"]) => {
+      setFailure(null);
+      if (!(await settings.save({ ...settings.values, principles }, settings.revision))) {
+        setFailure({ field: "principles" });
+      }
     },
     [settings],
   );
-  const saveLabels = useCallback(() => {
-    void settings.save({ ...settings.values, excludeLabels: parseLabelKeys(draft) }, settings.revision);
-  }, [settings, draft]);
+
+  const saveLabels = useCallback(async () => {
+    setFailure(null);
+    const plan = planLabelsSave(draft, settings.values);
+    if (plan.kind === "conflict") {
+      setFailure({ field: "labels", message: plan.message });
+      return;
+    }
+    if (await settings.save(plan.values, settings.revision)) showDraft(openDraft(plan.values.excludeLabels));
+    else setFailure({ field: "labels" });
+  }, [settings, draft, showDraft]);
+
+  const reload = useCallback(async () => {
+    setFailure(null);
+    showDraft(openDraft(settings.values.excludeLabels));
+    await settings.reload();
+  }, [settings, showDraft]);
+
+  const errorFor = (field: Failure["field"]) =>
+    failure?.field === field ? (failure.message ?? settings.saveError) : null;
+
   return (
     <SettingsSection title="Principles">
       <SettingsCard>
@@ -42,23 +79,33 @@ function Controls({ settings }: { settings: Ready }) {
           value={settings.values.principles}
           options={principleOptions}
           disabled={settings.saving}
-          onValueChange={changePrinciples}
+          error={errorFor("principles")}
+          onValueChange={(principles) => void changePrinciples(principles)}
         />
         <SettingsInput
+          ref={input}
           label="Excluded label keys"
           hint="Comma-separated. An agent with a label whose key is listed gets no line from this plugin."
-          initialValue={draft}
+          initialValue={draft.text}
           placeholder="role, my-plugin.agent"
           disabled={settings.saving}
-          error={settings.saveError}
-          onChangeText={setDraft}
+          error={errorFor("labels")}
+          onChangeText={changeText}
         />
         <SettingsAction
           label="Save the excluded label keys"
           actionLabel="Save"
           disabled={settings.saving}
-          onPress={saveLabels}
+          onPress={() => void saveLabels()}
         />
+        {failure ? (
+          <SettingsAction
+            label="Discard unsaved text and show the saved settings"
+            actionLabel="Reload"
+            disabled={settings.saving}
+            onPress={() => void reload()}
+          />
+        ) : null}
       </SettingsCard>
     </SettingsSection>
   );
