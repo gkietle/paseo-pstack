@@ -370,6 +370,7 @@ PLAIN_CAUSE = (
 )
 OTHER_CAUSE = "is not one plain word or a flow list of double-quoted strings"
 FLAG_CAUSE = "; it must be true or absent"
+TRAILING_CAUSE = "value ends with a space; only a plain description may end with spaces"
 
 # Front matter outside the accepted forms: the whole file, and the exact
 # message. The message names the line and the form. PyYAML reads some of
@@ -494,6 +495,26 @@ REJECTED_FRONT = (
     ("empty front matter", "---\n---\n\n# Fresh\n", at(1, "no description")),
     ("CRLF on one line only", skill_text("description: Describe it.\r\n"),
      at(3, "CRLF line ending; the reader takes LF line endings only")),
+    ("spaces-only line in a folded block", skill_text("description: >-\n  One.\n  \n  Two.\n"),
+     at(5, "blank line")),
+    ("spaces-only line first in a folded block",
+     skill_text("description: >-\n  \n  One.\n"), at(4, "blank line")),
+    ("spaces-only line outside a folded block",
+     skill_text("description: Describe it.\n  \nicon: crown\n"), at(4, "blank line")),
+    ("folded block of spaces only", skill_text("description: >-\n  \n   \n"),
+     at(3, "description is empty")),
+    ("flag with a trailing space",
+     skill_text("description: Describe it.\ndisable-model-invocation: true \n"),
+     at(4, f"disable-model-invocation {TRAILING_CAUSE}")),
+    ("flag yes with a trailing space",
+     skill_text("description: Describe it.\ndisable-model-invocation: yes \n"),
+     at(4, "disable-model-invocation is yes" + FLAG_CAUSE)),
+    ("block header with a trailing space", skill_text("description: >- \n  Folded here.\n"),
+     at(3, f"description {TRAILING_CAUSE}")),
+    ("double quotes with a trailing space", skill_text('description: "Quoted here." \n'),
+     at(3, f"description {TRAILING_CAUSE}")),
+    ("other value with a trailing space", skill_text("description: Describe it.\nicon: crown \n"),
+     at(4, f"icon {TRAILING_CAUSE}")),
 )
 
 

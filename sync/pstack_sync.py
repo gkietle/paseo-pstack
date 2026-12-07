@@ -477,7 +477,7 @@ def description_text(path: str, number: int, value: str) -> str:
     """A one-line description value, read as PyYAML reads it."""
     first = value[:1]
     if first == '"':
-        quoted = DOUBLE_QUOTED.fullmatch(value)
+        quoted = DOUBLE_QUOTED.fullmatch(value.rstrip(" "))
         if not quoted:
             raise front_matter_error(
                 path, number, 'description in double quotes must be one line with \\" as its '
@@ -486,7 +486,7 @@ def description_text(path: str, number: int, value: str) -> str:
         return quoted.group(1).replace('\\"', '"')
     if first in (">", "|"):
         raise front_matter_error(
-            path, number, f"description block header {value}; only >- is accepted"
+            path, number, f"description block header {value.rstrip(' ')}; only >- is accepted"
         )
     if first == "'":
         raise front_matter_error(
@@ -530,7 +530,9 @@ def read_front_matter(path: str, text: str) -> tuple[str, bool]:
     user_only = False
     for index in range(1, closing):
         number, line = index + 1, lines[index]
-        if not line:
+        # A line of spaces only is a blank line to PyYAML. In a >- block it
+        # waits for the block's end, which tells it from an empty block.
+        if not line.strip(" ") and not (in_block and line):
             raise front_matter_error(path, number, "blank line")
         unprintable = next((char for char in line if not char.isprintable()), None)
         if unprintable:
@@ -551,6 +553,7 @@ def read_front_matter(path: str, text: str) -> tuple[str, bool]:
         if not match:
             raise front_matter_error(path, number, "not a key: value line")
         key, value = match.group(1), match.group(2) or ""
+        bare = value.rstrip(" ")
         if not KEY_NAME.fullmatch(key):
             raise front_matter_error(path, number, f"key {key} does not start with a letter")
         if not value.strip(" "):
@@ -563,35 +566,43 @@ def read_front_matter(path: str, text: str) -> tuple[str, bool]:
             raise front_matter_error(path, number, f"{key} appears twice")
         seen.add(key)
         if key == "disable-model-invocation":
-            if value != "true":
+            if bare != "true":
                 raise front_matter_error(
-                    path, number, f"disable-model-invocation is {value}; it must be true or absent"
+                    path, number, f"disable-model-invocation is {bare}; it must be true or absent"
                 )
             user_only = True
         elif key == "description":
             description_number = number
-            if value == FOLDED:
+            if bare == FOLDED:
                 block, in_block = [], True
             else:
                 description = description_text(path, number, value)
-        elif not OTHER_VALUE.fullmatch(value):
+        elif not OTHER_VALUE.fullmatch(bare):
             raise front_matter_error(
                 path, number, f"{key} is not one plain word or a flow list of double-quoted strings"
+            )
+        plain = key == "description" and bare != FOLDED and not bare.startswith('"')
+        if bare != value and not plain:
+            raise front_matter_error(
+                path, number,
+                f"{key} value ends with a space; only a plain description may end with spaces",
             )
     if "description" not in seen:
         raise front_matter_error(path, 1, "no description")
     if block is not None:
         if not block:
             raise front_matter_error(path, description_number, "description >- block has no lines")
-        # FOLDED_LINE gives a line of spaces only no indentation.
-        indents = [FOLDED_LINE.fullmatch(line) for _, line in block]
-        widths = [match.group(1) if match else None for match in indents]
-        for (number, _), width in zip(block, widths):
-            if width != widths[0]:
-                raise front_matter_error(
-                    path, number, "description >- block lines do not share one indentation"
-                )
-        description = " ".join(line for _, line in block)
+        texts = [line for _, line in block if line.strip(" ")]
+        if texts:
+            indent = FOLDED_LINE.fullmatch(texts[0]).group(1)
+            for number, line in block:
+                if not line.strip(" "):
+                    raise front_matter_error(path, number, "blank line")
+                if FOLDED_LINE.fullmatch(line).group(1) != indent:
+                    raise front_matter_error(
+                        path, number, "description >- block lines do not share one indentation"
+                    )
+        description = " ".join(texts)
     description = " ".join(description.split())
     if not description:
         raise front_matter_error(path, description_number, "description is empty")
