@@ -58,8 +58,9 @@ LINK = re.compile(r"\]\(([^)\s]+)\)")
 # scripts/generate-pstack-harness-trees.mjs at the pin, plus `/pstack:` and
 # the leftover terms P2 added. A use is covered when a row of the adapter
 # gives the same key: the same pattern, run on the row's Cursor cell, must
-# find it. A pattern with a "key" group takes its key from the text it
-# matched, so a new `.cursor/` path needs its own adapter row.
+# find it. The path pattern, with no fixed key, takes its key from the text
+# it matched through path_key(), so a new `.cursor/` path needs its own
+# adapter row.
 TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
     (key, re.compile(pattern))
     for key, pattern in (
@@ -85,9 +86,8 @@ TERMS: tuple[tuple[str | None, re.Pattern[str]], ...] = tuple(
         ("inherit-parent", r"inherit-parent"),
         (".mdc", r"\.mdc\b"),
         # ~/.cursor, or .cursor/<first segment>, but not .cursor-plugin or cursor.sh.
-        # The segment runs to the next /, space, quote, bracket or punctuation
-        # mark, so .cursor/rules+local is its own path, not .cursor/rules.
-        (None, r"(?<![\w-])(?P<key>(?:~/)?\.cursor(?![\w.-])(?:/[^/\s`'\"()<>\[\]{},;:|*]+)?)"),
+        # path_key() reads the key from the "dir" or "end" group.
+        (None, r"(?<![\w-])(?:~/)?\.cursor(?![\w.-])(?:/(?P<dir>[^/\s]+)(?=/)|/(?P<end>[^/\s]*))?"),
         (".cursor-plugin", r"\.cursor-plugin"),
         ("always-applied rule", r"always-applied rule"),
         ("agent-transcripts", r"agent-transcripts"),
@@ -119,12 +119,16 @@ class Hit:
     line: int
 
 
-def path_key(matched: str) -> str:
-    """`.cursor/<segment>` for a path, else `~/.cursor` or `.cursor`. A `.`
-    at the end of the segment ends a sentence, not the name."""
-    rest = matched.split(".cursor", 1)[1]
-    segment = rest[1:].rstrip(".")
-    return f".cursor/{segment}" if segment else matched.removesuffix(rest)
+def path_key(match: re.Match[str]) -> str:
+    """`.cursor/<first segment>` for a path, else `~/.cursor` or `.cursor`.
+    When a `/` follows the segment, the key is the whole segment up to it, so
+    .cursor/rules(local)/x is not .cursor/rules. Where the path ends, the
+    punctuation after its last letter or digit, such as a period or a closing
+    bracket, ends the sentence or the markup, not the name."""
+    segment = match.group("dir") or re.sub(r"\W+$", "", match.group("end") or "")
+    if segment:
+        return f".cursor/{segment}"
+    return "~/.cursor" if match.group(0).startswith("~/") else ".cursor"
 
 
 @dataclass(frozen=True)
@@ -371,7 +375,7 @@ def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
     for number, line in enumerate(text.split("\n"), start=1):
         for key, pattern in TERMS:
             for match in pattern.finditer(line):
-                hits[Hit(key or path_key(match.group("key")), number)] = None
+                hits[Hit(key or path_key(match), number)] = None
         for match in route.finditer(line) if route else ():
             name = match.group("bold") or match.group("command")
             if f"(../{name}/" not in line:

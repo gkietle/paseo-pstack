@@ -874,6 +874,30 @@ class LeftoverTermTest(SyncTest):
                 self.assertIn(key, keys)
 
 
+    def test_a_segment_followed_by_a_slash_is_its_own_key(self) -> None:
+        # Against a .cursor/rules/ row: a different first segment fails, and
+        # punctuation where the path ends does not make it a different path.
+        for text, key in (
+            ("Read `.cursor/rules(local)/file` first.", ".cursor/rules(local)"),
+            ("Read `.cursor/rules./file` first.", ".cursor/rules."),
+            ("Read `.cursor/rules+local/x` first.", ".cursor/rules+local"),
+            ("Read `.cursor/rules@dev/x` first.", ".cursor/rules@dev"),
+            ("Read `.cursor/rules.bak` first.", ".cursor/rules.bak"),
+        ):
+            with self.subTest(text):
+                self.add_upstream_file(text)
+                self.assert_no_row(key)
+        for text in (
+            "Read the rules in .cursor/rules.",
+            "Read the rules (.cursor/rules) first.",
+            "Read the rules in *.cursor/rules* first.",
+        ):
+            with self.subTest(text):
+                self.add_upstream_file(text)
+                code, out = self.fx.run("lint")
+                self.assertEqual(code, 0, out)
+
+
 class HarnessFolderTest(SyncTest):
     """Only the adapters named in UPSTREAM_ADAPTERS skip the adapter line and
     the lint. Any other file under docs/harness/ gets both."""
