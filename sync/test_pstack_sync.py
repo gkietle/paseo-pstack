@@ -240,7 +240,9 @@ class SymlinkTest(SyncTest):
         pin = self.fx.root / tool.PIN_FILE
         pin.unlink()
         pin.symlink_to(self.outside / "pin")
+        before = self.fx.snapshot()
         self.assert_refused("bump", newer)
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
 
 
 class CheckTest(SyncTest):
@@ -347,6 +349,33 @@ class PinTest(SyncTest):
             self.assertEqual(code, 3, (command, out))
             self.assertIn("not reachable from upstream main: compare gave 'ahead'", out)
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+    def assert_bump_refused(self, target: str, url: str | None = None) -> str:
+        self.build()
+        before = self.fx.snapshot()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = tool.main(["--root", str(self.fx.root), "--upstream", url or self.fx.url,
+                              "bump", target])
+        self.assertEqual(code, 3, out.getvalue())
+        self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+        self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
+        return out.getvalue()
+
+    def test_bump_to_a_short_commit_changes_nothing(self) -> None:
+        newer = self.fx.commit({"pstack/skills/plain/new.md": "new\n"}, "newer")
+        out = self.assert_bump_refused(newer[:12])
+        self.assertIn(f"not a 40-character commit: {newer[:12]}", out)
+
+    def test_bump_to_a_branch_name_changes_nothing(self) -> None:
+        self.fx.commit({"pstack/skills/plain/new.md": "new\n"}, "newer")
+        out = self.assert_bump_refused("main")
+        self.assertIn("not a 40-character commit: main", out)
+
+    def test_bump_rejects_a_bad_target_before_any_network_call(self) -> None:
+        missing = (self.base / "no-such-upstream").as_uri()
+        out = self.assert_bump_refused("main", url=missing)
+        self.assertIn("not a 40-character commit: main", out)
 
     def test_malformed_pin_file_fails(self) -> None:
         (self.fx.root / "pstack.pin").write_text(self.fx.first)

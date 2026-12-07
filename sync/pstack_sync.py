@@ -136,13 +136,21 @@ def read_pin(root: Path) -> str:
     return pin
 
 
-def write_pin(root: Path, pin: str) -> None:
+def require_pin(pin: str) -> str:
     if not PIN.fullmatch(pin):
         raise PinError(f"not a 40-character commit: {pin}")
+    return pin
+
+
+def pin_path(root: Path) -> Path:
     path = root / PIN_FILE
     if path.is_symlink():
         raise SyncError(f"{PIN_FILE} is a symbolic link")
-    path.write_text(pin + "\n")
+    return path
+
+
+def write_pin(root: Path, pin: str) -> None:
+    pin_path(root).write_text(require_pin(pin) + "\n")
 
 
 def read_rules(root: Path) -> Rules:
@@ -517,15 +525,18 @@ def cmd_lint(root: Path) -> int:
 
 
 def cmd_bump(root: Path, url: str, target: str) -> int:
+    # Every check runs before the first write, so a bump that fails leaves
+    # pstack/ and the pin file as they were.
+    if target != "latest":
+        require_pin(target)
+    pin_path(root)
+    old = read_pin(root)
     with tempfile.TemporaryDirectory() as work:
         upstream = Upstream(url, Path(work))
-        pin = upstream.latest() if target == "latest" else target
+        pin = require_pin(upstream.latest()) if target == "latest" else target
         check_pin(pin, pin_compare(upstream))
         port = build(upstream.tree(pin), read_rules(root),
                      (root / PORT_DIR / ADAPTER).read_bytes())
-    old = read_pin(root)
-    if (root / PIN_FILE).is_symlink():
-        raise SyncError(f"{PIN_FILE} is a symbolic link")
     write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
     write_pin(root, pin)
     print(f"pin moved from {old} to {pin}" if old != pin else f"pin unchanged at {pin}")
