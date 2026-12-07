@@ -5,7 +5,7 @@ Writes overview.html beside this file. Run: python3 docs/assets/gen_overview.py
 
 from diagram_style import AMBER, MUTED, SLATE, TEAL, VIOLET, Canvas
 
-c = Canvas(1320, 650, "paseo-pstack: overview",
+c = Canvas(1440, 650, "paseo-pstack: overview",
            "Lauren Tan's pstack skills, ported into a Paseo plugin. "
            "Status: design. Nothing is built yet.")
 
@@ -23,7 +23,7 @@ c.card(60, 150, 220, 130, "cursor/plugins", [
 c.zone(330, 100, 460, 450, "paseo-pstack repository", TEAL, logo="github")
 c.card(350, 150, 200, 100, "Weekly sync", [
     "writes the new pin,",
-    "opens the pin PR and",
+    "opens the sync PR and",
     "dispatches CI",
 ], TEAL, icon="calendar-clock")
 c.card(570, 150, 200, 100, "Sync tool", [
@@ -38,8 +38,8 @@ c.card(350, 290, 200, 100, "Adapter and rules", [
 ], TEAL, icon="file-text")
 c.card(570, 290, 200, 100, "Port folder", [
     "pstack/ mirrors",
-    "upstream skills/ and",
-    "docs/, plus the adapter",
+    "upstream pstack/,",
+    "plus the adapter",
 ], TEAL, icon="folder-tree")
 c.card(350, 430, 420, 100, "CI", [
     "on every PR: rebuild pstack/ and compare byte for byte,",
@@ -48,32 +48,32 @@ c.card(350, 430, 420, 100, "CI", [
 ], TEAL, icon="shield-check")
 
 # Paseo
-c.zone(860, 100, 420, 450, "Paseo daemon on your machine", VIOLET, logo="paseo")
-c.card(880, 150, 180, 100, "Principle hook", [
+c.zone(860, 100, 540, 450, "Paseo daemon on your machine", VIOLET, logo="paseo")
+c.card(880, 150, 240, 100, "Principle hook", [
     "agent.open.before",
     "adds one line when",
     "principles is on",
 ], VIOLET, icon="webhook")
-c.card(1080, 150, 180, 100, "Settings", [
+c.card(1140, 150, 240, 100, "Settings", [
     "principles: off",
     "excludeLabels: []",
     "screen or file",
 ], VIOLET, icon="sliders-horizontal")
-c.card(880, 300, 180, 100, "Coordinator", [
+c.card(880, 300, 240, 100, "Coordinator", [
     "a top-level agent",
     "reads poteto-mode/",
     "SKILL.md",
 ], VIOLET, icon="bot")
-c.card(1080, 300, 180, 100, "Worker", [
+c.card(1140, 300, 240, 100, "Worker", [
     "a child agent",
     "reads poteto-mode/",
     "worker.md",
 ], VIOLET, icon="bot")
-c.card(880, 440, 180, 90, "Skill index", [
+c.card(880, 440, 240, 90, "Skill index", [
     "and /pstack, which",
     "runs one skill",
 ], AMBER, icon="list", chip="P2", planned=True)
-c.card(1080, 440, 180, 90, "Panel tools", [
+c.card(1140, 440, 240, 90, "Panel and swarm tools", [
     "arena, interrogate,",
     "and the swarm tool",
 ], AMBER, icon="users", chip="P3", planned=True)
@@ -90,14 +90,14 @@ c.arrow([(450, 290), (450, 270), (630, 270), (630, 250)], TEAL)
 c.arrow([(710, 250), (710, 290)], TEAL, label="writes", at=(710, 270))
 c.arrow([(670, 430), (670, 390)], TEAL, label="checks", at=(670, 410))
 c.arrow([(790, 330), (860, 330)], SLATE, label="installs", at=(825, 330))
-c.arrow([(1080, 200), (1060, 200)], VIOLET)
-c.arrow([(970, 250), (970, 300)], VIOLET, label="coordinator line", at=(970, 275))
-c.arrow([(1040, 250), (1040, 270), (1170, 270), (1170, 300)], VIOLET,
-        label="worker line", at=(1170, 270))
-c.arrow([(940, 440), (940, 400)], AMBER, dashed=True, label="lists skills", at=(940, 420))
-c.arrow([(1000, 400), (1000, 420), (1130, 420), (1130, 440)], AMBER, dashed=True,
-        label="calls", at=(1065, 420))
-c.arrow([(1210, 440), (1210, 400)], AMBER, dashed=True, label="opens seats", at=(1210, 420))
+c.arrow([(1140, 200), (1120, 200)], VIOLET)
+c.arrow([(990, 250), (990, 300)], VIOLET, label="coordinator line", at=(990, 275))
+c.arrow([(1090, 250), (1090, 270), (1260, 270), (1260, 300)], VIOLET,
+        label="worker line", at=(1260, 270))
+c.arrow([(950, 440), (950, 400)], AMBER, dashed=True, label="lists skills", at=(950, 420))
+c.arrow([(1040, 400), (1040, 420), (1180, 420), (1180, 440)], AMBER, dashed=True,
+        label="calls", at=(1110, 420))
+c.arrow([(1310, 440), (1310, 400)], AMBER, dashed=True, label="opens seats and workers", at=(1310, 420))
 
 c.legend(40, 620, [("arrow", TEAL, "P1: port and CI"), ("arrow", SLATE, "P1: install from git"),
                    ("arrow", VIOLET, "P1: hook and settings"),

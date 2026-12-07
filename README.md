@@ -14,7 +14,7 @@ It uses only pstack's own concepts. A coordinator starts workers, and a panel ru
 
 ## How it works
 
-![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, and the planned skill index and panel tools](docs/assets/overview.png)
+![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, and the planned skill index and the panel and swarm tools](docs/assets/overview.png)
 
 The [architecture](docs/architecture.md) explains each part and flow.
 

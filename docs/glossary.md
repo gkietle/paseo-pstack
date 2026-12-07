@@ -72,9 +72,9 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Pin.** The upstream commit of `cursor/plugins` that the port is built from. Today it is `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`, pstack 0.15.51.
 
-**Pin file.** The file that holds the pin, and nothing else. It is not a code owner path.
+**Pin file.** The file that holds the pin, and nothing else. It is not a code owner path. The sync tool and CI fail unless the pin is reachable from upstream `main`.
 
-**Port folder.** The `pstack/` folder of this repository. It mirrors upstream `pstack/`, with `skills/` and `docs/`, so upstream's relative links resolve unchanged.
+**Port folder.** The `pstack/` folder of this repository. It mirrors upstream `pstack/` without its two plugin manifests, so upstream's relative links resolve unchanged.
 
 **Paseo adapter.** `pstack/docs/harness/paseo.md`, the one hand-written file in the port folder. It maps the Cursor names in the skills to their Paseo forms, on the pattern of upstream's [`docs/harness/claude-code.md`](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/docs/harness/claude-code.md).
 
@@ -84,7 +84,9 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Port link check.** A CI test that every relative link in the port folder, and every principle path in the ported `worker.md`, names a file that exists.
 
-**Pin PR.** A PR that changes only the pin file and ported files outside the code owner paths.
+**Sync PR.** The PR that the weekly sync workflow opens. It changes the pin file and the ported files.
+
+**Pin PR.** A sync PR that touches no code owner path.
 
 **Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first. A top-level agent gets the coordinator line, and a child agent gets the worker line.
 

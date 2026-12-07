@@ -1,4 +1,4 @@
-"""Sync flow diagram: the weekly pin PR, its CI run, and the review rule.
+"""Sync flow diagram: the weekly sync PR, its CI run, and the review rule.
 
 Writes sync-flow.html beside this file. Run: python3 docs/assets/gen_sync_flow.py
 """
@@ -6,17 +6,17 @@ Writes sync-flow.html beside this file. Run: python3 docs/assets/gen_sync_flow.p
 from diagram_style import CRIMSON, MUTED, SLATE, TEAL, Canvas
 
 c = Canvas(1400, 800, "Upstream sync flow",
-           "How a new upstream pstack commit becomes a reviewed pin PR. "
+           "How a new upstream pstack commit becomes a reviewed sync PR. "
            "The repository holds no secret.")
 
 LANES = [
     (100, 200, "Weekly workflow"),
-    (310, 150, "Pin PR and CI"),
+    (310, 150, "Sync PR and CI"),
     (470, 270, "Review and merge"),
 ]
 for y, h, name in LANES:
     c.zone(40, y, 1320, h, name, TEAL if name != "Review and merge" else CRIMSON,
-           icon={"Weekly workflow": "calendar-clock", "Pin PR and CI": "git-pull-request",
+           icon={"Weekly workflow": "calendar-clock", "Sync PR and CI": "git-pull-request",
                  "Review and merge": "user-round"}[name])
 
 # Weekly workflow
@@ -35,8 +35,8 @@ c.card(790, 140, 300, 90, "Sync on a branch", [
     "the sync tool, commit the result",
 ], TEAL, icon="refresh-cw")
 
-# Pin PR and CI, read right to left
-c.card(790, 350, 300, 90, "Open the pin PR", [
+# Sync PR and CI, read right to left
+c.card(790, 350, 300, 90, "Open the sync PR", [
     "with GITHUB_TOKEN; the body holds",
     "the upstream diff summary",
 ], TEAL, icon="git-pull-request")
@@ -45,8 +45,9 @@ c.card(440, 350, 300, 90, "Dispatch CI", [
     "a dispatch always starts a run",
 ], TEAL, icon="terminal")
 c.card(70, 350, 320, 90, "CI on the head commit", [
-    "sync --check rebuilds and compares",
-    "byte for byte; port link check; hook tests",
+    "the pin must be reachable from upstream",
+    "main; sync --check compares byte for byte;",
+    "port link check; hook tests",
 ], TEAL, icon="shield-check")
 c.card(1120, 340, 220, 110, "Why the dispatch", [
     "a PR opened with GITHUB_TOKEN",
@@ -93,7 +94,7 @@ c.arrow([(940, 230), (940, 350)], TEAL, label="push the branch", at=(940, 285))
 c.arrow([(790, 395), (740, 395)], TEAL)
 c.arrow([(440, 395), (390, 395)], TEAL)
 c.arrow([(230, 440), (230, 514)], TEAL, label="green", at=(230, 492))
-c.arrow([(350, 560), (430, 560)], CRIMSON, label="no", at=(390, 560))
+c.arrow([(350, 560), (430, 560)], CRIMSON, label="no, a pin PR", at=(390, 560))
 c.arrow([(750, 560), (800, 560)], CRIMSON)
 c.arrow([(230, 606), (230, 640)], CRIMSON, label="yes", at=(258, 625))
 

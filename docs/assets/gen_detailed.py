@@ -62,7 +62,7 @@ c.card(1330, 150, 210, 110, "CI", [
 c.card(1330, 280, 210, 130, "Weekly sync", [
     "writes the new pin,",
     "reruns the sync tool,",
-    "opens the pin PR and",
+    "opens the sync PR and",
     "dispatches CI",
 ], TEAL, icon="calendar-clock", chip="CODE OWNER")
 c.card(60, 395, 600, 90, "Code owner paths", [

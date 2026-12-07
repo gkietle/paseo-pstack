@@ -17,9 +17,9 @@ Status: design. Only the docs and the diagram tooling exist.
 | `docs/assets/` | Diagram generators, their style module, the generated HTML and PNG files, icons and logos | P0, exists |
 | `paseo-plugin.json`, `index.server.ts` | The plugin manifest, and its server entry with the principle hook and the settings | P1 |
 | `index.client.tsx` | The settings screen | P1 |
-| `pstack/` | The port, a mirror of upstream `pstack/` with `skills/` and `docs/`. Written only by the sync tool, except the adapter. | P1 |
+| `pstack/` | The port, a mirror of upstream `pstack/` without its two plugin manifests. Written only by the sync tool, except the adapter. | P1 |
 | `pstack/docs/harness/paseo.md` | The Paseo adapter, written by hand | P1 |
-| The pin file | The pinned upstream commit. P1 names the file. | P1 |
+| The pin file | The pinned upstream commit, which must be reachable from upstream `main`. P1 names the file. | P1 |
 | The rules file | The substitution rules. P1 names the file. | P1 |
 | The sync tool and its tests | P1 names the folder and the language. | P1 |
 | `.github/workflows/` | CI and the weekly sync workflow | P1 |
