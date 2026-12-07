@@ -72,7 +72,7 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Pin.** The upstream commit of `cursor/plugins` that the port is built from. Today it is `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb`, pstack 0.15.51.
 
-**Pin file.** The file that holds the pin, and nothing else. It is not a code owner path. The sync tool and CI fail unless the pin is reachable from upstream `main`.
+**Pin file.** `pstack.pin`, the file that holds the pin, and nothing else. It is not a code owner path. The sync tool and CI fail unless the pin is reachable from upstream `main`.
 
 **Port folder.** The `pstack/` folder of this repository. It mirrors upstream `pstack/` without its two plugin manifests, so upstream's relative links resolve unchanged.
 

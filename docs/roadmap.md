@@ -32,12 +32,17 @@ Each check below is a design point that a real run must confirm. Until it passes
 | The hook finds `<abs>`, its installed folder | Every principle line names a file under it | The hook's tests check that each path it injects exists in the installed plugin |
 | A hand-written settings file reaches the hook at the next open | A host without the Paseo app sets `principles` this way | Write the file, open an agent, read the line |
 | The settings screen saves `principles` and `excludeLabels` | The app is the main way to set them | Change each value on the screen, open an agent, read the line |
-| The weekly workflow can open a PR and dispatch CI with `GITHUB_TOKEN` alone | The repository holds no secret | Run the workflow's steps on a scratch clone, then once on the real repository after merge |
+| The weekly workflow can open a PR and dispatch CI with `GITHUB_TOKEN` alone | The repository holds no secret | Run the workflow's steps on a scratch clone, then once on the real repository after merge. The steps ran with `sync/weekly_sync.sh --dry-run` on a scratch clone on 2026-12-07; the real run is still to come. |
 | The dispatched CI run shows as a check on the sync PR's head commit | The review rule needs green checks on that commit | Look at the first real sync PR |
-| The sync tool and CI reject a pin that is not reachable from upstream `main` | GitHub serves a commit that exists only in a fork under `cursor/plugins` ([compare two commits](https://docs.github.com/en/rest/commits/commits#compare-two-commits)) | Run both with a pin that exists only in a fork, and both fail. Run them with the real pin, and both pass. |
 | `actions: write` is enough to dispatch CI | The repository's default workflow token is read-only ([default workflow permissions](https://docs.github.com/en/rest/actions/permissions#get-default-workflow-permissions-for-a-repository), `read` on 2026-12-07) | The first real run |
-| "Send write tokens to workflows from pull requests" and "Send secrets to workflows from pull requests" are off | A fork PR in a private repository gets a read-only token and no secrets only while both stay off ([GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#enabling-workflows-for-forks-of-private-repositories)) | Read the repository's fork PR settings endpoint before the first workflow merges |
 | A scratch Paseo daemon can run beside the one in daily use | Testing must not touch the daemon in daily use | `paseo daemon run --home <temporary folder>` |
+
+### Proven in P1
+
+| Check | Evidence |
+|---|---|
+| The sync tool and CI reject a pin that is not reachable from upstream `main` | On 2026-12-07, GitHub's compare of `cursor/plugins` `main...aa9d1df` gave `behind`, and the pin passed. The commit `3a5931f`, which exists only in a fork, gave `ahead`, and the pin check failed. The test `GitHubPinTest` in `sync/test_pstack_sync.py` runs both, and `ci-port` runs it on every PR. The test `test_pin_off_upstream_main_fails` checks that `build`, `check` and `bump` all exit 3 on such a pin. |
+| "Send write tokens to workflows from pull requests" and "Send secrets to workflows from pull requests" are off | On 2026-12-07 the fork PR settings endpoint answered `send_write_tokens_to_workflows: false`, `send_secrets_and_variables: false` and `run_workflows_from_fork_pull_requests: false` |
 
 ### To be proven in P2
 

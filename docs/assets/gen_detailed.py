@@ -55,9 +55,9 @@ c.card(1020, 150, 270, 260, "Port folder pstack/", [
     "  docs/harness/paseo.md",
 ], TEAL, icon="folder-tree")
 c.card(1330, 150, 210, 110, "CI", [
-    "on every PR: sync --check,",
-    "port link check,",
-    "hook tests",
+    "on every PR: pin on upstream",
+    "main, sync --check, port",
+    "link check, hook tests",
 ], TEAL, icon="shield-check", chip="CODE OWNER")
 c.card(1330, 280, 210, 130, "Weekly sync", [
     "writes the new pin,",

@@ -512,7 +512,7 @@ def cmd_bump(root: Path, url: str, target: str) -> int:
     old = read_pin(root)
     write_pin(root, pin)
     write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
-    print(f"pin {old} -> {pin}" if old != pin else f"pin unchanged at {pin}")
+    print(f"pin moved from {old} to {pin}" if old != pin else f"pin unchanged at {pin}")
     return 0
 
 
