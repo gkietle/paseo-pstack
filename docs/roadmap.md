@@ -1,6 +1,6 @@
 # Roadmap
 
-paseo-pstack is in P3. The port, the sync tool, the plugin, the skill index, `/paseo-pstack`, `roleModels` with its role models file, and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. The desktop app is still to be proven, two Codex checks of P1 wait for a rerun, and P3's runs on providers are still to come. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
+paseo-pstack is in P3. The port, the sync tool, the plugin, the skill index, `/paseo-pstack`, `roleModels` with its role models file, and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. P3's runs with Claude Code and Antigravity coordinators ran on 2026-12-07 on a scratch daemon. The desktop app is still to be proven, two Codex checks of P1 wait for a rerun, and P3's Codex runs are still to come. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
 
 ## Steps
 
@@ -98,6 +98,21 @@ These ran on 2026-12-07 without a Paseo daemon, in `test/role-models.test.ts`, `
 | The hook writes the role models file and names it in the coordinator line | With no setting, the file holds the defaults. After a save, the next coordinator's file holds the new entries. Two opens around a save leave the newer file. Warnings appear in the file and in the log. An invalid value, `principles` off, or a failed write gives no file or no line, and a worker gets no file and an unchanged line. |
 | The screen builds the value it saves through the same schema | A one-family panel typed in a field gets the message a hand-edited file gets, an emptied field gives the role back its default, and a stale draft gets a conflict. |
 
+### Proven in P3 on providers
+
+These ran on 2026-12-07 on a scratch daemon started with `paseo daemon run --home <temporary folder>`, beside the daemon in daily use, which they did not touch. The plugin ran from a clean clone at `1b7e895`, with `principles: on`. The settings set `interrogate reviewers` to `claude/claude-opus-5-5 high` and `antigravity/gemini-4-neon xhigh`, and `swarm workers` to `antigravity/gemini-4-neon high`. Both differ from the defaults, so a child on them shows that its coordinator read the role models file. One coordinator ran on Claude Code and one on Antigravity, each running `interrogate` and `swarm`. Codex was out of quota, so no Codex coordinator or child ran. After the run, `git status` in the clone was clean.
+
+| Check | Evidence |
+|---|---|
+| The settings screen saves a change, refuses a one-family panel and shows an unknown-ID warning, on a running daemon | In a browser on the scratch daemon: a change to `swarm workers` saved to `settings.json`. A panel of one family got the panel message, and `settings.json` stayed the same. An unknown model ID saved with its warning. |
+| A save reaches the role models file | After the save, a Claude Code coordinator quoted the line that names `role-models.md` and read the file. The file showed the saved roles marked `(setting)`. |
+| A coordinator opens children with `create_agent`, not its harness's own subagent | Both coordinators opened every child with `create_agent`. |
+| An `interrogate` panel runs one child per entry, on two families | Each coordinator ran `interrogate` twice. Each run opened two children, one on `claude/claude-opus-5-5 high` and one on `antigravity/gemini-4-neon xhigh`. |
+| A swarm runs its workers on the `swarm workers` entry | Each coordinator's swarm opened two workers on `antigravity/gemini-4-neon high`. |
+| Every child carries `paseo.parent-agent-id` and gets the worker line | The scratch daemon's agent list showed `paseo.parent-agent-id` on all 12 children and on the grandchild below. Each child quoted the worker line. |
+| A child's own child gets a kickoff that starts with the `worker.md` line | A Claude Code `interrogate` child opened a child whose kickoff started with `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.`, and that child's report reached its parent. Only the Claude Code run checked this. |
+| Each child's report reaches its coordinator | Each `interrogate` report merged both adversaries' findings. |
+
 ### Limits found in P3
 
 - **Quota is not read.** The plugin does not know whether a provider has quota left, so a child on a provider out of quota fails to open. Reading quota is a later change.
@@ -106,13 +121,22 @@ These ran on 2026-12-07 without a Paseo daemon, in `test/role-models.test.ts`, `
 - **Providers and thinking levels are not checked against the host.** The schema checks their form, not that the host has them.
 - **An invalid `roleModels` stops every principle line.** A value written by hand that the rules refuse makes the whole settings document invalid, so no agent gets a line, and the plugin log says why.
 - **A save from the screen drops retired role names.** The screen has no field for them.
+- **The coordinator line names no permission mode for a child.** Each coordinator picks one. In the run above, a Claude Code coordinator in auto mode asked to open its Antigravity child with full access, the auto mode's classifier refused it, and the coordinator opened the child in another mode. The Antigravity coordinator opened its Claude Code child in `bypassPermissions`. So the same role can run with different permissions depending on the coordinator's provider and mode. Which mode a child should get, and whether the line should name it, is an open question for the maintainer.
 
 ### To be proven in P3
 
-| Check | Why it matters |
-|---|---|
-| A panel's and a swarm's children run on the providers and models that `roleModels` names | The plugin has no tool for these skills, so the coordinator opens each child with `create_agent` on the role models file's entries |
-| A coordinator on Claude Code, Codex and Antigravity reads the role models file and uses `create_agent`, not the provider's own subagent tool | P2 found that Codex used its own subagent for `how`. The coordinator line now names `create_agent` |
-| The children of a panel and a swarm get the worker line, and a child's own children read `worker.md` first | Each child carries `paseo.parent-agent-id`, as P1 showed for one child |
-| The settings screen saves a change, refuses a one-family panel and shows an unknown-ID warning, in the web app | The tests run the screen's save plan, not the screen |
-| The Role models section in the desktop app | P2's checks ran only in the web app |
+The default `roleModels` name no Codex model, so a run on the defaults opens no Codex child. Each Codex row below sets a Codex entry first.
+
+| Check | Why it matters | Passes when |
+|---|---|---|
+| A Codex coordinator reads the role models file and opens a Codex child with `create_agent` | Codex was out of quota on 2026-12-07, and P2 found that Codex used its own subagent for `how` | With a Codex entry in `interrogate reviewers` and in `swarm workers`, a Codex coordinator says it read the file and runs both skills. The agent list shows each child under it on its entry's provider and model, a Codex child among them, and that Codex child confirms it read `worker.md`. |
+| `/paseo-pstack how <question>` on Codex opens a Paseo child | The coordinator line now names `create_agent`, which P2's Codex run did not have | With `principles: on`, a Codex agent given `/paseo-pstack how <question>` calls `create_agent`, and the agent list shows the child with `paseo.parent-agent-id`. Codex's own subagent does not run. |
+| `arena runners` run one child per entry | The run above used only `interrogate` and `swarm` | An `arena` run opens one candidate per `arena runners` entry, each on that entry's provider, model and thinking level. |
+| The cross-judge pool is tried in its order | No run has used `arena cross-judge pool` | The judge opens on the first pool entry. With the first entry's provider missing or out of quota, it opens on the next one. |
+| `inherit-parent` opens a child on its coordinator's model | No run has used `inherit-parent` | With `swarm workers` set to `inherit-parent`, a Claude Code and an Antigravity coordinator each open their workers on their own provider and model. |
+| A panel opens exactly one child per entry, at each entry's thinking level | The run above saw two children per panel, but no check compared the count with the entries or read a child's thinking level | For each panel, the number of children under the coordinator in the agent list equals the number of entries, and each child's `settings.thinkingOptionId` equals its entry's thinking level. |
+| `arena` and `interrogate` children work in separate worktrees | The skills give each child its own worktree. The run above dropped worktrees after the scratch daemon ran out of disk quota | During a run, `git worktree list` shows one worktree per child. Each child's changes stay in its worktree, and the coordinator's checkout is clean afterwards. |
+| A coordinator resumes a child and reads several children | The adapter maps `resume` to `send_agent_prompt` and transcripts to `get_agent_activity`. No run has resumed a child | A coordinator sends a finished child a follow-up with `send_agent_prompt` to the same agent ID, and the answer appears in that child's timeline. It reads each child's result with `get_agent_activity`, and its report cites each child. |
+| The hook gives a child's own child the worker line | The run above showed the grandchild's kickoff line, which comes from `worker.md`'s first rule, not from the hook. The hook gives the worker line to any agent that carries `paseo.parent-agent-id`; the label alone adds nothing | The grandchild quotes the worker line with the sentence `The pstack skills are listed in <abs>/pstack/skill-index.md.`, which a kickoff does not carry, so it came from the hook. |
+| A coordinator follows "Enter poteto-mode." | The coordinator line gained the sentence in P3 | A coordinator quotes the sentence, and its first reply restates the goal and the smallest change that meets it, as `poteto-mode/SKILL.md` requires for a first message. |
+| The Role models section in the desktop app | P2's checks and the run above used only the web app | In the desktop app, the section saves a change, refuses a one-family panel and shows an unknown-ID warning. |

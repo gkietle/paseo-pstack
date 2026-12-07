@@ -2,7 +2,7 @@
 
 An unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that ports Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack) skills, so that Claude Code, Codex and Antigravity agents in Paseo can use them. It is not affiliated with Lauren Tan or with Cursor.
 
-> Status: P3 in progress. The port, the sync tool, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, `roleModels` and CI exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs on providers are still to be proven. The [roadmap](docs/roadmap.md) lists the steps and the platform checks still to prove.
+> Status: P3 in progress. The port, the sync tool, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, `roleModels` and CI exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs with Claude Code and Antigravity coordinators passed on a scratch daemon; the Codex runs are still to be proven. The [roadmap](docs/roadmap.md) lists the steps and the platform checks still to prove.
 
 ## What it does
 
