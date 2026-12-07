@@ -6,7 +6,7 @@ Rules for agents and people who work on this repository.
 
 An unofficial Paseo plugin that ports Lauren Tan's pstack skills from `cursor/plugins` folder `pstack/`. It is not affiliated with Lauren Tan or with Cursor. It uses only pstack's concepts: coordinator, worker, panel. The [README](README.md) and [architecture](docs/architecture.md) describe it.
 
-Status: P2 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, and CI for both exist. The P2 checks that open Claude Code, Codex and Antigravity agents are still to run.
+Status: P2 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, and CI for both exist. The P2 provider checks ran in the web app; the desktop app is still to be proven.
 
 ## Layout
 
@@ -83,6 +83,6 @@ The generators use the Python standard library only. Running them twice leaves t
 ## Not built yet
 
 - The rest of P1: two Codex checks that stopped on the usage limit.
-- The rest of P2: the checks that open Claude Code, Codex and Antigravity agents for `/paseo-pstack` and the skill index.
+- The rest of P2: `/paseo-pstack` in the desktop app.
 - P3: the panel tools, the `swarm` tool, `panelLabels` and `roleModels`.
 - P4: the public release.

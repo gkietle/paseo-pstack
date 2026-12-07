@@ -1,6 +1,6 @@
 # Roadmap
 
-paseo-pstack is in P2. The port, the sync tool, the plugin, the skill index, `/paseo-pstack` and CI exist; the P2 checks that open agents are still to run, and two Codex checks of P1 wait for a rerun. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
+paseo-pstack is in P2. The port, the sync tool, the plugin, the skill index, `/paseo-pstack` and CI exist. The P2 provider checks ran on 2026-12-07 in the web app. The desktop app is still to be proven, and two Codex checks of P1 wait for a rerun. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
 
 ## Steps
 
@@ -62,15 +62,29 @@ These ran on 2026-12-07 without a Paseo daemon.
 | `/paseo-pstack` sends the right message, or nothing | `test/hook.test.ts`, through the plugin's real `contribute()` with a stand-in for Paseo's API: a known skill sends the agent the exact message, with and without arguments, also with `principles` off. An unknown skill, a name that is not one folder name, an empty command and a missing installation send nothing and return an error. |
 | The APIs the command uses exist at the manifest's floor | `test/sdk-floor.sh` typechecks the plugin against `@getpaseo/plugin` 0.17.0. |
 
+### Proven in P2 on providers
+
+The maintainer ran these checks on 2026-12-07 on scratch daemons started with `paseo daemon run --home <temporary folder>`. Paseo was 0.19.1, with `principles: on`. The plugin ran from a clean clone at `e963705`. The commands were typed into the web app that each scratch daemon serves, and screenshots were taken there. The models were `claude-opus-5-5` on Claude Code, `gpt-6.2-sol` on Codex and `gemini-4-neon` on Antigravity. After every run, `git status` in the clone was clean.
+
+| Check | Evidence |
+|---|---|
+| An agent with `principles` on lists skills from the index | On all three providers, an agent asked for five pstack skills read `skill-index.md` and named skills with their paths. |
+| The plugin's server sends the current agent a message from the slash command's RPC | On all three providers, `/paseo-pstack how <question>` put `Read <abs>/pstack/skills/how/SKILL.md and follow it with these arguments: <question>` in the agent's timeline, and the `/paseo-pstack` text did not appear there. The server send ran, so the client-side fallback was not needed. |
+| `/paseo-pstack how <question>` makes the agent read and follow `how/SKILL.md` | On all three providers, the agent read `how/SKILL.md` and answered. The Claude Code and Antigravity agents also read the adapter and opened a `create_agent` child that read `worker.md`. The Codex agent used its own subagent, as the first limit below says. |
+| An unknown skill shows Paseo's error toast and sends nothing | On all three providers, `/paseo-pstack no-such-skill` showed the toast `No pstack skill is named "no-such-skill". The skills are listed in <abs>/pstack/skill-index.md.`, and the agent got no message. |
+| `/paseo-pstack` sent while the agent runs interrupts the turn | On all three providers, the running turn stopped and a new turn started on the `how` message. The server's send names neither a source agent nor a turn behaviour, so Paseo 0.19.1 uses `interrupt`. On Antigravity, the new turn also finished the interrupted task. |
+| `/paseo-pstack` works with `principles` off | On Antigravity, with `principles: "off"`, the command sent the message to a new agent, and the agent read `how/SKILL.md`. |
+
+### Limits found in P2
+
+- **Codex does not use the adapter's `Task` row for `how`.** The Codex agent read `how/SKILL.md` and answered with Codex's own subagent. It made no `create_agent` call, so no Paseo child ran. The maintainer decides whether the adapter should name `create_agent` more strongly for Codex.
+- **Claude Code agents in the "Always ask" mode stop at permission prompts.** A Claude Code agent opened with `paseo run` ran in the mode the app shows as "Always ask". Each `create_agent` call and each Paseo status call, `get_agent_status` and `get_agent_activity` among them, waited for a person to allow it. Codex and Antigravity agents asked nothing.
+
 ### To be proven in P2
 
 | Check | Why it matters |
 |---|---|
-| The plugin's server can send the current agent a message from the slash command's RPC, on Claude Code, Codex and Antigravity | Paseo does not send a slash command's text to the agent ([slash commands](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2637-L2640)). The fallback is to send from the client's `onSubmit`. |
-| `/paseo-pstack how <question>` makes the agent read and follow `how/SKILL.md` | The command's purpose. The check names the Paseo app it ran in, web or desktop, with screenshots. The other app stays to be proven. |
-| An unknown skill shows Paseo's error toast and sends nothing | Paseo owns the toast for a rejected `onSubmit` ([slash commands line 2665](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2665)) |
-| An agent with `principles` on lists skills from the index | The line gives only the path. The agent must open the file. |
-| `/paseo-pstack` sent while the agent runs interrupts the turn | Paseo's default for a send with no source agent ([daemon-client-core.ts lines 542 to 546](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/client/src/daemon-client-core.ts#L542-L546)) |
+| `/paseo-pstack` in the desktop app | The checks above ran only in the web app. |
 
 ### To be proven in P3
 
