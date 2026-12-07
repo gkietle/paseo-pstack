@@ -39,7 +39,7 @@ The Paseo tools below, such as `create_agent`, are the tools that Paseo gives it
 | A `gpt-*` slug | Provider `codex` with the matching model from `list_models`. |
 | A `grok-*`, `gemini-*` or other slug, such as `gemini-4-neon-xhigh` | The provider that `list_providers` names for that vendor, if the host has one. Otherwise use your own provider and model, and say so. |
 | `auto` or `inherit-parent` | Your own provider and model. |
-| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | Paseo loads no model rule. Use the skill's default slug for each role, mapped with the rows above, unless the user names a model. |
+| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | The role models file that your coordinator line names, `<paseo home>/plugin-data/paseo-pstack/role-models.md`. Its line for a role takes the place of that role's line in the rule. Each entry is `<provider>/<model> <thinking>`. Pass `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`. With no coordinator line, use the skill's default slug for each role, mapped with the rows above, unless the user names a model. The user changes the role models with the `roleModels` setting of the paseo-pstack plugin. |
 | A role value `<model> <effort>`, such as `opus high` | That model from `list_models` with that thinking option. |
 
 ## setup-pstack
