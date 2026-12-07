@@ -511,18 +511,6 @@ describe("the role models file", () => {
     assert.equal(warn.mock.callCount(), 1);
     assert.equal(String(warn.mock.calls[0]?.arguments[0]), `[paseo-pstack] agent agent-1: ${warning}`);
   });
-
-  it("is not written, and no line is added, when roleModels is invalid on load", async (t) => {
-    writeConfig({ "paseo-pstack": { path: install("a") } });
-    const warn = warnings(t);
-    const opus = { provider: "claude", model: "claude-opus-5-5", thinking: "high" };
-    const sonnet = { provider: "claude", model: "claude-sonnet-5-5", thinking: "high" };
-    const open = startPlugin({ principles: "on", roleModels: { "arena runners": [opus, sonnet] } });
-    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
-    assert.equal(existsSync(roleModelsFile()), false);
-    assert.match(String(warn.mock.calls[0]?.arguments[0]), /every entry is in model family "claude"/);
-  });
-
   it("is not written for a worker, whose line stays the same", async () => {
     const directory = install("a");
     writeConfig({ "paseo-pstack": { path: directory } });
@@ -544,6 +532,84 @@ describe("the role models file", () => {
     const open = startPlugin({ principles: "on" });
     assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
     assert.equal(error.mock.callCount(), 1);
+  });
+});
+
+// A hand-edited `roleModels` that breaks its contract costs only the broken part. These tests wait
+// for the fallback (todo), so each commit stays green; the commit that builds it removes the marker.
+describe("a hand-edited roleModels that breaks its contract", { todo: "the fallback is not built yet" }, () => {
+  const readFile = () => readFileSync(roleModelsFile(), "utf8");
+  const roleLine = (role: string) => readFile().split("\n").find((line) => line.startsWith(`${role}: `));
+  const opus = { provider: "claude", model: "claude-opus-5-5", thinking: "high" };
+  const sonnet = { provider: "claude", model: "claude-sonnet-5-5", thinking: "high" };
+  const gpt = { provider: "codex", model: "gpt-6.2-sol", thinking: "high" };
+  const defaultBugFix = "bug-fix: claude/claude-opus-5-5 xhigh (default)";
+
+  /** Opens a coordinator on the document and checks the hook still adds both lines. */
+  async function openCoordinator(stored: unknown, t: TestContext) {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const warn = warnings(t);
+    const open = startPlugin(stored);
+    const prompt = (await open({})).appendSystemPrompt;
+    assert.deepEqual(prompt, ["line from a plugin that sorts first", coordinatorLine(path.join(directory, "pstack"))]);
+    return { warn, open, directory };
+  }
+
+  it("gives a role with a malformed entry its default, keeps the other roles, and warns", async (t) => {
+    const { warn } = await openCoordinator(
+      { principles: "on", roleModels: { "bug-fix": [{ provider: "claude", model: "claude-opus-5-5" }], "swarm workers": [gpt] } },
+      t,
+    );
+    assert.equal(roleLine("bug-fix"), defaultBugFix);
+    assert.equal(roleLine("swarm workers"), "swarm workers: codex/gpt-6.2-sol high (setting)");
+    const warning =
+      'roleModels "bug-fix" entry 1: missing "thinking". The default is used for "bug-fix".';
+    assert.ok(readFile().endsWith(`## Warnings\n\n- ${warning}\n`), readFile());
+    assert.deepEqual(warn.mock.calls.map((call) => String(call.arguments[0])), [`[paseo-pstack] agent agent-1: ${warning}`]);
+  });
+
+  it("gives a one-family panel its default, and warns", async (t) => {
+    const { warn } = await openCoordinator(
+      { principles: "on", roleModels: { "arena runners": [opus, sonnet], "bug-fix": ["inherit-parent"] } },
+      t,
+    );
+    assert.equal(
+      roleLine("arena runners"),
+      "arena runners: claude/claude-fable-5-2 high, claude/claude-opus-5-5 high, antigravity/gemini-4-neon xhigh (default)",
+    );
+    assert.equal(roleLine("bug-fix"), "bug-fix: inherit-parent (setting)");
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /every entry is in model family "claude".*The default is used for "arena runners"\./);
+    assert.equal(warn.mock.callCount(), 1);
+  });
+
+  it("gives every role its default, with one warning, when roleModels is not an object", async (t) => {
+    const { warn } = await openCoordinator({ principles: "on", roleModels: [opus] }, t);
+    assert.equal(roleLine("bug-fix"), defaultBugFix);
+    assert.ok(!readFile().includes("(setting)"), readFile());
+    const warning = "roleModels must be an object that maps role names to lists, got a list. Every role uses its default.";
+    assert.ok(readFile().endsWith(`## Warnings\n\n- ${warning}\n`), readFile());
+    assert.equal(warn.mock.callCount(), 1);
+  });
+
+  it("loads the other settings as written", async (t) => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    warnings(t);
+    const open = startPlugin({ principles: "on", excludeLabels: ["role"], roleModels: "arena" });
+    assert.deepEqual((await open({ role: "x" })).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal((await open({ project: "x" })).appendSystemPrompt?.length, 2);
+    assert.equal((await open({ "paseo.parent-agent-id": "p" })).appendSystemPrompt?.at(-1), workerLine(path.join(directory, "pstack")));
+  });
+
+  it("keeps a valid role's own model-table warnings beside the fallback warning", async (t) => {
+    const { warn } = await openCoordinator(
+      { principles: "on", roleModels: { "bug-fix": [], "hillclimb": [{ ...opus, model: "claude-opus-6" }] } },
+      t,
+    );
+    assert.equal(warn.mock.callCount(), 2);
+    assert.equal(roleLine("bug-fix"), defaultBugFix);
+    assert.equal(roleLine("hillclimb"), "hillclimb: claude/claude-opus-6 high (setting)");
   });
 });
 
