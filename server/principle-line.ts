@@ -11,24 +11,43 @@ export const WORKER_FILE = "skills/poteto-mode/worker.md";
 /** The skill index that the sync tool writes, relative to the port folder `pstack/`. */
 export const INDEX_FILE = "skill-index.md";
 
+/**
+ * The titles Paseo gives its own helper agents: the commit message, PR text and branch name
+ * generators. Matched exactly, with case.
+ */
+export const HELPER_TITLES: readonly string[] = ["Commit generator", "PR generator", "Branch name generator"];
+
 export type LineDecision =
-  | { kind: "none"; reason: "principles-off" | "excluded-label" }
+  | { kind: "none"; reason: "principles-off" | "excluded-label" | "helper-agent" }
   | { kind: "line"; role: "coordinator" | "worker" };
 
-/** Decides from the settings and the labels alone, so it needs no file system access. */
+/**
+ * Decides from the settings and the agent's labels, workspace and title, so it needs no file
+ * system access. A Paseo helper agent has no parent label, no workspace and one of `HELPER_TITLES`.
+ * It needs all three: a child agent keeps the worker line, and an agent in a workspace or with
+ * another title keeps its line, so a change in Paseo can at worst give a helper its line back.
+ */
 export function decideLine({
   settings,
   labels,
+  workspaceId,
+  title,
 }: {
   settings: PstackSettings;
   labels: Readonly<Record<string, string>>;
+  workspaceId: string | null;
+  title: string | null;
 }): LineDecision {
   if (settings.principles === "off") return { kind: "none", reason: "principles-off" };
   const keys = Object.keys(labels);
   if (settings.excludeLabels.some((key) => keys.includes(key))) {
     return { kind: "none", reason: "excluded-label" };
   }
-  return { kind: "line", role: keys.includes(PARENT_LABEL) ? "worker" : "coordinator" };
+  const isChild = keys.includes(PARENT_LABEL);
+  if (!isChild && workspaceId === null && title !== null && HELPER_TITLES.includes(title)) {
+    return { kind: "none", reason: "helper-agent" };
+  }
+  return { kind: "line", role: isChild ? "worker" : "coordinator" };
 }
 
 export type LineInput =
