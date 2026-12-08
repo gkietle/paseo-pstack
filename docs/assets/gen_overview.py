@@ -51,25 +51,26 @@ c.card(350, 430, 420, 100, "CI", [
 
 # Paseo
 c.zone(860, 100, 540, 450, "Paseo daemon on your machine", VIOLET, logo="paseo")
-c.card(880, 150, 240, 100, "Principle hook", [
+c.card(880, 135, 240, 115, "Principle hook", [
     "agent.open.before",
     "adds one line when",
     "principles is on",
 ], VIOLET, icon="webhook")
-c.card(1140, 150, 240, 100, "Settings", [
+c.card(1140, 135, 240, 115, "Settings", [
     "principles: off",
     "excludeLabels: []",
+    "coordinatorLabels: []",
     "roleModels: {}",
     "screen or file",
 ], VIOLET, icon="sliders-horizontal")
 c.card(880, 300, 240, 100, "Coordinator", [
-    "a top-level agent",
-    "reads poteto-mode/",
-    "SKILL.md and the",
-    "role models file",
+    "top-level, or a child",
+    "with a listed label;",
+    "reads SKILL.md and",
+    "the role models file",
 ], VIOLET, icon="bot")
 c.card(1140, 300, 240, 100, "Worker", [
-    "a child agent",
+    "any other child agent",
     "reads poteto-mode/",
     "worker.md",
 ], VIOLET, icon="bot")

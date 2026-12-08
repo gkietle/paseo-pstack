@@ -52,9 +52,9 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Principle.** One of the 24 `principle-*` skills, each a short leaf file. poteto-mode's Principles index names each one but does not link it. Line 33 gives the naming rule, `principle-<title>`, and line 11 says that bundled skills live at `../<name>/SKILL.md` from poteto-mode's `SKILL.md` ([poteto-mode/SKILL.md](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-mode/SKILL.md?plain=1#L11-L33)).
 
-**Coordinator.** The agent that runs a task and starts other agents for parts of it. In this plugin, a top-level agent.
+**Coordinator.** The agent that runs a task and starts other agents for parts of it. In this plugin, a top-level agent, or a child with a label that `coordinatorLabels` lists.
 
-**Worker.** An agent that a coordinator started for one part of a task. It reads `poteto-mode/worker.md`, the short rule set for workers. In this plugin, a child agent.
+**Worker.** An agent that a coordinator started for one part of a task. It reads `poteto-mode/worker.md`, the short rule set for workers. In this plugin, any other child agent.
 
 **Panel.** Several agents that work on the same question at once, one per entry of a role's model list. pstack's panel skills are `arena` and `interrogate`. Their roles are `arena runners` and `interrogate reviewers`, and `arena cross-judge pool` is also a list ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)).
 
@@ -94,9 +94,11 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Pin PR.** A sync PR that touches no code owner path.
 
-**Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first, and where the skill index is. A top-level agent gets the coordinator line, and a child agent gets the worker line.
+**Principle line.** The one line that the plugin's hook adds to an agent's `appendSystemPrompt`. It tells the agent which file to read first, and where the skill index is. A top-level agent gets the coordinator line, and a child agent gets the worker line. A child with a label that `coordinatorLabels` lists gets the coordinator line.
 
 **`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/pstack/`.
+
+**`coordinatorLabels`.** The plugin setting that lists labels, each written `key=value`. An agent that carries one of them gets the coordinator line, even when it is a child.
 
 **`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to a list of entries. An entry is `inherit-parent`, the parent's own provider and model, or a provider, a model and a thinking level. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited settings file also keeps its default, with a warning. The settings screen refuses to save such a role.
 
