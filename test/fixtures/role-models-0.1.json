@@ -1,0 +1,736 @@
+{
+  "pin": "5f3d777",
+  "fixtures": [
+    {
+      "name": "absent roleModels: every role keeps its default",
+      "document": {},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "feature, refactoring with one model",
+      "document": {"feature, refactoring":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "bug-fix with inherit-parent",
+      "document": {"bug-fix":["inherit-parent"]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"setting","entries":["inherit-parent"]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "perf-issue with one model",
+      "document": {"perf-issue":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"setting","entries":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "hillclimb with one model",
+      "document": {"hillclimb":[{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"setting","entries":[{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "judgment and prose with one model",
+      "document": {"judgment and prose":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"setting","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "swarm workers with one model",
+      "document": {"swarm workers":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "arena runners with two models",
+      "document": {"arena runners":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "arena runners with a model and inherit-parent",
+      "document": {"arena runners":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},"inherit-parent"]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},"inherit-parent"]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena runners\": the family table cannot show two model families here, so this panel may run on one family"]
+    },
+    {
+      "name": "arena runners with a duplicate model, one seat each",
+      "document": {"arena runners":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "arena runners with three seats",
+      "document": {"arena runners":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "arena runners with a model missing from the family table",
+      "document": {"arena runners":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"codex","model":"mistral-large-3","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"codex","model":"mistral-large-3","thinking":"high"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena runners\": model \"mistral-large-3\" is not in the family table, so its family is \"mistral\""]
+    },
+    {
+      "name": "interrogate reviewers with two models",
+      "document": {"interrogate reviewers":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "interrogate reviewers, Fable and Opus",
+      "document": {"interrogate reviewers":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"setting","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "interrogate reviewers, one table family and inherit-parent",
+      "document": {"interrogate reviewers":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},"inherit-parent"]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"setting","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},"inherit-parent"]}
+      ],
+      "warnings": ["roleModels \"interrogate reviewers\": the family table cannot show two model families here, so this panel may run on one family"]
+    },
+    {
+      "name": "arena cross-judge pool with two models",
+      "document": {"arena cross-judge pool":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "arena cross-judge pool with three models",
+      "document": {"arena cross-judge pool":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"setting","entries":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "arena cross-judge pool with inherit-parent first",
+      "document": {"arena cross-judge pool":["inherit-parent",{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"setting","entries":["inherit-parent",{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena cross-judge pool\": the family table cannot show two model families here, so this panel may run on one family"]
+    },
+    {
+      "name": "arena cross-judge pool with inherit-parent last",
+      "document": {"arena cross-judge pool":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},"inherit-parent"]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"setting","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},"inherit-parent"]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena cross-judge pool\": the family table cannot show two model families here, so this panel may run on one family"]
+    },
+    {
+      "name": "model IDs with brackets, a dot and a slash",
+      "document": {"bug-fix":[{"provider":"claude","model":"claude-opus-4-8[1m]","thinking":"high"}],"perf-issue":[{"provider":"codex","model":"anthropic/claude-opus-5-5","thinking":"high"}],"hillclimb":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"setting","entries":[{"provider":"claude","model":"claude-opus-4-8[1m]","thinking":"high"}]},
+        {"role":"perf-issue","source":"setting","entries":[{"provider":"codex","model":"anthropic/claude-opus-5-5","thinking":"high"}]},
+        {"role":"hillclimb","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"perf-issue\": model \"anthropic/claude-opus-5-5\" is not in the family table, so its family is \"anthropic/claude\""]
+    },
+    {
+      "name": "a model missing from the family table in a single-seat role",
+      "document": {"bug-fix":[{"provider":"claude","model":"claude-opus-6","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"setting","entries":[{"provider":"claude","model":"claude-opus-6","thinking":"high"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\": model \"claude-opus-6\" is not in the family table, so its family is \"claude\""]
+    },
+    {
+      "name": "a model whose prefix family matches its panel",
+      "document": {"arena runners":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"claude","model":"claude-fable-6","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"claude","model":"claude-fable-6","thinking":"high"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena runners\": model \"claude-fable-6\" is not in the family table, so its family is \"claude\"","roleModels \"arena runners\": the family table cannot show two model families here, so this panel may run on one family"]
+    },
+    {
+      "name": "every role set at once",
+      "document": {"feature, refactoring":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}],"bug-fix":["inherit-parent"],"perf-issue":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}],"hillclimb":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}],"judgment and prose":[{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}],"arena runners":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}],"arena cross-judge pool":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}],"swarm workers":["inherit-parent"],"interrogate reviewers":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"setting","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"bug-fix","source":"setting","entries":["inherit-parent"]},
+        {"role":"perf-issue","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"hillclimb","source":"setting","entries":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"setting","entries":[{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"setting","entries":[{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"},{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"swarm workers","source":"setting","entries":["inherit-parent"]},
+        {"role":"interrogate reviewers","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": []
+    },
+    {
+      "name": "a retired role beside a current one",
+      "document": {"architect runners":"anything","arena runners":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"architect runners\" is a retired pstack role and changes no role. Move its entries to a current role."]
+    },
+    {
+      "name": "a retired role alone",
+      "document": {"hardest tasks":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "ok",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"hardest tasks\" is a retired pstack role and changes no role. Move its entries to a current role."]
+    },
+    {
+      "name": "a malformed entry in one role, a valid role beside it",
+      "document": {"swarm workers":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}],"bug-fix":[{"provider":"claude","model":"claude-opus-5-5"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" entry 1: missing \"thinking\". The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "a one-family panel",
+      "document": {"arena runners":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"claude","model":"claude-sonnet-5-5","thinking":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena runners\": every entry is in model family \"claude\" (claude/claude-opus-5-5 high, claude/claude-sonnet-5-5 high); a panel role needs two model families. The default is used for \"arena runners\"."]
+    },
+    {
+      "name": "a one-family pool served by two providers",
+      "document": {"arena cross-judge pool":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"claude-opus-5-5","thinking":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena cross-judge pool\": every entry is in model family \"claude\" (claude/claude-opus-5-5 high, antigravity/claude-opus-5-5 high); a panel role needs two model families. The default is used for \"arena cross-judge pool\"."]
+    },
+    {
+      "name": "a panel with one entry",
+      "document": {"interrogate reviewers":[{"provider":"codex","model":"mistral-large-3","thinking":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"interrogate reviewers\": 1 entry; a panel role needs at least two entries from two model families. The default is used for \"interrogate reviewers\"."]
+    },
+    {
+      "name": "a panel of only inherit-parent",
+      "document": {"arena runners":["inherit-parent","inherit-parent"]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"arena runners\": every entry is \"inherit-parent\", which is one model; a panel role needs two model families. The default is used for \"arena runners\"."]
+    },
+    {
+      "name": "a single-seat role whose value is not a list",
+      "document": {"bug-fix":{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" must be a list of entries, got an object. The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "an empty list",
+      "document": {"bug-fix":[]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\": the list is empty; remove the role to use its default. The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "an unknown role beside a valid one",
+      "document": {"code review":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}],"hillclimb":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"setting","entries":[{"provider":"codex","model":"gpt-6.2-sol","thinking":"high"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels: unknown role \"code review\". The roles are \"feature, refactoring\", \"bug-fix\", \"perf-issue\", \"hillclimb\", \"judgment and prose\", \"arena runners\", \"arena cross-judge pool\", \"swarm workers\", \"interrogate reviewers\". It is ignored."]
+    },
+    {
+      "name": "a role name in another case",
+      "document": {"Bug-fix":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels: unknown role \"Bug-fix\". The roles are \"feature, refactoring\", \"bug-fix\", \"perf-issue\", \"hillclimb\", \"judgment and prose\", \"arena runners\", \"arena cross-judge pool\", \"swarm workers\", \"interrogate reviewers\". It is ignored."]
+    },
+    {
+      "name": "a string entry other than inherit-parent",
+      "document": {"bug-fix":["auto"]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" entry 1: \"auto\" is not an entry; use \"inherit-parent\" or an object with provider, model and thinking. The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "an entry that is not a string or an object",
+      "document": {"bug-fix":[7],"hillclimb":[null]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" entry 1: must be an object, got number 7. The default is used for \"bug-fix\".","roleModels \"hillclimb\" entry 1: must be an object, got null. The default is used for \"hillclimb\"."]
+    },
+    {
+      "name": "an entry with an extra key",
+      "document": {"bug-fix":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high","thinkng":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" entry 1: unknown key \"thinkng\". The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "an entry with a thinking that is not a string",
+      "document": {"bug-fix":[{"provider":"claude","model":"claude-opus-5-5","thinking":3}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" entry 1: \"thinking\" must be a string, got number 3. The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "a provider outside its format",
+      "document": {"bug-fix":[{"provider":"Claude","model":"claude-opus-5-5","thinking":"high"}]},
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels \"bug-fix\" entry 1: provider \"Claude\" must be lowercase letters, digits and hyphens. The default is used for \"bug-fix\"."]
+    },
+    {
+      "name": "roleModels that is a list",
+      "document": [{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}],
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels must be an object that maps role names to lists, got a list. Every role uses its default."]
+    },
+    {
+      "name": "roleModels that is a string",
+      "document": "arena",
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels must be an object that maps role names to lists, got \"arena\". Every role uses its default."]
+    },
+    {
+      "name": "roleModels that is a number",
+      "document": 7,
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels must be an object that maps role names to lists, got number 7. Every role uses its default."]
+    },
+    {
+      "name": "roleModels that is null",
+      "document": null,
+      "strict": "error",
+      "resolved": [
+        {"role":"feature, refactoring","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"bug-fix","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"perf-issue","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"hillclimb","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"judgment and prose","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"xhigh"}]},
+        {"role":"arena runners","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"arena cross-judge pool","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]},
+        {"role":"swarm workers","source":"default","entries":[{"provider":"claude","model":"claude-opus-5-5","thinking":"high"}]},
+        {"role":"interrogate reviewers","source":"default","entries":[{"provider":"claude","model":"claude-fable-5-2","thinking":"high"},{"provider":"claude","model":"claude-opus-5-5","thinking":"high"},{"provider":"antigravity","model":"gemini-4-neon","thinking":"xhigh"}]}
+      ],
+      "warnings": ["roleModels must be an object that maps role names to lists, got null. Every role uses its default."]
+    }
+  ]
+}
