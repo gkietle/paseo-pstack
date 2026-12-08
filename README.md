@@ -22,7 +22,7 @@ The [architecture](docs/architecture.md) explains each part and flow.
 
 ## Other ways to get pstack
 
-Lauren Tan's pstack comes in four forms. Each targets a different tool.
+pstack comes in four forms, Lauren Tan's original and three ports. Each targets a different tool.
 
 | Project | What you install | What you get |
 |---|---|---|
