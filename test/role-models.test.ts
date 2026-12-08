@@ -70,7 +70,7 @@ describe("roleModels defaults", () => {
 describe("the roleModels document: accepted", () => {
   it("absent: every role keeps its default", async () => {
     const before = await loadSettings({ principles: "on", excludeLabels: ["role"] });
-    assert.deepEqual(before.data, { principles: "on", excludeLabels: ["role"], roleModels: {} });
+    assert.deepEqual(before.data, { principles: "on", excludeLabels: ["role"], coordinatorLabels: [], roleModels: {} });
   });
 
   it("a role with an entry uses it, and every other role keeps its default", async () => {

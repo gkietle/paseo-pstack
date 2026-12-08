@@ -95,6 +95,7 @@ c.zone(390, 590, 660, 340, "paseo-pstack plugin", VIOLET, icon="webhook")
 c.card(410, 635, 290, 200, "Settings", [
     "principles: off or on; default off",
     "excludeLabels: label keys; default []",
+    "coordinatorLabels: k=v; default []",
     "roleModels: role models; default {}",
     "",
     "screen: index.client.tsx, under",
@@ -107,26 +108,26 @@ c.card(740, 635, 290, 200, "agent.open.before hook", [
     "runs at each open, plugin-ID order",
     "principles off: no line",
     "an excluded label: no line",
-    "no paseo.parent-agent-id label:",
-    "  the coordinator line, after it",
-    "  writes the role models file",
-    "with that label: the worker line",
-    "returns appendSystemPrompt",
+    "a coordinator label, or no",
+    "  paseo.parent-agent-id label:",
+    "  writes the role models file,",
+    "  adds the coordinator line",
+    "else: the worker line",
 ], VIOLET, icon="webhook")
 c.card(410, 850, 290, 70, "Another plugin or a user", [
     "lists a label in excludeLabels",
 ], SLATE, icon="users")
 
 c.card(1080, 610, 220, 130, "Coordinator", [
-    "top-level agent; reads",
-    "poteto-mode/SKILL.md and",
+    "top-level, or a listed",
+    "label; reads SKILL.md and",
     "the role models file; opens",
     "children with create_agent",
 ], VIOLET, icon="bot")
 c.card(1080, 750, 220, 110, "Worker", [
-    "child agent with the",
-    "paseo.parent-agent-id",
-    "label; reads worker.md",
+    "any other child agent",
+    "(paseo.parent-agent-id);",
+    "reads worker.md",
 ], VIOLET, icon="bot")
 c.card(1330, 610, 210, 300, "Providers", [
     "",

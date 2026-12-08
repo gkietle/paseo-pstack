@@ -285,6 +285,94 @@ describe("excludeLabels", () => {
   });
 });
 
+describe("coordinatorLabels", () => {
+  const child = { "paseo.parent-agent-id": "p" };
+
+  /** Opens one agent with the list set and returns what the hook appended, if anything. */
+  async function appended(
+    coordinatorLabels: string[],
+    labels: Record<string, string>,
+    settings: object = {},
+    overrides: Partial<PluginSessionOpenRequest> = {},
+  ) {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on", coordinatorLabels, ...settings });
+    const line = (await open(labels, overrides)).appendSystemPrompt?.slice(1) ?? [];
+    return { line, root: path.join(directory, "pstack") };
+  }
+
+  it("gives a child with a listed key=value label the coordinator line and the role models file", async () => {
+    const { line, root } = await appended(["team=red", "role=lead"], { ...child, role: "lead" });
+    assert.deepEqual(line, [coordinatorLine(root)]);
+    assert.ok(existsSync(roleModelsFile()));
+  });
+
+  it("gives a child whose listed key has another value the worker line", async () => {
+    for (const value of ["builder", "Lead", "lead ", ""]) {
+      const { line, root } = await appended(["role=lead"], { ...child, role: value });
+      assert.deepEqual(line, [workerLine(root)], JSON.stringify(value));
+    }
+  });
+
+  it("splits an entry at its first =, so a value may hold one", async () => {
+    const { line, root } = await appended(["query=a=b"], { ...child, query: "a=b" });
+    assert.deepEqual(line, [coordinatorLine(root)]);
+  });
+
+  it("never matches an entry without a value by key alone, and warns for each bad entry", async (t) => {
+    const bad = ["role", "role=", "=lead", "role = lead", " role=lead", "role=lead "];
+    const warn = warnings(t);
+    // Each label set is what a looser reading of one of the entries would match.
+    const labelSets: Record<string, string>[] = [{ role: "lead" }, { role: "" }, { "": "lead" }, { "role ": " lead" }, { " role": "lead" }, { role: "lead " }];
+    for (const labels of labelSets) {
+      const { line, root } = await appended(bad, { ...child, ...labels });
+      assert.deepEqual(line, [workerLine(root)], JSON.stringify(labels));
+    }
+    assert.equal(warn.mock.callCount(), bad.length * labelSets.length);
+    assert.equal(
+      String(warn.mock.calls[0]?.arguments[0]),
+      '[paseo-pstack] agent agent-1: coordinatorLabels entry "role" is not key=value, so it matches no agent.',
+    );
+  });
+
+  it("keeps the valid entries beside a bad one", async (t) => {
+    warnings(t);
+    const { line, root } = await appended(["role", "role=lead"], { ...child, role: "lead" });
+    assert.deepEqual(line, [coordinatorLine(root)]);
+  });
+
+  it("keeps the coordinator line on a top-level agent with no listed label", async () => {
+    const { line, root } = await appended(["role=lead"], { role: "builder" });
+    assert.deepEqual(line, [coordinatorLine(root)]);
+  });
+
+  it("keeps the worker line on every child when the list is unset, the default", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({ ...child, role: "lead" })).appendSystemPrompt?.slice(1), [
+      workerLine(path.join(directory, "pstack")),
+    ]);
+  });
+
+  it("gives a listed agent no line when principles is off", async () => {
+    const { line } = await appended(["role=lead"], { ...child, role: "lead" }, { principles: "off" });
+    assert.deepEqual(line, []);
+  });
+
+  it("gives a listed agent no line when excludeLabels holds one of its keys", async () => {
+    const { line } = await appended(["role=lead"], { ...child, role: "lead" }, { excludeLabels: ["role"] });
+    assert.deepEqual(line, []);
+  });
+
+  it("gives a listed helper agent no line", async (t) => {
+    t.mock.method(console, "info", () => {});
+    const { line } = await appended(["role=lead"], { role: "lead" }, {}, { title: "Commit generator" });
+    assert.deepEqual(line, []);
+  });
+});
+
 describe("agents that Paseo opens for itself", () => {
   // Paseo opens these through its structured-output call with `internal: true` and no labels. The
   // hook payload has no `internal` field, so the hook sees a title, no workspace and empty labels.

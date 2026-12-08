@@ -6,7 +6,7 @@ Rules for agents and people who work on this repository.
 
 An unofficial Paseo plugin that ports Lauren Tan's pstack skills from `cursor/plugins` folder `pstack/`. It is not affiliated with Lauren Tan or with Cursor. It uses only pstack's concepts: coordinator, worker, panel. The [README](README.md) and [architecture](docs/architecture.md) describe it.
 
-Status: P3 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, `roleModels` with its role models file, and CI for both exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs with Claude Code and Antigravity coordinators passed on a scratch daemon; the Codex runs are still to come.
+Status: P3 in progress. The port, the sync tool, the weekly sync, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, the leftover-term check, `roleModels` with its role models file, `coordinatorLabels`, and CI for both exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs with Claude Code and Antigravity coordinators passed on a scratch daemon; the Codex runs are still to come. The `coordinatorLabels` check on a scratch daemon passed with Claude Code: a listed child got the coordinator line, also after a reload and after a detach plus reload, and a child with another value of the same key got the worker line. Antigravity and Codex were not run. The `coordinatorLabels` field on the settings screen was typechecked, not rendered, and is still to be proven.
 
 ## Layout
 

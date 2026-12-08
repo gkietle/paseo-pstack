@@ -146,6 +146,23 @@ The default `roleModels` name no Codex model, so a run on the defaults opens no 
 | A panel opens exactly one child per entry, at each entry's thinking level | In the run above, the Claude Code coordinator's calls show each entry's thinking level. The Antigravity transcripts show only the start of each call's kickoff. No check compared the number of children with the entries or read a child's thinking level back | For each panel, the number of children under the coordinator in the agent list equals the number of entries, and each child's `settings.thinkingOptionId` equals its entry's thinking level. |
 | `arena` and `interrogate` children work in separate worktrees | The skills give each child its own worktree. The run above dropped worktrees after the scratch daemon ran out of disk quota | During a run, `git worktree list` shows one worktree per child. Each child's changes stay in its worktree, and the coordinator's checkout is clean afterwards. |
 | A coordinator resumes a child and reads several children | The adapter maps `resume` to `send_agent_prompt` and transcripts to `get_agent_activity`. No run has resumed a child | A coordinator sends a finished child a follow-up with `send_agent_prompt` to the same agent ID, and the answer appears in that child's timeline. It reads each child's result with `get_agent_activity`, and its report cites each child. |
-| The hook gives each child and each child's own child the worker line | In the run above every kickoff started with the `worker.md` line, which the coordinator writes because `poteto-mode/SKILL.md` and `worker.md` tell it to, not the hook. Only two of 12 children quoted the hook's line itself, and no grandchild was asked. The hook gives the worker line to any agent that carries `paseo.parent-agent-id`; the label alone adds nothing | Each child of a coordinator, and each child's own child, asked for its startup instructions, quotes the worker line with the sentence `The pstack skills are listed in <abs>/pstack/skill-index.md.`, which a kickoff does not carry, and quotes no coordinator line, which names `SKILL.md` and `role-models.md`. |
+| The hook gives each child and each child's own child the worker line | In the run above every kickoff started with the `worker.md` line, which the coordinator writes because `poteto-mode/SKILL.md` and `worker.md` tell it to, not the hook. Only two of 12 children quoted the hook's line itself, and no grandchild was asked. The hook gives the worker line to an agent that carries `paseo.parent-agent-id`, unless `excludeLabels` or `coordinatorLabels` says otherwise; the label alone adds nothing | Each child of a coordinator, and each child's own child, asked for its startup instructions, quotes the worker line with the sentence `The pstack skills are listed in <abs>/pstack/skill-index.md.`, which a kickoff does not carry, and quotes no coordinator line, which names `SKILL.md` and `role-models.md`. |
 | A coordinator follows "Enter poteto-mode." | The coordinator line gained the sentence in P3 | A coordinator quotes the sentence, and its first reply restates the goal and the smallest change that meets it, as `poteto-mode/SKILL.md` requires for a first message. |
 | The Role models section in the desktop app | P2's checks and the run above used only the web app | In the desktop app, the section saves a change, refuses a one-family panel and shows an unknown-ID warning. |
+
+### Proven for `coordinatorLabels` on a provider
+
+The setting came after P3. The hook's tests cover its rules. This ran on 2026-12-08 with Claude Code on a scratch daemon, with the plugin at `10e6802` and `coordinatorLabels` set to `role=lead`. A probe plugin that is not in the repository logged each `agent.open.before`. Antigravity and Codex were not run.
+
+| Check | Evidence |
+|---|---|
+| A listed child gets the coordinator line on a real daemon, at create and at reload | A child opened with `role=lead` carried `paseo.parent-agent-id` and got the coordinator line, which it also quoted. After `paseo agent reload` the hook ran with reason `refresh`, saw both labels and gave the coordinator line again. After `paseo agent detach` and another reload it saw `role=lead` with no parent label and gave the coordinator line. |
+| A child with another value of a listed key gets the worker line | A child opened with `role=builder` carried `paseo.parent-agent-id` and got the worker line, which it quoted. |
+
+### To be proven for `coordinatorLabels`
+
+The settings screen was typechecked, not rendered.
+
+| Check | Why it matters | Passes when |
+|---|---|---|
+| The coordinator labels field on the settings screen | The tests cover the save plan, not the screen | In the web app, the field saves a change, refuses an entry with no `=`, and shows the warning for a bad entry written by hand. |
