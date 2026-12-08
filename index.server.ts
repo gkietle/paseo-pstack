@@ -60,8 +60,19 @@ function contribute(server: PstackServer) {
         console.warn(`${LOG_PREFIX} no line for agent ${request.agentId}: settings are invalid: ${state.error}`);
         return undefined;
       }
-      const decision = decideLine({ settings: state.values, labels: request.labels });
-      if (decision.kind === "none") return undefined;
+      const decision = decideLine({
+        settings: state.values,
+        labels: request.labels,
+        workspaceId: request.workspaceId,
+        title: request.title,
+      });
+      if (decision.kind === "none") {
+        // A helper is expected, not a fault, but this line is the one trace that the rule ran.
+        if (decision.reason === "helper-agent") {
+          console.info(`${LOG_PREFIX} no line for agent ${request.agentId}: helper agent "${request.title}"`);
+        }
+        return undefined;
+      }
 
       const found = await findPortRoot({ paseoHome: paseoHomeFromEnv(process.env) });
       switch (found.kind) {
