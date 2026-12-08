@@ -15,21 +15,28 @@ const THINKING = ["low", "medium", "high", "xhigh"]; // the ladder in setup-psta
 /** The lines of the one fenced block under "### 5.", or a throw that names what is missing. */
 function step5Block(markdown: string): string[] {
   const blocks: string[][] = [];
-  let open: string[] | null = null;
+  let open: { char: string; length: number; indent: number; lines: string[] } | null = null;
   let inStep5 = false;
   let found = false;
+  // A fence is what CommonMark opens: 3 or more backticks or tildes, indented 0 to 3 spaces.
   // Fences come before headings, so a `#` line inside a block never ends step 5.
   for (const line of markdown.split("\n")) {
-    if (line.startsWith("```")) {
-      if (open === null) open = [];
-      else {
-        if (inStep5) blocks.push(open);
-        open = null;
+    if (open === null) {
+      const [, indent = "", ticks = "", info = ""] = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
+      if (ticks && !(ticks.startsWith("`") && info.includes("`"))) {
+        open = { char: ticks.charAt(0), length: ticks.length, indent: indent.length, lines: [] };
+      } else if (/^ {0,3}#+ /.test(line)) {
+        inStep5 = line.trimStart().startsWith("### 5. ");
+        found ||= inStep5;
       }
-    } else if (open !== null) open.push(line);
-    else if (/^#+ /.test(line)) {
-      inStep5 = line.startsWith("### 5. ");
-      found ||= inStep5;
+      continue;
+    }
+    const [, closing = ""] = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line) ?? [];
+    if (closing.startsWith(open.char) && closing.length >= open.length) {
+      if (inStep5) blocks.push(open.lines);
+      open = null;
+    } else {
+      open.lines.push(line.replace(new RegExp(`^ {0,${open.indent}}`), ""));
     }
   }
   assert.ok(found, `${SOURCE}: no "### 5." heading`);
