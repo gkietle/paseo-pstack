@@ -16,7 +16,7 @@ Installing the plugin changes no agent. Each part below starts only when you use
 
 The plugin needs Paseo 0.17.0 or newer, on the daemon and in the app, and plugins turned on for the daemon. Turn them on in the app under Settings, Plugins, or set `"pluginsEnabled": true` in the daemon's `config.json`. It needs at least one agent provider in Paseo, such as Claude Code, Codex or Antigravity. It needs no account, token or external tool of its own. Its CI and every recorded run used Linux. It has not been tested on macOS or Windows.
 
-Change the settings in the app under Settings, Plugins, paseo-pstack. On a host without the app, write `<paseo home>/plugin-settings/paseo-pstack/settings.json`. The Paseo home is `$PASEO_HOME`, or `~/.paseo` by default.
+Change the settings in the app under Settings, Plugins, paseo-pstack. On a machine without the app, write `<paseo home>/plugin-settings/paseo-pstack/settings.json`. The Paseo home is `$PASEO_HOME`, or `~/.paseo` by default.
 
 | Setting | Default | Effect |
 |---|---|---|
@@ -28,7 +28,7 @@ Change the settings in the app under Settings, Plugins, paseo-pstack. On a host 
 ## Limits
 
 - Not every provider gets the line. Paseo's ACP adapter sends no system instructions. Antigravity gets the line only when `agy` reports that it can append to the system prompt. Codex needs version 0.121.0 or newer.
-- The role models file is an instruction, and Paseo does not enforce it. The plugin does not check a provider, a model, a thinking level or quota against the host, so a child agent on a missing provider fails to open. Agents read the file only through the coordinator line, so with `principles` off, no agent reads it.
+- The role models file is an instruction, and Paseo does not enforce it. The plugin does not check a provider, a model, a thinking level or quota against the machine, so a child agent on a missing provider fails to open. Agents read the file only through the coordinator line, so with `principles` off, no agent reads it.
 - Paseo gives a plugin no path to its own folder. The plugin finds its folder in the `plugins` entry of `<paseo home>/config.json`, which is not a public Paseo contract. If a Paseo release changes that file, or two installs of paseo-pstack are on one daemon, the plugin adds no line and writes the reason to its plugin log.
 - A child agent does not inherit its parent's labels, so `excludeLabels` does not reach the children of an excluded agent. A detached child loses its parent label and gets the coordinator line on its next open.
 - Paseo's own commit, PR and branch name generators get no line.
@@ -43,4 +43,4 @@ The plugin makes no network requests, collects no telemetry, and downloads or in
 - For each agent that opens, it reads the labels, the workspace and the title that Paseo passes to the hook, to choose the line. It reads its settings through Paseo. It checks that its skill files exist but does not read them. Before it writes the role models file, it reads that file to skip a write of the same text.
 - It writes one file, `<paseo home>/plugin-data/paseo-pstack/role-models.md`, with the role models and any warnings about the settings.
 - Its log lines go to Paseo's plugin log. They hold agent IDs, the title of each helper agent it skips and warnings about the settings. When it adds no line, it logs the reason, which can name `config.json` or the folders of its own installs.
-- The line it adds holds absolute paths on the host. `/paseo-pstack` sends the skill file's path and your arguments to the current agent. Paseo sends system prompts and messages to your model provider. It also sends every file and tool result the agent reads, such as skill files, the role models file and workspace files.
+- The line it adds holds absolute paths on the machine. `/paseo-pstack` sends the skill file's path and your arguments to the current agent. Paseo sends system prompts and messages to your model provider. It also sends every file and tool result the agent reads, such as skill files, the role models file and workspace files.
