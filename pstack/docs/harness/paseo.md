@@ -1,6 +1,6 @@
 # pstack in Paseo
 
-pstack skills use Cursor names. In a Paseo agent, read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/`: the `pstack/` folder of the installed paseo-pstack plugin. If a Cursor field has no row, drop it and say so. Never pass a field or value that a tool's schema rejects.
+pstack skills use Cursor names. In a Paseo agent, read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/`: the `pstack/` folder of the installed paseo-pstack plugin. When you cannot read `<pstack>`, report it and stop, and never fall back to another installed copy of pstack, such as the Claude Code plugin's copy or a folder from before a plugin update. If a Cursor field has no row, drop it and say so. Never pass a field or value that a tool's schema rejects.
 
 The Paseo tools below, such as `create_agent`, are the tools that Paseo gives its agents. When your session has no Paseo tools, use your provider's own tool for the job, and say so.
 
