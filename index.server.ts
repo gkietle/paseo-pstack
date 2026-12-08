@@ -5,7 +5,7 @@ import type {
   PluginSettings,
 } from "@getpaseo/plugin/server";
 import { loadRoleModels, resolveRoleModels } from "./shared/role-models.ts";
-import { pstackSettings } from "./shared/settings.ts";
+import { loadCoordinatorLabels, pstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
 import { findPortRoot, paseoHomeFromEnv, type PortRoot } from "./server/port-root.ts";
@@ -85,6 +85,9 @@ function contribute(server: PstackServer) {
           );
           return undefined;
         case "found": {
+          for (const warning of loadCoordinatorLabels(state.values.coordinatorLabels).warnings) {
+            console.warn(`${LOG_PREFIX} agent ${request.agentId}: ${warning}`);
+          }
           const line =
             decision.role === "worker"
               ? lineText({ role: "worker", root: found.root })

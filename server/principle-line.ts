@@ -1,4 +1,4 @@
-import type { PstackSettings } from "../shared/settings.ts";
+import { loadCoordinatorLabels, type PstackSettings } from "../shared/settings.ts";
 import type { PortRoot } from "./port-root.ts";
 import type { RoleModelsFile } from "./role-models-file.ts";
 
@@ -47,7 +47,9 @@ export function decideLine({
   if (!isChild && workspaceId === null && title !== null && HELPER_TITLES.includes(title)) {
     return { kind: "none", reason: "helper-agent" };
   }
-  return { kind: "line", role: isChild ? "worker" : "coordinator" };
+  // A listed label makes a child a coordinator; it never takes the line from anyone.
+  const listed = loadCoordinatorLabels(settings.coordinatorLabels).pairs.some(({ key, value }) => labels[key] === value);
+  return { kind: "line", role: isChild && !listed ? "worker" : "coordinator" };
 }
 
 export type LineInput =
