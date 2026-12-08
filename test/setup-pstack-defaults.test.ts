@@ -18,14 +18,20 @@ function step5Block(markdown: string): string[] {
   let open: { char: string; length: number; indent: number; lines: string[] } | null = null;
   let inStep5 = false;
   let found = false;
+  let inComment = false;
   // A fence is what CommonMark opens: 3 or more backticks or tildes, indented 0 to 3 spaces.
-  // Fences come before headings, so a `#` line inside a block never ends step 5.
+  // Fences come before headings, so a `#` line inside a block never ends step 5. An HTML comment
+  // block (a line that starts with `<!--`, through the line that holds `-->`) holds no fences.
   for (const line of markdown.split("\n")) {
     if (open === null) {
+      if (inComment || /^ {0,3}<!--/.test(line)) {
+        inComment = !line.includes("-->");
+        continue;
+      }
       const [, indent = "", ticks = "", info = ""] = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(line) ?? [];
       if (ticks && !(ticks.startsWith("`") && info.includes("`"))) {
         open = { char: ticks.charAt(0), length: ticks.length, indent: indent.length, lines: [] };
-      } else if (/^ {0,3}#+ /.test(line)) {
+      } else if (/^ {0,3}#{1,6}([ \t]|$)/.test(line)) {
         inStep5 = line.trimStart().startsWith("### 5. ");
         found ||= inStep5;
       }
@@ -90,4 +96,16 @@ it("DEFAULT_ROLE_MODELS equals the defaults in setup-pstack step 5", () => {
     differences.length === 0,
     `DEFAULT_ROLE_MODELS in shared/role-models.ts differs from ${SOURCE}:\n${differences.join("\n")}`,
   );
+});
+
+const STEP5 = "### 5. Write it\n\n```text\n---\nalwaysApply: true\n---\nfeature: a-high\n```\n";
+
+it("step 5 ends at a heading of 1 to 6 hashes only; seven hashes are text", () => {
+  const text = `${STEP5}\n####### Example\n\n~~~text\nmore\n~~~\n`;
+  assert.throws(() => step5Block(text), /2 code blocks/);
+});
+
+it("a fence inside a multi-line HTML comment is not counted", () => {
+  const text = `${STEP5}\n<!--\n~~~text\nold\n~~~\n-->\n`;
+  assert.equal(step5Block(text).length, 4);
 });
