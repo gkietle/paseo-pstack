@@ -18,6 +18,7 @@ const gemini = { provider: "antigravity", model: "gemini-4-neon", thinking: "xhi
 const settingsWith = (roleModels: RoleModels): PstackSettings => ({
   principles: "on",
   excludeLabels: ["role"],
+  coordinatorLabels: [],
   roleModels: z.json().parse(roleModels),
 });
 const typed = (draft: RoleModelsDraft, role: Role, text: string): RoleModelsDraft => ({
@@ -67,7 +68,7 @@ describe("saving the role models", () => {
     const draft = typed(openRoleModelsDraft({}), "interrogate reviewers", "claude/claude-opus-5-5 high, antigravity/gemini-4-neon xhigh");
     assert.deepEqual(planRoleModelsSave(draft, saved), {
       kind: "save",
-      values: { principles: "on", excludeLabels: ["role"], roleModels: { "interrogate reviewers": [opus, gemini] } },
+      values: { principles: "on", excludeLabels: ["role"], coordinatorLabels: [], roleModels: { "interrogate reviewers": [opus, gemini] } },
     });
   });
 

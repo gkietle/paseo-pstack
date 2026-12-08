@@ -10,9 +10,9 @@ import {
   SettingsSelect,
   type SettingsInputHandle,
 } from "@getpaseo/plugin/client/ui";
-import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
+import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "../shared/settings.ts";
 import { DEFAULT_ROLE_MODELS, ROLES, loadRoleModels, type Role } from "../shared/role-models.ts";
-import { followSaved, openDraft, planLabelsSave } from "./labels-draft.ts";
+import { followSaved, openDraft, planLabelsSave, type LabelField } from "./labels-draft.ts";
 import {
   draftText,
   followSavedRoleModels,
@@ -24,19 +24,35 @@ import {
 
 type Ready = Extract<SettingsState<typeof pstackSettings.schema>, { status: "ready" }>;
 
-/** The control whose save failed; `message` is set for a conflict found before saving. */
-type Failure = { field: "principles" | "labels"; message?: string };
-
 const principleOptions = [
   { label: "Off", value: "off" },
   { label: "On", value: "on" },
 ] as const satisfies readonly { label: string; value: PstackSettings["principles"] }[];
 
-function Controls({ settings }: { settings: Ready }) {
+const labelFields = {
+  excludeLabels: {
+    label: "Excluded label keys",
+    hint: "Comma-separated. An agent with a label whose key is listed gets no line from this plugin.",
+    placeholder: "role, my-plugin.agent",
+    saveLabel: "Save the excluded label keys",
+  },
+  coordinatorLabels: {
+    label: "Coordinator labels",
+    hint: "Comma-separated key=value. A child agent with one of these labels, key and value, gets the coordinator line.",
+    placeholder: "role=lead, my-plugin.agent=planner",
+    saveLabel: "Save the coordinator labels",
+  },
+} as const satisfies Record<LabelField, { label: string; hint: string; placeholder: string; saveLabel: string }>;
+
+/** One label list field with its own Save, conflict message and Reload. */
+function LabelList({ settings, field }: { settings: Ready; field: LabelField }) {
   const input = useRef<SettingsInputHandle>(null);
-  const [draft, setDraft] = useState(() => openDraft(settings.values.excludeLabels));
-  const [failure, setFailure] = useState<Failure | null>(null);
-  const savedKeys = settings.values.excludeLabels;
+  const [draft, setDraft] = useState(() => openDraft(settings.values[field]));
+  // A refused save; `message` is set when the screen refused it before sending.
+  const [failure, setFailure] = useState<{ message?: string } | null>(null);
+  const saved = settings.values[field];
+  const warnings = field === "coordinatorLabels" ? loadCoordinatorLabels(saved).warnings : [];
+  const copy = labelFields[field];
 
   const showDraft = useCallback((next: typeof draft) => {
     input.current?.replaceText(next.text);
@@ -44,79 +60,96 @@ function Controls({ settings }: { settings: Ready }) {
   }, []);
 
   useEffect(() => {
-    const next = followSaved(draft, savedKeys);
+    const next = followSaved(draft, saved);
     if (next !== draft) showDraft(next);
-  }, [draft, savedKeys, showDraft]);
+  }, [draft, saved, showDraft]);
 
   const changeText = useCallback((text: string) => setDraft((current) => ({ ...current, text })), []);
 
+  const save = useCallback(async () => {
+    setFailure(null);
+    const plan = planLabelsSave(field, draft, settings.values);
+    if (plan.kind !== "save") {
+      setFailure({ message: plan.message });
+      return;
+    }
+    if (await settings.save(plan.values, settings.revision)) showDraft(openDraft(plan.values[field]));
+    else setFailure({});
+  }, [settings, field, draft, showDraft]);
+
+  const reload = useCallback(async () => {
+    setFailure(null);
+    showDraft(openDraft(settings.values[field]));
+    await settings.reload();
+  }, [settings, field, showDraft]);
+
+  return (
+    <SettingsCard>
+      <SettingsInput
+        ref={input}
+        label={copy.label}
+        hint={copy.hint}
+        initialValue={draft.text}
+        placeholder={copy.placeholder}
+        disabled={settings.saving}
+        error={failure ? (failure.message ?? settings.saveError) : null}
+        onChangeText={changeText}
+      />
+      <SettingsAction label={copy.saveLabel} actionLabel="Save" disabled={settings.saving} onPress={() => void save()} />
+      {failure ? (
+        <SettingsAction
+          label="Discard unsaved text and show the saved settings"
+          actionLabel="Reload"
+          disabled={settings.saving}
+          onPress={() => void reload()}
+        />
+      ) : null}
+      {warnings.map((warning, index) => (
+        <SettingsRow key={`${index} ${warning}`} label="Warning" hint={warning} />
+      ))}
+    </SettingsCard>
+  );
+}
+
+function Controls({ settings }: { settings: Ready }) {
+  const [failed, setFailed] = useState(false);
+
   const changePrinciples = useCallback(
     async (principles: PstackSettings["principles"]) => {
-      setFailure(null);
-      if (!(await settings.save({ ...settings.values, principles }, settings.revision))) {
-        setFailure({ field: "principles" });
-      }
+      setFailed(false);
+      if (!(await settings.save({ ...settings.values, principles }, settings.revision))) setFailed(true);
     },
     [settings],
   );
 
-  const saveLabels = useCallback(async () => {
-    setFailure(null);
-    const plan = planLabelsSave(draft, settings.values);
-    if (plan.kind === "conflict") {
-      setFailure({ field: "labels", message: plan.message });
-      return;
-    }
-    if (await settings.save(plan.values, settings.revision)) showDraft(openDraft(plan.values.excludeLabels));
-    else setFailure({ field: "labels" });
-  }, [settings, draft, showDraft]);
-
   const reload = useCallback(async () => {
-    setFailure(null);
-    showDraft(openDraft(settings.values.excludeLabels));
+    setFailed(false);
     await settings.reload();
-  }, [settings, showDraft]);
-
-  const errorFor = (field: Failure["field"]) =>
-    failure?.field === field ? (failure.message ?? settings.saveError) : null;
+  }, [settings]);
 
   return (
     <SettingsSection title="Principles">
       <SettingsCard>
         <SettingsSelect
           label="Principle line"
-          hint="On adds one line to each agent that opens. A top-level agent is told to read poteto-mode/SKILL.md, a child agent poteto-mode/worker.md."
+          hint="On adds one line to each agent that opens. A top-level agent is told to read poteto-mode/SKILL.md, a child agent poteto-mode/worker.md unless it has a coordinator label."
           value={settings.values.principles}
           options={principleOptions}
           disabled={settings.saving}
-          error={errorFor("principles")}
+          error={failed ? settings.saveError : null}
           onValueChange={(principles) => void changePrinciples(principles)}
         />
-        <SettingsInput
-          ref={input}
-          label="Excluded label keys"
-          hint="Comma-separated. An agent with a label whose key is listed gets no line from this plugin."
-          initialValue={draft.text}
-          placeholder="role, my-plugin.agent"
-          disabled={settings.saving}
-          error={errorFor("labels")}
-          onChangeText={changeText}
-        />
-        <SettingsAction
-          label="Save the excluded label keys"
-          actionLabel="Save"
-          disabled={settings.saving}
-          onPress={() => void saveLabels()}
-        />
-        {failure ? (
+        {failed ? (
           <SettingsAction
-            label="Discard unsaved text and show the saved settings"
+            label="Show the saved settings"
             actionLabel="Reload"
             disabled={settings.saving}
             onPress={() => void reload()}
           />
         ) : null}
       </SettingsCard>
+      <LabelList settings={settings} field="excludeLabels" />
+      <LabelList settings={settings} field="coordinatorLabels" />
     </SettingsSection>
   );
 }
