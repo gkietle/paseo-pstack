@@ -51,6 +51,16 @@ export const REPORT_LINES = [
   "Family check: arena cross-judge pool: the coordinator does not know its own model, so the vendor check did not run; the judge is <model>.",
 ] as const;
 
+/** Rules 1 to 6 of the header, in order. The Paseo adapter holds the same rules, numbered the same. */
+export const RULES = [
+  "Open the first entry of each seat in seat order. Then handle fallbacks one seat at a time, in seat order among the seats that have failed when you look. Handle a failure you see later when you see it.",
+  "In a panel, a family is used when another seat of the same panel holds an entry of that family now. A seat holds its entry from the `create_agent` call until that entry fails. A seat whose entry failed and that has no new entry yet holds no family. A dropped seat holds no family.",
+  "A panel seat skips a fallback whose family is used, with the reason word `family used`, or whose family is unknown, with `family unknown`. This covers the seat's own fallbacks and its entries from the default list. A seat's first entry is never skipped for its family.",
+  "A seat with no entry left is dropped. A panel, `arena runners` or `interrogate reviewers`, goes on with its other seats. When the seats of a panel that opened hold fewer than two known families, write one `Family check` line for that panel. Write the `has an unknown family` line when a seat that opened has an unknown family, and the `all in family` line otherwise. Only a panel writes these two lines.",
+  "In `arena cross-judge pool`, skip each entry of your own vendor, with the reason word `coordinator's vendor`. `claude-fable` counts as vendor `claude`. Skip each profile whose model does not resolve, with `vendor unknown`. When every entry of the pool was tried or skipped and no judge opened, write the `Family check` line that says no judge ran. When you do not know your own model, take the first model entry and write the `Family check` line that says the vendor check did not run.",
+  "A role with one seat, other than `arena cross-judge pool`, has no family rule and writes no `Family check` line. `inherit-parent` and a profile of unknown family open as usual.",
+] as const;
+
 const code = (text: string) => `\`${text}\``;
 
 const HEADER = [
@@ -81,12 +91,7 @@ const HEADER = [
   "",
   "## Rules",
   "",
-  "1. Open the first entry of each seat in seat order. Then handle fallbacks one seat at a time, in seat order among the seats that have failed when you look. Handle a failure you see later when you see it.",
-  "2. In a panel, a family is used when another seat of the same panel holds an entry of that family now. A seat holds its entry from the `create_agent` call until that entry fails. A seat whose entry failed and that has no new entry yet holds no family. A dropped seat holds no family.",
-  "3. A panel seat skips a fallback whose family is used, with the reason word `family used`, or whose family is unknown, with `family unknown`. This covers the seat's own fallbacks and its entries from the default list. A seat's first entry is never skipped for its family.",
-  "4. A seat with no entry left is dropped, and the panel goes on with the other seats. When the seats that opened hold fewer than two known families, write a `Family check` line.",
-  "5. In `arena cross-judge pool`, skip each entry of your own vendor, with the reason word `coordinator's vendor`. `claude-fable` counts as vendor `claude`. Skip each profile whose model does not resolve, with `vendor unknown`. When you do not know your own model, take the first model entry and write the `Family check` line that says the vendor check did not run.",
-  "6. A role with one seat, other than `arena cross-judge pool`, has no family rule. `inherit-parent` and a profile of unknown family open as usual.",
+  ...RULES.map((rule, index) => `${index + 1}. ${rule}`),
   "",
   "## Report lines",
   "",

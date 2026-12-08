@@ -68,7 +68,7 @@ export function lineText(input: LineInput): string {
         "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent.",
         "When an entry is marked not available, `create_agent` fails, or the child errors, open the seat's next entry by the file's rules.",
         "Decide from the call's result and the child's status, never from Paseo's error text, and never copy that text into a reply.",
-        "End the reply that reports the children's work with the file's `Fallback:` and `Family check:` lines.",
+        "End the reply that reports the children's work with the `Fallback:` and `Family check:` lines that the file's rules call for, and write no other line of either kind.",
       ].join(" ");
     case "worker":
       return `Read ${input.root}/${WORKER_FILE} before anything else. ${index}`;
