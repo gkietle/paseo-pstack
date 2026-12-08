@@ -39,7 +39,7 @@ const labelFields = {
   coordinatorLabels: {
     label: "Coordinator labels",
     hint: "Comma-separated key=value. A child agent with one of these labels, key and value, gets the coordinator line.",
-    placeholder: "role=lead, my-plugin.agent=planner",
+    placeholder: "role=main, my-plugin.agent=planner",
     saveLabel: "Save the coordinator labels",
   },
 } as const satisfies Record<LabelField, { label: string; hint: string; placeholder: string; saveLabel: string }>;

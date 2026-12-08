@@ -152,12 +152,12 @@ The default `roleModels` name no Codex model, so a run on the defaults opens no 
 
 ### Proven for `coordinatorLabels` on a provider
 
-The setting came after P3. The hook's tests cover its rules. This ran on 2026-12-08 with Claude Code on a scratch daemon, with the plugin at `10e6802` and `coordinatorLabels` set to `role=lead`. A probe plugin that is not in the repository logged each `agent.open.before`. Antigravity and Codex were not run.
+The setting came after P3. The hook's tests cover its rules. This ran on 2026-12-08 with Claude Code on a scratch daemon, with the plugin at `10e6802` and `coordinatorLabels` set to `role=main`. A probe plugin that is not in the repository logged each `agent.open.before`. Antigravity and Codex were not run.
 
 | Check | Evidence |
 |---|---|
-| A listed child gets the coordinator line on a real daemon, at create and at reload | A child opened with `role=lead` carried `paseo.parent-agent-id` and got the coordinator line, which it also quoted. After `paseo agent reload` the hook ran with reason `refresh`, saw both labels and gave the coordinator line again. After `paseo agent detach` and another reload it saw `role=lead` with no parent label and gave the coordinator line. |
-| A child with another value of a listed key gets the worker line | A child opened with `role=builder` carried `paseo.parent-agent-id` and got the worker line, which it quoted. |
+| A listed child gets the coordinator line on a real daemon, at create and at reload | A child opened with `role=main` carried `paseo.parent-agent-id` and got the coordinator line, which it also quoted. After `paseo agent reload` the hook ran with reason `refresh`, saw both labels and gave the coordinator line again. After `paseo agent detach` and another reload it saw `role=main` with no parent label and gave the coordinator line. |
+| A child with another value of a listed key gets the worker line | A child opened with `role=helper` carried `paseo.parent-agent-id` and got the worker line, which it quoted. |
 
 ### To be proven for `coordinatorLabels`
 

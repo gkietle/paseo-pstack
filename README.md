@@ -55,7 +55,7 @@ The plugin is trusted code. Its server code runs with your user's access, like e
 **On a host without the app.** Write the settings file at `<paseo home>/plugin-settings/paseo-pstack/settings.json`. The Paseo home is `$PASEO_HOME`, or `~/.paseo` by default. The file holds `version` and `values`:
 
 ```json
-{"version": 1, "values": {"principles": "on", "excludeLabels": ["my-plugin.agent"], "coordinatorLabels": ["role=lead"], "roleModels": {
+{"version": 1, "values": {"principles": "on", "excludeLabels": ["my-plugin.agent"], "coordinatorLabels": ["role=main"], "roleModels": {
   "swarm workers": [{"provider": "codex", "model": "gpt-6.2-sol", "thinking": "high"}]
 }}}
 ```
