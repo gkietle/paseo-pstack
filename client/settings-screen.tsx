@@ -11,7 +11,7 @@ import {
   type SettingsInputHandle,
 } from "@getpaseo/plugin/client/ui";
 import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
-import { DEFAULT_ROLE_MODELS, ROLES, roleModelWarnings, type Role } from "../shared/role-models.ts";
+import { DEFAULT_ROLE_MODELS, ROLES, loadRoleModels, type Role } from "../shared/role-models.ts";
 import { followSaved, openDraft, planLabelsSave } from "./labels-draft.ts";
 import {
   draftText,
@@ -123,11 +123,11 @@ function Controls({ settings }: { settings: Ready }) {
 
 function RoleModels({ settings }: { settings: Ready }) {
   const inputs = useRef<Partial<Record<Role, SettingsInputHandle | null>>>({});
-  const [draft, setDraft] = useState(() => openRoleModelsDraft(settings.values.roleModels));
+  const [draft, setDraft] = useState(() => openRoleModelsDraft(loadRoleModels(settings.values.roleModels).roles));
   // A refused save; `message` is set when the screen refused it before sending.
   const [failure, setFailure] = useState<{ message?: string } | null>(null);
-  const saved = settings.values.roleModels;
-  const warnings = useMemo(() => roleModelWarnings(saved), [saved]);
+  const raw = settings.values.roleModels;
+  const { roles: saved, warnings } = useMemo(() => loadRoleModels(raw), [raw]);
 
   const showDraft = useCallback((next: RoleModelsDraft) => {
     for (const role of ROLES) inputs.current[role]?.replaceText(draftText(next, role));
@@ -151,13 +151,13 @@ function RoleModels({ settings }: { settings: Ready }) {
       setFailure({ message: plan.message });
       return;
     }
-    if (await settings.save(plan.values, settings.revision)) showDraft(openRoleModelsDraft(plan.values.roleModels));
+    if (await settings.save(plan.values, settings.revision)) showDraft(openRoleModelsDraft(loadRoleModels(plan.values.roleModels).roles));
     else setFailure({});
   }, [settings, draft, showDraft]);
 
   const reload = useCallback(async () => {
     setFailure(null);
-    showDraft(openRoleModelsDraft(settings.values.roleModels));
+    showDraft(openRoleModelsDraft(loadRoleModels(settings.values.roleModels).roles));
     await settings.reload();
   }, [settings, showDraft]);
 

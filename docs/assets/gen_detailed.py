@@ -172,7 +172,7 @@ c.card(400, 1030, 340, 245, "roleModels and its file", [
     "panel's list from two model families;",
     "an entry is provider/model thinking",
     "or inherit-parent",
-    "one schema checks a save and a load;",
+    "a save refuses a bad role; a load skips it",
     "an unknown model ID gets a warning",
     "",
     "the hook writes the file, defaults",
