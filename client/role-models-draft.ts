@@ -33,8 +33,8 @@ export function formatRoleLine(entries: readonly Entry[] | undefined): string {
 type LineParse = { kind: "none" } | { kind: "entries"; entries: unknown[] } | { kind: "error"; message: string };
 
 /**
- * Splits a field into entries. An empty field means the role keeps its default. The schema checks
- * each entry's values when the screen saves, as it does for a document edited by hand.
+ * Splits a field into entries. An empty field means the role keeps its default. A save checks
+ * the values with `checkRoleModels`, which applies the same rules as for a hand-edited document.
  */
 export function parseRoleLine(role: Role, text: string): LineParse {
   const items = text.split(",").map((item) => item.trim()).filter((item) => item.length > 0);

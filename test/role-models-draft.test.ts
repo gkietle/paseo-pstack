@@ -62,7 +62,7 @@ describe("saving the role models", () => {
     assert.equal(draftText(draft, "bug-fix"), "");
   });
 
-  it("saves the typed entries over the other settings, through the schema", () => {
+  it("saves the typed entries over the other settings, through the strict check", () => {
     const saved = settingsWith({});
     const draft = typed(openRoleModelsDraft({}), "interrogate reviewers", "claude/claude-opus-5-5 high, antigravity/gemini-4-neon xhigh");
     assert.deepEqual(planRoleModelsSave(draft, saved), {
@@ -91,7 +91,7 @@ describe("saving the role models", () => {
     assert.equal(planRoleModelsSave(draft, settingsWith({})).kind, "save");
   });
 
-  it("refuses a malformed field before the schema runs", () => {
+  it("refuses a malformed field before the strict check runs", () => {
     const draft = typed(openRoleModelsDraft({}), "hillclimb", "opus");
     assert.equal(planRoleModelsSave(draft, settingsWith({})).kind, "invalid");
   });
@@ -118,5 +118,28 @@ describe("a retired role name in the saved document", () => {
   it("is dropped by a save from the screen, which has no field for it", () => {
     const saved = { ...settingsWith({}), roleModels: { "hardest tasks": [opus] } } satisfies PstackSettings;
     assert.deepEqual(planRoleModelsSave(openRoleModelsDraft(loadRoleModels(saved.roleModels).roles), saved), { kind: "save", values: settingsWith({}) });
+  });
+});
+
+describe("a broken role in a hand-edited document", () => {
+  const sonnet = { provider: "claude", model: "claude-sonnet-5-5", thinking: "high" };
+  const saved: PstackSettings = {
+    ...settingsWith({}),
+    roleModels: { "arena runners": [opus, sonnet], "swarm workers": [gemini] },
+  };
+  const draft = openRoleModelsDraft(loadRoleModels(saved.roleModels).roles);
+
+  it("shows an empty field, and the other roles show their entries", () => {
+    assert.equal(draftText(draft, "arena runners"), "");
+    assert.equal(draftText(draft, "swarm workers"), "antigravity/gemini-4-neon xhigh");
+  });
+
+  it("refuses the same value typed into the field", () => {
+    const retyped = typed(draft, "arena runners", "claude/claude-opus-5-5 high, claude/claude-sonnet-5-5 high");
+    assert.equal(planRoleModelsSave(retyped, saved).kind, "invalid");
+  });
+
+  it("is dropped by a Role models save, which writes only what the fields hold", () => {
+    assert.deepEqual(planRoleModelsSave(draft, saved), { kind: "save", values: settingsWith({ "swarm workers": [gemini] }) });
   });
 });
