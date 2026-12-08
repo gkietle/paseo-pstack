@@ -20,6 +20,8 @@ import type { PluginSessionOpenRequest, PluginSettingsState } from "@getpaseo/pl
 import contribute, { type PstackServer, type SkillSender } from "../index.server.ts";
 import { pstackSettings } from "../shared/settings.ts";
 import type { RunSkillInput, RunSkillResult } from "../shared/run-skill.ts";
+import type { HostReader } from "../server/availability.ts";
+import { BUILT_IN, fakePaseo, never, withProvider } from "./host-fakes.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
@@ -31,7 +33,10 @@ const roleModelsFile = () => path.join(paseoHome, "plugin-data", "paseo-pstack",
 const coordinatorLine = (root: string) =>
   `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)} ` +
   `Enter poteto-mode. The models of each pstack role are in ${roleModelsFile()}. ` +
-  "Open each child agent with `create_agent` on the provider, model and thinking level that its role's entry names, never with your harness's own subagent.";
+  "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent. " +
+  "When an entry is marked not available, `create_agent` fails, or the child errors, open the seat's next entry by the file's rules. " +
+  "Decide from the call's result and the child's status, never from Paseo's error text, and never copy that text into a reply. " +
+  "End the reply that reports the children's work with the file's `Fallback:` and `Family check:` lines.";
 const workerLine = (root: string) =>
   `Read ${root}/skills/poteto-mode/worker.md before anything else. ${indexSentence(root)}`;
 
@@ -55,9 +60,14 @@ function recordingPaseo() {
 
 /**
  * A server context with the registrations the plugin uses, backed by a settings value. `readStored`
- * stands in for the stored document when a test needs to change it or delay a read.
+ * stands in for the stored document when a test needs to change it or delay a read. `paseo` stands
+ * in for the hook context's API, which the role models file's marks read.
  */
-function startPlugin(storedValues: unknown, readStored: () => Promise<unknown> = async () => storedValues) {
+function startPlugin(
+  storedValues: unknown,
+  readStored: () => Promise<unknown> = async () => storedValues,
+  paseo: HostReader = fakePaseo(),
+) {
   let openHook: OpenHandler | undefined;
   let runSkillHandler: RunSkillHandler | undefined;
   const server: PstackServer = {
@@ -110,7 +120,7 @@ function startPlugin(storedValues: unknown, readStored: () => Promise<unknown> =
       ...overrides,
     };
     // Paseo's rule: a hook that returns undefined leaves the request unchanged.
-    return (await openHook({ request })) ?? request;
+    return (await openHook({ request }, { paseo })) ?? request;
   };
   return Object.assign(open, { runSkill });
 }
@@ -564,9 +574,35 @@ describe("failures never block an open", () => {
   });
 });
 
+/** Each seat of a role in the role models file, as its entry lines. */
+function seatLines(text: string, role: string): string[][] {
+  const lines = text.split("\n");
+  const start = lines.indexOf(`### ${role}`);
+  assert.ok(start >= 0, `no section for ${role} in:\n${text}`);
+  const seats: string[][] = [];
+  for (const line of lines.slice(start + 2)) {
+    if (line === "") break;
+    if (line.startsWith("Seat ")) seats.push([]);
+    else seats.at(-1)?.push(line);
+  }
+  return seats;
+}
+
+/** Each seat of a role as `<entry> [<from>]`, without the number, family and mark. */
+function seatOrder(text: string, role: string): string[][] {
+  return seatLines(text, role).map((seat) =>
+    seat.map((line) => {
+      const [entry, , from] = line.replace(/^\d+\. /, "").split("; ");
+      return `${entry} [${from?.replace(/^from /, "")}]`;
+    }),
+  );
+}
+
+const OPUS_XHIGH_PSTACK = [["claude/claude-opus-5-5 xhigh [pstack]"]];
+
 describe("the role models file", () => {
   const readFile = () => readFileSync(roleModelsFile(), "utf8");
-  const roleLine = (role: string) => readFile().split("\n").find((line) => line.startsWith(`${role}: `));
+  const order = (role: string) => seatOrder(readFile(), role);
   const gemini = { provider: "antigravity", model: "gemini-4-neon", thinking: "xhigh" };
   const gpt = { provider: "codex", model: "gpt-6.2-sol", thinking: "high" };
 
@@ -574,12 +610,13 @@ describe("the role models file", () => {
     writeConfig({ "paseo-pstack": { path: install("a") } });
     const open = startPlugin({ principles: "on" });
     await open({});
-    assert.equal(roleLine("feature, refactoring"), "feature, refactoring: claude/claude-opus-5-5 xhigh (default)");
-    assert.equal(
-      roleLine("arena runners"),
-      "arena runners: claude/claude-fable-5-2 high, claude/claude-opus-5-5 high, antigravity/gemini-4-neon xhigh (default)",
-    );
-    assert.equal(roleLine("swarm workers"), "swarm workers: claude/claude-opus-5-5 high (default)");
+    assert.deepEqual(order("feature, refactoring"), OPUS_XHIGH_PSTACK);
+    assert.deepEqual(order("arena runners"), [
+      ["claude/claude-fable-5-2 high [pstack]"],
+      ["claude/claude-opus-5-5 high [pstack]"],
+      ["antigravity/gemini-4-neon xhigh [pstack]"],
+    ]);
+    assert.deepEqual(order("swarm workers"), [["claude/claude-opus-5-5 high [pstack]"]]);
     assert.ok(!readFile().includes("## Warnings"));
   });
 
@@ -590,12 +627,9 @@ describe("the role models file", () => {
     await open({});
     stored = { principles: "on", roleModels: { "interrogate reviewers": [gpt, gemini], "swarm workers": ["inherit-parent"] } };
     await open({});
-    assert.equal(
-      roleLine("interrogate reviewers"),
-      "interrogate reviewers: codex/gpt-6.2-sol high, antigravity/gemini-4-neon xhigh (setting)",
-    );
-    assert.equal(roleLine("swarm workers"), "swarm workers: inherit-parent (setting)");
-    assert.equal(roleLine("bug-fix"), "bug-fix: claude/claude-opus-5-5 xhigh (default)");
+    assert.deepEqual(order("interrogate reviewers"), [["codex/gpt-6.2-sol high [setting]"], ["antigravity/gemini-4-neon xhigh [setting]"]]);
+    assert.deepEqual(order("swarm workers"), [["inherit-parent [setting]"]]);
+    assert.deepEqual(order("bug-fix"), OPUS_XHIGH_PSTACK);
   });
 
   it("keeps the newest values when an open that read the settings first finishes last", async () => {
@@ -613,7 +647,7 @@ describe("the role models file", () => {
       return after;
     });
     await Promise.all([open({}, { agentId: "early" }), open({}, { agentId: "late" })]);
-    assert.equal(roleLine("swarm workers"), "swarm workers: codex/gpt-6.2-sol high (setting)");
+    assert.deepEqual(order("swarm workers"), [["codex/gpt-6.2-sol high [setting]"]]);
   });
 
   it("lists warnings for a model ID missing from the family table, and logs them", async (t) => {
@@ -621,7 +655,7 @@ describe("the role models file", () => {
     const warn = warnings(t);
     const open = startPlugin({
       principles: "on",
-      roleModels: { "arena runners": [gemini, { provider: "acme", model: "mistral-large-3", thinking: "high" }] },
+      roleModels: { "arena runners": [gemini, { provider: "codex", model: "mistral-large-3", thinking: "high" }] },
     });
     const line = (await open({})).appendSystemPrompt?.at(-1);
     const warning = 'roleModels "arena runners": model "mistral-large-3" is not in the family table, so its family is "mistral"';
@@ -630,6 +664,7 @@ describe("the role models file", () => {
     assert.equal(warn.mock.callCount(), 1);
     assert.equal(String(warn.mock.calls[0]?.arguments[0]), `[paseo-pstack] agent agent-1: ${warning}`);
   });
+
   it("is not written for a worker, whose line stays the same", async () => {
     const directory = install("a");
     writeConfig({ "paseo-pstack": { path: directory } });
@@ -654,14 +689,100 @@ describe("the role models file", () => {
   });
 });
 
+describe("availability marks in the role models file", () => {
+  const readFile = () => readFileSync(roleModelsFile(), "utf8");
+  const NO_MARKS = "The plugin could not read the host's providers and profiles at this open, so no entry has a mark.";
+  const gpt = { provider: "codex", model: "gpt-6.2-sol", thinking: "high" };
+  const opusXhigh = { provider: "claude", model: "claude-opus-5-5", thinking: "xhigh" };
+
+  /** Opens a coordinator on the settings and host, checks it got its line, and returns the file. */
+  async function openWith(settings: object, paseo: HostReader) {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const prompt = (await startPlugin(settings, undefined, paseo)({})).appendSystemPrompt;
+    assert.deepEqual(prompt, ["line from a plugin that sorts first", coordinatorLine(path.join(directory, "pstack"))]);
+    return readFile();
+  }
+
+  it("gives each entry its number, family, vendor, source and mark", async () => {
+    const text = await openWith({ principles: "on" }, fakePaseo());
+    assert.deepEqual(seatLines(text, "arena runners"), [
+      ["1. claude/claude-fable-5-2 high; family claude-fable, vendor claude; from pstack; available"],
+      ["1. claude/claude-opus-5-5 high; family claude, vendor claude; from pstack; available"],
+      ["1. antigravity/gemini-4-neon xhigh; family gemini, vendor gemini; from pstack; available"],
+    ]);
+    assert.ok(!text.includes(NO_MARKS));
+  });
+
+  it("lists a single-seat role's default list as its fallbacks, with a disabled provider marked", async () => {
+    const text = await openWith(
+      { principles: "on", roleModels: { default: [gpt, opusXhigh, "inherit-parent"] } },
+      fakePaseo({ entries: withProvider("codex", { enabled: false }) }),
+    );
+    assert.deepEqual(seatLines(text, "bug-fix"), [
+      [
+        "1. codex/gpt-6.2-sol high; family gpt, vendor gpt; from default list; not available: provider disabled",
+        "2. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from default list; available",
+        "3. inherit-parent; family unknown: inherit-parent; from default list; available",
+      ],
+    ]);
+  });
+
+  it("takes a profile's family from the host's profiles", async () => {
+    const text = await openWith(
+      { principles: "on", roleModels: { "swarm workers": [{ profile: "fast-worker" }] } },
+      fakePaseo({ profiles: [{ id: "fast-worker", provider: "claude", model: "claude-haiku-5-5" }] }),
+    );
+    assert.deepEqual(seatLines(text, "swarm workers"), [
+      ["1. profile:fast-worker; family claude, vendor claude; from setting; available"],
+    ]);
+  });
+
+  it("holds no provider label and no profile name", async () => {
+    const entries = BUILT_IN.map((entry) => ({ ...entry, label: "label-sentinel" }));
+    const profiles = [{ id: "fast-worker", provider: "claude", model: "claude-haiku-5-5", name: "profile-name-sentinel" } as never];
+    const text = await openWith({ principles: "on", roleModels: { "swarm workers": [{ profile: "fast-worker" }] } }, fakePaseo({ entries, profiles }));
+    assert.ok(!text.includes("label-sentinel"), text);
+    assert.ok(!text.includes("profile-name-sentinel"), text);
+  });
+
+  it("is still written, with no marks, when a call fails, and the open gets its line", async (t) => {
+    const warn = warnings(t);
+    const paseo = fakePaseo({
+      snapshot: async () => {
+        throw new Error("transport closed");
+      },
+    });
+    const text = await openWith({ principles: "on", roleModels: { "swarm workers": [{ profile: "fast-worker" }] } }, paseo);
+    assert.ok(text.includes(NO_MARKS), text);
+    assert.deepEqual(seatLines(text, "bug-fix"), [["1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack"]]);
+    // With no profiles read, a profile's family is unknown for that reason, not because the profile is missing.
+    assert.deepEqual(seatLines(text, "swarm workers"), [["1. profile:fast-worker; family unknown: profiles not read; from setting"]]);
+    assert.deepEqual(warn.mock.calls.map((call) => String(call.arguments[0])), [
+      "[paseo-pstack] agent agent-1: no availability marks: transport closed",
+    ]);
+  });
+
+  it("is still written, with no marks, when a call is slower than the timeout", async (t) => {
+    const warn = warnings(t);
+    const started = performance.now();
+    const text = await openWith({ principles: "on" }, fakePaseo({ snapshot: never }));
+    const elapsed = performance.now() - started;
+    assert.ok(text.includes(NO_MARKS), text);
+    assert.ok(elapsed >= 2000 && elapsed < 4000, `the open took ${Math.round(elapsed)} ms`);
+    assert.deepEqual(warn.mock.calls.map((call) => String(call.arguments[0])), [
+      "[paseo-pstack] agent agent-1: no availability marks: no answer within 2000 ms",
+    ]);
+  });
+});
+
 // A hand-edited `roleModels` that breaks its contract costs only the broken part.
 describe("a hand-edited roleModels that breaks its contract", () => {
   const readFile = () => readFileSync(roleModelsFile(), "utf8");
-  const roleLine = (role: string) => readFile().split("\n").find((line) => line.startsWith(`${role}: `));
+  const order = (role: string) => seatOrder(readFile(), role);
   const opus = { provider: "claude", model: "claude-opus-5-5", thinking: "high" };
   const sonnet = { provider: "claude", model: "claude-sonnet-5-5", thinking: "high" };
   const gpt = { provider: "codex", model: "gpt-6.2-sol", thinking: "high" };
-  const defaultBugFix = "bug-fix: claude/claude-opus-5-5 xhigh (default)";
 
   /** Opens a coordinator on the document and checks the hook still adds both lines. */
   async function openCoordinator(stored: unknown, t: TestContext) {
@@ -679,8 +800,8 @@ describe("a hand-edited roleModels that breaks its contract", () => {
       { principles: "on", roleModels: { "bug-fix": [{ provider: "claude", model: "claude-opus-5-5" }], "swarm workers": [gpt] } },
       t,
     );
-    assert.equal(roleLine("bug-fix"), defaultBugFix);
-    assert.equal(roleLine("swarm workers"), "swarm workers: codex/gpt-6.2-sol high (setting)");
+    assert.deepEqual(order("bug-fix"), OPUS_XHIGH_PSTACK);
+    assert.deepEqual(order("swarm workers"), [["codex/gpt-6.2-sol high [setting]"]]);
     const warning =
       'roleModels "bug-fix" entry 1: missing "thinking". The default is used for "bug-fix".';
     assert.ok(readFile().endsWith(`## Warnings\n\n- ${warning}\n`), readFile());
@@ -692,19 +813,20 @@ describe("a hand-edited roleModels that breaks its contract", () => {
       { principles: "on", roleModels: { "arena runners": [opus, sonnet], "bug-fix": ["inherit-parent"] } },
       t,
     );
-    assert.equal(
-      roleLine("arena runners"),
-      "arena runners: claude/claude-fable-5-2 high, claude/claude-opus-5-5 high, antigravity/gemini-4-neon xhigh (default)",
-    );
-    assert.equal(roleLine("bug-fix"), "bug-fix: inherit-parent (setting)");
+    assert.deepEqual(order("arena runners"), [
+      ["claude/claude-fable-5-2 high [pstack]"],
+      ["claude/claude-opus-5-5 high [pstack]"],
+      ["antigravity/gemini-4-neon xhigh [pstack]"],
+    ]);
+    assert.deepEqual(order("bug-fix"), [["inherit-parent [setting]"]]);
     assert.match(String(warn.mock.calls[0]?.arguments[0]), /every entry is in model family "claude".*The default is used for "arena runners"\./);
     assert.equal(warn.mock.callCount(), 1);
   });
 
   it("gives every role its default, with one warning, when roleModels is not an object", async (t) => {
     const { warn } = await openCoordinator({ principles: "on", roleModels: [opus] }, t);
-    assert.equal(roleLine("bug-fix"), defaultBugFix);
-    assert.ok(!readFile().split("\n").some((line) => line.endsWith("(setting)")), readFile());
+    assert.deepEqual(order("bug-fix"), OPUS_XHIGH_PSTACK);
+    assert.ok(!readFile().includes("; from setting;"), readFile());
     const warning = "roleModels must be an object that maps role names to lists, got a list. Every role uses its default.";
     assert.ok(readFile().endsWith(`## Warnings\n\n- ${warning}\n`), readFile());
     assert.equal(warn.mock.callCount(), 1);
@@ -726,8 +848,8 @@ describe("a hand-edited roleModels that breaks its contract", () => {
       t,
     );
     assert.equal(warn.mock.callCount(), 2);
-    assert.equal(roleLine("bug-fix"), defaultBugFix);
-    assert.equal(roleLine("hillclimb"), "hillclimb: claude/claude-opus-6 high (setting)");
+    assert.deepEqual(order("bug-fix"), OPUS_XHIGH_PSTACK);
+    assert.deepEqual(order("hillclimb"), [["claude/claude-opus-6 high [setting]"]]);
   });
 });
 

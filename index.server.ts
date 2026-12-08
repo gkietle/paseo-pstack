@@ -4,9 +4,10 @@ import type {
   PluginServerContribution,
   PluginSettings,
 } from "@getpaseo/plugin/server";
-import { loadRoleModels, resolveRoleModels } from "./shared/role-models.ts";
+import { loadRoleModels, resolveRolePlans, type RolePlan, type Target } from "./shared/role-models.ts";
 import { loadCoordinatorLabels, pstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
+import { readHost, type HostReader } from "./server/availability.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
 import { findPortRoot, paseoHomeFromEnv, type PortRoot } from "./server/port-root.ts";
 import { renderRoleModelsFile, writeRoleModelsFile } from "./server/role-models-file.ts";
@@ -21,7 +22,10 @@ export interface PstackServer {
   registerSettings(definition: typeof pstackSettings): Pick<PluginSettings<typeof pstackSettings.schema>, "read">;
   addHook(
     name: "agent.open.before",
-    handler: (payload: PluginHookPayload<"agent.open.before">) => Promise<PluginHookResult<"agent.open.before">>,
+    handler: (
+      payload: PluginHookPayload<"agent.open.before">,
+      context: { paseo: HostReader },
+    ) => Promise<PluginHookResult<"agent.open.before">>,
   ): () => void;
   handle(
     contract: typeof runSkill,
@@ -29,14 +33,40 @@ export interface PstackServer {
   ): void;
 }
 
-/** Writes the effective role models and names the file in the coordinator line. */
-async function coordinatorLine({ root, roleModels, agentId }: { root: PortRoot; roleModels: unknown; agentId: string }) {
+const targetsOf = (plans: readonly RolePlan[]): Target[] =>
+  plans.flatMap((plan) => ("seats" in plan ? plan.seats : [plan.seat]).flatMap(({ first, fallbacks }) => [first, ...fallbacks]))
+    .map(({ target }) => target);
+
+/**
+ * Writes the effective role models, with a mark for each target the host shows, and names the file
+ * in the coordinator line. A failed or slow read of the host writes the file without marks.
+ */
+async function coordinatorLine({
+  root,
+  roleModels,
+  agentId,
+  paseo,
+}: {
+  root: PortRoot;
+  roleModels: unknown;
+  agentId: string;
+  paseo: HostReader;
+}) {
+  const started = performance.now();
   const { roles, warnings } = loadRoleModels(roleModels);
   for (const warning of warnings) console.warn(`${LOG_PREFIX} agent ${agentId}: ${warning}`);
+  // Every target the roles can open, for the providers whose models the read may need to list.
+  const host = await readHost(paseo, targetsOf(resolveRolePlans(roles, [])));
+  const read = performance.now() - started;
+  if (host.kind === "failed") console.warn(`${LOG_PREFIX} agent ${agentId}: no availability marks: ${host.why}`);
+  const profiles = host.kind === "read" ? host.host.profiles : [];
   const roleModelsFile = await writeRoleModelsFile({
     paseoHome: paseoHomeFromEnv(process.env),
-    text: renderRoleModelsFile({ roles: resolveRoleModels(roles), warnings }),
+    text: renderRoleModelsFile({ plans: resolveRolePlans(roles, profiles), host, warnings }),
   });
+  console.info(
+    `${LOG_PREFIX} agent ${agentId}: role models file written in ${Math.round(performance.now() - started)} ms, host read ${Math.round(read)} ms`,
+  );
   return lineText({ role: "coordinator", root, roleModelsFile });
 }
 
@@ -52,7 +82,7 @@ function contribute(server: PstackServer) {
     return pending;
   };
 
-  server.addHook("agent.open.before", ({ request }) => serial(async () => {
+  server.addHook("agent.open.before", ({ request }, { paseo }) => serial(async () => {
     // A throw here would fail the agent's open, so every failure adds no line and logs why.
     try {
       const state = await settings.read();
@@ -91,7 +121,7 @@ function contribute(server: PstackServer) {
           const line =
             decision.role === "worker"
               ? lineText({ role: "worker", root: found.root })
-              : await coordinatorLine({ root: found.root, roleModels: state.values.roleModels, agentId: request.agentId });
+              : await coordinatorLine({ root: found.root, roleModels: state.values.roleModels, agentId: request.agentId, paseo });
           return { ...request, appendSystemPrompt: [...(request.appendSystemPrompt ?? []), line] };
         }
         default: {

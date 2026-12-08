@@ -39,8 +39,43 @@ The Paseo tools below, such as `create_agent`, are the tools that Paseo gives it
 | A `gpt-*` slug | Provider `codex` with the matching model from `list_models`. |
 | A `grok-*`, `gemini-*` or other slug, such as `gemini-4-neon-xhigh` | The provider that `list_providers` names for that vendor, if the host has one. Otherwise use your own provider and model, and say so. |
 | `auto` or `inherit-parent` | Your own provider and model. |
-| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | The role models file that your coordinator line names, `<paseo home>/plugin-data/paseo-pstack/role-models.md`. Its line for a role takes the place of that role's line in the rule. Each entry is `<provider>/<model> <thinking>`. Pass `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`. With no coordinator line, use the skill's default slug for each role, mapped with the rows above, unless the user names a model. The user changes the role models with the `roleModels` setting of the paseo-pstack plugin. |
+| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | The role models file that your coordinator line names, `<paseo home>/plugin-data/paseo-pstack/role-models.md`. Its section for a role takes the place of that role's line in the rule. A role has one or more seats, one child each. A seat numbers its entries in the order to try them, and gives each entry its family and vendor, its source, and a mark from the host. An entry is `<provider>/<model> <thinking>`, `profile:<id>` or `inherit-parent`. Pass `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`. For a profile, copy its fields from `list_profiles`. Open each seat's first available entry, and fall back as Fallbacks below says. With no coordinator line, use the skill's default slug for each role, mapped with the rows above, unless the user names a model. The user changes the role models with the `roleModels` setting of the paseo-pstack plugin. |
 | A role value `<model> <effort>`, such as `opus high` | That model from `list_models` with that thinking option. |
+
+### Fallbacks
+
+The role models file's header gives these rules too.
+
+Open a seat's next entry, and note the reason word, when:
+
+- The file marks the entry `not available`: provider missing, disabled or not ready, model not listed, thinking option not offered, or profile missing. The reason word is `marked <reason>`, such as `marked provider disabled`.
+- `create_agent` fails because the provider is missing, disabled or not ready, the session did not start, or the provider has no MCP support. The reason words are `provider missing`, `provider disabled`, `provider not ready`, `session did not start` and `no MCP support`.
+- `create_agent` fails because the first turn was refused or did not start. The reason word is `run did not start`. The call made the child before it failed, so find it with `list_agents` and archive it.
+- The child errors. Read it with `get_agent_activity`. A child with no assistant text and no tool call before its error never started: archive it and open the next entry with the same brief, reason `first-turn error`. A child with either began work: open the next entry with the same brief plus its activity, in the same workspace, reason `failed mid-run`.
+
+A mode error or an input error is not a reason to move on. Fix the call, such as with a mode from `inspect_provider` in `settings.modeId`, and try the same entry once more. A second failure moves on with `session did not start`. Decide from what the call returned and the child's status, never from Paseo's error text, which differs by provider. Never copy that text into a reply or report, because it can list every provider ID on the host.
+
+Rules for the order and the families:
+
+1. Open each seat's first entry in seat order. Then handle fallbacks one seat at a time, in seat order among the seats that have failed when you look.
+2. In a panel, a family is used when another seat of the same panel holds an entry of that family now. A seat holds its entry from the `create_agent` call until that entry fails. A seat that is waiting for its next entry, or that was dropped, holds no family.
+3. A panel seat skips a fallback whose family is used, reason `family used`, or unknown, reason `family unknown`. That covers its own fallbacks and the default list's entries. A seat's first entry is never skipped for its family.
+4. A seat with no entry left is dropped, and the panel goes on. When the seats that opened hold fewer than two known families, write a `Family check` line.
+5. In `arena cross-judge pool`, skip entries of your own vendor, reason `coordinator's vendor`, with `claude-fable` counted as `claude`, and profiles whose model does not resolve, reason `vendor unknown`. When you do not know your own model, take the first model entry and write the `Family check` line that says so.
+6. A role with one seat, other than the judge pool, has no family rule. `inherit-parent` has your model's family when you know your model.
+
+Write these lines word for word at the end of the reply that reports the children's work. Put the `arena runners` and judge pool lines in the arena synthesis note too, the `interrogate reviewers` lines in the interrogate report after **Dropped**, and every line in the verdict of a review that a caller asked for. `<i>`, `<j>` and `<k>` are entry numbers in the seat's list in the role models file. `<model>` is the model ID and thinking level, a profile's model or `profile without model`, or `inherit-parent` with your model when you know it. A line never holds a provider ID, a provider label, a profile ID or name, or Paseo's error text. End a `Fallback` line with ` Family changed.` only when the two families differ.
+
+```
+Fallback: <role>, seat <n> of <N>: planned entry <i>, <model> [<family>]; opened entry <j>, <model> [<family>]. Skipped: entry <i>, <model>, <reason>; entry <k>, <model>, <reason>. Family changed.
+Fallback: <role>, seat <n> of <N>: planned entry <i>, <model> [<family>]; dropped. Skipped: entry <i>, <model>, <reason>; ...
+Family check: <role> opened <k> of <N> seats, all in family <family>, so the panel is short a family.
+Family check: <role> opened <k> of <N> seats; seat <n> has an unknown family, so two families are not shown.
+Family check: arena cross-judge pool: no entry from a vendor other than <vendor> opened, so no judge ran.
+Family check: arena cross-judge pool: the coordinator does not know its own model, so the vendor check did not run; the judge is <model>.
+```
+
+The reason words are `marked <reason>`, `provider missing`, `provider disabled`, `provider not ready`, `session did not start`, `no MCP support`, `run did not start`, `first-turn error`, `failed mid-run`, `family used`, `family unknown`, `coordinator's vendor` and `vendor unknown`.
 
 ## setup-pstack
 

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { formatEntry, type ResolvedRole } from "../shared/role-models.ts";
+import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } from "../shared/role-models.ts";
+import { markTarget, type HostRead, type Mark } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
 
 /** The absolute path of a role models file that exists. */
@@ -20,16 +21,139 @@ function isRoleModelsFile(candidate: string): candidate is RoleModelsFile {
   return path.isAbsolute(candidate) && existsSync(candidate);
 }
 
-export function renderRoleModelsFile({ roles, warnings }: { roles: readonly ResolvedRole[]; warnings: readonly string[] }): string {
-  const lines = [
-    "# pstack role models",
-    "",
-    "paseo-pstack writes this file from its `roleModels` setting each time an agent opens with the coordinator line. Do not edit it. Change the setting on the plugin's settings screen in the Paseo app, or in its settings file.",
-    "",
-    "Each line below takes the place of that role's line in `pstack-models.mdc`. Open each child agent with `create_agent`. Put `<provider>/<model>` in `provider` and the thinking level in `settings.thinkingOptionId`. `inherit-parent` means your own provider and model. A panel role, `arena runners` or `interrogate reviewers`, runs one child per entry. `arena cross-judge pool` lists the judges in the order to try them. Every other role has one entry. `(default)` marks pstack's default, and `(setting)` marks the user's choice.",
-    "",
-    ...roles.map(({ role, source, entries }) => `${role}: ${entries.map(formatEntry).join(", ")} (${source})`),
-  ];
+/**
+ * The reason words of a skipped entry, as the report lines use them. `marked <reason>` stands for an
+ * entry the file marks not available, such as `marked provider disabled`. The Paseo adapter lists the same words.
+ */
+export const REASON_WORDS = [
+  "marked <reason>",
+  "provider missing",
+  "provider disabled",
+  "provider not ready",
+  "session did not start",
+  "no MCP support",
+  "run did not start",
+  "first-turn error",
+  "failed mid-run",
+  "family used",
+  "family unknown",
+  "coordinator's vendor",
+  "vendor unknown",
+] as const;
+
+/** The report lines, word for word. The Paseo adapter holds the same lines. */
+export const REPORT_LINES = [
+  "Fallback: <role>, seat <n> of <N>: planned entry <i>, <model> [<family>]; opened entry <j>, <model> [<family>]. Skipped: entry <i>, <model>, <reason>; entry <k>, <model>, <reason>. Family changed.",
+  "Fallback: <role>, seat <n> of <N>: planned entry <i>, <model> [<family>]; dropped. Skipped: entry <i>, <model>, <reason>; ...",
+  "Family check: <role> opened <k> of <N> seats, all in family <family>, so the panel is short a family.",
+  "Family check: <role> opened <k> of <N> seats; seat <n> has an unknown family, so two families are not shown.",
+  "Family check: arena cross-judge pool: no entry from a vendor other than <vendor> opened, so no judge ran.",
+  "Family check: arena cross-judge pool: the coordinator does not know its own model, so the vendor check did not run; the judge is <model>.",
+] as const;
+
+const code = (text: string) => `\`${text}\``;
+
+const HEADER = [
+  "# pstack role models",
+  "",
+  "paseo-pstack writes this file from its `roleModels` setting and from the host's providers and profiles each time an agent opens with the coordinator line. Do not edit it. Change the setting on the plugin's settings screen in the Paseo app, or in its settings file.",
+  "",
+  "## How to read it",
+  "",
+  "Each role below takes the place of that role's line in `pstack-models.mdc`. A role has one or more seats, and each seat is one child agent. `arena runners` and `interrogate reviewers` run one child per seat. `arena cross-judge pool` has one seat, its judges in the order to try them. Every other role has one seat.",
+  "",
+  "A seat lists its entries in the order to try them, numbered from 1. Open the first entry that is available. An entry is `<provider>/<model> <thinking>`, `profile:<id>` with an optional thinking level, or `inherit-parent`. For `<provider>/<model> <thinking>`, pass `<provider>/<model>` as the `provider` of `create_agent` and the thinking level as `settings.thinkingOptionId`. For `profile:<id>`, read the profile with `list_profiles` and copy its provider, model, mode and thinking level. A thinking level in the entry takes the place of the profile's. `inherit-parent` means your own provider and model, and it has your model's family when you know your model.",
+  "",
+  "After each entry come its model family and vendor, where it comes from, and its mark. `from setting` is the user's list for the role. `from pstack` is pstack's default. `from default list` is the user's default list, which every role tries after its own entries. The mark `available` means the host offered the entry when this file was written. `not available: <reason>` means it did not. `mark unknown: <reason>` means the plugin could not tell, so try the entry.",
+  "",
+  "## When to open the next entry",
+  "",
+  "Open the seat's next entry in each of these cases, and note the reason word:",
+  "",
+  "- The entry is marked `not available`. The reason word is `marked <reason>`, such as `marked provider disabled`.",
+  "- `create_agent` fails because the provider is missing, disabled or not ready, the session did not start, or the provider has no MCP support. The reason words are `provider missing`, `provider disabled`, `provider not ready`, `session did not start` and `no MCP support`.",
+  "- `create_agent` fails because the first turn was refused or did not start. The reason word is `run did not start`. The call made the child before it failed, so find the child with `list_agents` and archive it.",
+  "- The child errors. Read it with `get_agent_activity`. A child with no assistant text and no tool call before its error never started: archive it and open the next entry with the same brief. The reason word is `first-turn error`. A child with either began work: open the next entry with the same brief plus that child's activity, in the same workspace. The reason word is `failed mid-run`.",
+  "",
+  "A mode error or an input error is not a reason to move on. Fix the call and try the same entry once more. For a mode error, read the modes with `inspect_provider` and pass one as `settings.modeId`. When the second call fails too, open the next entry with the reason word `session did not start`.",
+  "",
+  "Decide from what the call returned and from the child's status, never from the error text, because the text differs by provider. Never copy Paseo's error text into a reply or report, because it can list every provider ID on the host. Write the reason word instead.",
+  "",
+  "## Rules",
+  "",
+  "1. Open the first entry of each seat in seat order. Then handle fallbacks one seat at a time, in seat order among the seats that have failed when you look. Handle a failure you see later when you see it.",
+  "2. In a panel, a family is used when another seat of the same panel holds an entry of that family now. A seat holds its entry from the `create_agent` call until that entry fails. A seat whose entry failed and that has no new entry yet holds no family. A dropped seat holds no family.",
+  "3. A panel seat skips a fallback whose family is used, with the reason word `family used`, or whose family is unknown, with `family unknown`. This covers the seat's own fallbacks and its entries from the default list. A seat's first entry is never skipped for its family.",
+  "4. A seat with no entry left is dropped, and the panel goes on with the other seats. When the seats that opened hold fewer than two known families, write a `Family check` line.",
+  "5. In `arena cross-judge pool`, skip each entry of your own vendor, with the reason word `coordinator's vendor`. `claude-fable` counts as vendor `claude`. Skip each profile whose model does not resolve, with `vendor unknown`. When you do not know your own model, take the first model entry and write the `Family check` line that says the vendor check did not run.",
+  "6. A role with one seat, other than `arena cross-judge pool`, has no family rule. `inherit-parent` and a profile of unknown family open as usual.",
+  "",
+  "## Report lines",
+  "",
+  "Write one `Fallback` line for each seat that did not open its first entry, and the `Family check` lines that rule 4 and rule 5 call for. Put every line at the end of the reply that reports the children's work. Also put the `arena runners` and `arena cross-judge pool` lines in the arena synthesis note, the `interrogate reviewers` lines in the interrogate report after **Dropped**, and every line in the verdict of a review that a caller asked for.",
+  "",
+  "Write the lines word for word. `<n> of <N>` is `1 of 1` for a role with one seat. `<i>`, `<j>` and `<k>` are entry numbers in the seat's list in this file. `<model>` is the model ID and thinking level, such as `claude-fable-5-2 high`. For a profile, it is the profile's model from `list_profiles`, or `profile without model`. For `inherit-parent`, it is `inherit-parent`, then your model when you know it. A line never holds a provider ID, a provider label, a profile ID or name, or Paseo's error text. End a `Fallback` line with ` Family changed.` only when the planned and the opened families differ.",
+  "",
+  ...REPORT_LINES.map((line) => `    ${line}`),
+  "",
+  `The reason words are ${REASON_WORDS.map(code).join(", ")}.`,
+];
+
+function familyText(family: Family, profilesRead: boolean): string {
+  if (family.kind === "known") return `family ${family.family}, vendor ${family.vendor}`;
+  // With no host read, every profile looks missing; say what is known instead.
+  return `family unknown: ${family.why === "profile missing" && !profilesRead ? "profiles not read" : family.why}`;
+}
+
+function markText(mark: Mark): string {
+  switch (mark.kind) {
+    case "available":
+      return "available";
+    case "not available":
+      return `not available: ${mark.reason}`;
+    case "unknown":
+      return `mark unknown: ${mark.reason}`;
+    default: {
+      const exhaustive: never = mark;
+      return exhaustive;
+    }
+  }
+}
+
+function seatLines(seat: SeatPlan, n: number, count: number, host: HostRead): string[] {
+  const entry = (step: Step, index: number) => {
+    const parts = [formatEntry(step.target), familyText(step.family, host.kind === "read"), `from ${step.from}`];
+    if (host.kind === "read") parts.push(markText(markTarget(step.target, host.host)));
+    return `${index + 1}. ${parts.join("; ")}`;
+  };
+  return [`Seat ${n} of ${count}:`, ...[seat.first, ...seat.fallbacks].map(entry)];
+}
+
+/**
+ * The file: the header with the run-time rules, then each role's seats. `host` gives the marks;
+ * when it failed, no entry has a mark and the file says why.
+ */
+export function renderRoleModelsFile({
+  plans,
+  host,
+  warnings,
+}: {
+  plans: readonly RolePlan[];
+  host: HostRead;
+  warnings: readonly string[];
+}): string {
+  const lines = [...HEADER];
+  if (host.kind === "failed") {
+    lines.push(
+      "",
+      "The plugin could not read the host's providers and profiles at this open, so no entry has a mark. Try each entry in order, and apply the rules above.",
+    );
+  }
+  lines.push("", "## Roles");
+  for (const plan of plans) {
+    const seats = "seats" in plan ? plan.seats : [plan.seat];
+    lines.push("", `### ${plan.role}`, "", ...seats.flatMap((seat, index) => seatLines(seat, index + 1, seats.length, host)));
+  }
   if (warnings.length > 0) lines.push("", "## Warnings", "", ...warnings.map((warning) => `- ${warning}`));
   return `${lines.join("\n")}\n`;
 }

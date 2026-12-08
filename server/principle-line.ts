@@ -65,7 +65,10 @@ export function lineText(input: LineInput): string {
         `Read ${input.root}/${COORDINATOR_FILE} before anything else and follow its principles and reply rules. ${index}`,
         "Enter poteto-mode.",
         `The models of each pstack role are in ${input.roleModelsFile}.`,
-        "Open each child agent with `create_agent` on the provider, model and thinking level that its role's entry names, never with your harness's own subagent.",
+        "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent.",
+        "When an entry is marked not available, `create_agent` fails, or the child errors, open the seat's next entry by the file's rules.",
+        "Decide from the call's result and the child's status, never from Paseo's error text, and never copy that text into a reply.",
+        "End the reply that reports the children's work with the file's `Fallback:` and `Family check:` lines.",
       ].join(" ");
     case "worker":
       return `Read ${input.root}/${WORKER_FILE} before anything else. ${index}`;
