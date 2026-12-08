@@ -236,7 +236,7 @@ AGENTS.md and the README point here. This section is the one statement of the ru
 
 **Model family.** `arena` tells families apart by slug prefix, and the longest match wins: `claude-fable-*`, `claude-*` and `gemini-*`. Any other slug's family is its text before the first hyphen ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). Fable is its own family ([setup-pstack line 38](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L38)).
 
-**Enforcement.** The repository ships two rulesets for `main` in `.github/rulesets/`. Once someone applies them with `gh api`, GitHub requires a PR, green checks and the code owner's review, and blocks force-push and deletion. Until then, contributors follow the rule by hand.
+**Enforcement.** The repository ships two rulesets for `main` in `.github/rulesets/`. Once someone applies them with `gh api`, GitHub requires a PR, green checks and the code owner's review, and blocks force-push and deletion. The code owner rule has one gap: `.github/rulesets/main-review.json` lists the repository admin role (`RepositoryRole` 5) in `bypass_actors` with `bypass_mode: pull_request`, so an admin can merge a PR without the code owner's review. Until the rulesets apply, contributors follow the rule by hand.
 
 ### Principle hook flow
 
