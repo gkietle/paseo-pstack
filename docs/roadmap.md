@@ -90,6 +90,8 @@ The maintainer ran these checks on 2026-12-07 on scratch daemons started with `p
 
 These ran on 2026-12-07 without a Paseo daemon, in `test/role-models.test.ts`, `test/role-models-draft.test.ts` and `test/hook.test.ts`.
 
+P3b replaced the loading of `roleModels` that some rows below describe. A broken role now keeps its default and no longer fails the settings document.
+
 | Check | Evidence |
 |---|---|
 | One schema refuses and accepts the same values on a save and on a load | The tests run `roleModelsSchema` through stand-ins for the store's write and read. Each refusal in the [input contracts](architecture.md#role-models) gives its exact message on both paths, and a saved value parses again to itself. |
@@ -126,7 +128,7 @@ One stop cut runs short. The scratch daemon stopped when its temporary folder ra
 - **Removing the plugin leaves the role models file.** Paseo deletes the plugin's settings, but not `<paseo home>/plugin-data/paseo-pstack/role-models.md`.
 - **The file reaches agents only with `principles` on.** Only the coordinator line names it. `/paseo-pstack` is unchanged.
 - **Providers and thinking levels are not checked against the host.** The schema checks their form, not that the host has them.
-- **An invalid `roleModels` stops every principle line.** A value written by hand that the rules refuse makes the whole settings document invalid, so no agent gets a line, and the plugin log says why.
+- **A broken role in a hand-edited file is not used.** A role that the rules refuse keeps its default, with a warning, and a `roleModels` that is not an object gives every role its default. A Role models save on the screen drops the broken value.
 - **A save from the screen drops retired role names.** The screen has no field for them.
 - **The coordinator line names no permission mode for a child.** Each coordinator picks one. In the run above, a Claude Code coordinator in auto mode asked to open its Antigravity child with full access, the auto mode's classifier refused it, and the coordinator opened the child in another mode. The Antigravity coordinator opened its Claude Code child in `bypassPermissions`. So the same role can run with different permissions depending on the coordinator's provider and mode. Which mode a child should get, and whether the line should name it, is an open question for the maintainer.
 

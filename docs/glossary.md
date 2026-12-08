@@ -98,7 +98,7 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **`<abs>`.** The absolute path of the folder where Paseo installed the plugin. The principle lines name files under `<abs>/pstack/`.
 
-**`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to a list of entries. An entry is `inherit-parent`, the parent's own provider and model, or a provider, a model and a thinking level. A role with no key keeps pstack's default.
+**`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to a list of entries. An entry is `inherit-parent`, the parent's own provider and model, or a provider, a model and a thinking level. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited settings file also keeps its default, with a warning. The settings screen refuses to save such a role.
 
 **Role models file.** `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels`, with every role's entries, defaults filled in, before each coordinator line, and the line names it. It takes the place of the Cursor rule file `pstack-models.mdc`.
 

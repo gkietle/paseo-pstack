@@ -51,7 +51,7 @@ Paseo plugins are trusted code. Their server code runs unsandboxed with the acce
 | Settings screen | P1, built | `index.client.tsx` registers one screen, `client/settings-screen.tsx`, with `client.addSettingsScreen`. P3 added its Role models section. |
 | Skill index | P2, built | `pstack/skill-index.md`, which the sync tool writes on every build from the ported skill folders. The principle line gives its path. |
 | `/paseo-pstack` | P2, built | A slash command in the Paseo apps. The plugin's server tells the current agent to read and follow one skill. |
-| Role models | P3, built | `shared/role-models.ts` holds the roles, pstack's defaults and the schema of `roleModels`. `shared/model-families.ts` holds the model family table. |
+| Role models | P3, built | `shared/role-models.ts` holds the roles, pstack's defaults and the parser of `roleModels`. `shared/model-families.ts` holds the model family table. |
 | Role models file | P3, built | `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels` before each coordinator line, with `server/role-models-file.ts`, and the line names it. |
 
 ### Port folder, adapter and rules
@@ -165,7 +165,12 @@ A coordinator passes `<provider>/<model>` as `create_agent`'s `provider` and the
 
 **Model family table.** A panel must span two model families. The family comes from the model ID, not the provider, because one provider can serve models of several families: Antigravity also serves `claude-opus-5-5`. `shared/model-families.ts` lists the known IDs in four families: `claude-fable`, `claude`, `gemini` and `gpt`. The families follow `arena`'s prefix rule, where Fable is its own family ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). An ID missing from the table gets its text before the first `-` as its family, and a warning. It never fails on that alone.
 
-**Input contracts.** One schema, `roleModelsSchema` in `shared/role-models.ts`, checks the value. Paseo's settings store runs it on each read and each write ([settings store lines 119 and 157](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L119-L157)), and the app runs it before a save and on the loaded values ([use-settings.ts lines 57 and 96](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/app/src/plugins/settings/use-settings.ts#L57-L96)). So a value typed on the screen and a value written by hand meet the same rules. The store reports only the issue messages, joined by line breaks, without their paths ([line 10](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L10)), so each message names the role, the entry and the value.
+**Input contracts.** One parser, `parseRoleModels` in `shared/role-models.ts`, judges the value role by role. Each message names the role, the entry and the value. In the table below, "refused" means one thing on a save and another on a load:
+
+- **A save from the settings screen.** `checkRoleModels` refuses the whole value, and nothing is saved.
+- **A load.** `loadRoleModels` leaves out only the broken part and adds a warning. A broken role keeps its default, an unknown role is ignored, and a value that is not an object gives every role its default. The hook and the settings screen load this way, and the hook writes the role models file from the result.
+
+Paseo's settings store runs the plugin's settings schema on each read and each write ([settings store lines 119 and 157](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L119-L157)), and the app runs it before a save and on the loaded values ([use-settings.ts lines 57 and 96](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/app/src/plugins/settings/use-settings.ts#L57-L96)). That schema keeps `roleModels` as any JSON value, so a broken role cannot make the settings document invalid, and the hook still adds its line. The cost is that Paseo's server-side write no longer refuses a bad `roleModels` from a client other than the settings screen. The next load falls back, with a warning.
 
 | Value | Result |
 |---|---|
@@ -185,7 +190,7 @@ The retired names are the ten role names that upstream `setup-pstack` used befor
 
 **The role models file.** Before it adds a coordinator line, the hook writes `<paseo home>/plugin-data/paseo-pstack/role-models.md` and names it in the line. The file has a short header that says how to use an entry, then one line per role in the order above, with each entry as `<provider>/<model> <thinking>` and `(default)` or `(setting)` after it. The warnings follow under `## Warnings`, and the hook also writes them to the plugin log. Paseo gives a plugin no data folder, so the file sits under `plugin-data/` in the Paseo home, apart from the installed folder, which `paseo plugin update` replaces, and from Paseo's settings store. The hook writes through a temporary file and a rename, so a reader never sees half a file. It skips the write when the bytes are equal. It handles one agent open at a time, so an open that read the settings before a save cannot write its file after an open that read them after it. A failed write gives no line, and the plugin log says why. A worker gets no file and an unchanged line; its coordinator's brief names its model.
 
-**The settings screen.** The Role models section has one field per role. A field holds the role's entries separated by commas, each `<provider>/<model> <thinking>` or `inherit-parent`. The provider ends at the first `/`, so a model ID may hold one. An empty field keeps the default, and the field's hint shows it. Save sends every field through `roleModelsSchema`, so the screen refuses a value with the message a hand-edited file gets. A stale draft gets a conflict instead of saving over another client's change, and Reload shows the saved values. The warnings show below the fields. The screen has no field for a retired role name, so a save from the screen drops it.
+**The settings screen.** The Role models section has one field per role. A field holds the role's entries separated by commas, each `<provider>/<model> <thinking>` or `inherit-parent`. The provider ends at the first `/`, so a model ID may hold one. An empty field keeps the default, and the field's hint shows it. Save sends every field through `checkRoleModels`, so the screen refuses a value that a load would fall back on, and shows the message that the load's warning carries. A stale draft gets a conflict instead of saving over another client's change, and Reload shows the saved values. The warnings show below the fields, and a broken role from a hand edit shows an empty field. A save of `principles` or `excludeLabels` writes `roleModels` back as it was. A Role models save writes only what the fields hold, so it drops a retired role name, an unknown role and a broken role's stored value.
 
 ### Panels and `swarm`
 
@@ -239,7 +244,7 @@ AGENTS.md and the README point here. This section is the one statement of the ru
 
 The hook decides in this order:
 
-1. The settings fail the schema, for example a `roleModels` value written by hand that the [role models](#role-models) rules refuse. No line, and a log entry.
+1. The settings fail the schema, for example a `principles` value other than `off` or `on`. No line, and a log entry. A `roleModels` value that breaks the [role models](#role-models) rules does not fail the schema.
 2. `principles` is `off`. No line. This is the default.
 3. The agent carries a label whose key is in `excludeLabels`. No line.
 4. The hook finds no single installed folder in `config.json`, as described in [principle hook](#principle-hook). No line, and a log entry.
@@ -295,7 +300,7 @@ Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill inde
 |---|---|---|---|---|
 | `principles` | `"off"` or `"on"` | `"off"` | P1 | `"on"` adds the coordinator line or the worker line, each with the skill index path, to each agent that opens. `"off"` adds nothing. |
 | `excludeLabels` | list of label keys | `[]` | P1 | An agent that carries a label with one of these keys, whatever its value, gets no line from this plugin. |
-| `roleModels` | map from pstack role to a list of entries, each `"inherit-parent"` or `{provider, model, thinking}` | `{}`, so every role keeps pstack's default | P3 | The models of the roles the user changed, such as `arena runners` or `swarm workers`. A panel role takes at least two entries from two model families, every other role exactly one. A retired role name is accepted, changes no role and gets a warning. The [role models](#role-models) section gives the rules. It takes the place of the Cursor rule file that `setup-pstack` writes. |
+| `roleModels` | map from pstack role to a list of entries, each `"inherit-parent"` or `{provider, model, thinking}` | `{}`, so every role keeps pstack's default | P3 | The models of the roles the user changed, such as `arena runners` or `swarm workers`. A panel role takes at least two entries from two model families, every other role exactly one. A retired role name is accepted, changes no role and gets a warning. A role that breaks the rules in a hand-edited file keeps its default, with a warning. The [role models](#role-models) section gives the rules. It takes the place of the Cursor rule file that `setup-pstack` writes. |
 
 ### Setting values
 

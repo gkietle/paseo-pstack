@@ -66,7 +66,7 @@ c.card(40, 560, 440, 240, "Settings", [
     '                        label x: no line',
     "",
     "roleModels = {}         pstack's defaults",
-    "an invalid value        no line, a log",
+    "a broken role           default, warning",
     "",
     "set on the settings screen, or in",
     "the settings file without the app",
