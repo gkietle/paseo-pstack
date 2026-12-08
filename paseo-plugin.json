@@ -1,6 +1,7 @@
 {
   "id": "paseo-pstack",
   "name": "paseo-pstack",
+  "description": "Unofficial port of Lauren Tan's pstack engineering skills for Claude Code, Codex and Antigravity agents in Paseo, with a slash command, an optional principle line and per-role model settings.",
   "requirements": {
     "paseo": ">=0.17.0"
   }

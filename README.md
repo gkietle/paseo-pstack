@@ -20,13 +20,24 @@ It uses only pstack's own concepts. A coordinator starts workers, and a panel ru
 
 The [architecture](docs/architecture.md) explains each part and flow.
 
+## Other ways to get pstack
+
+pstack comes in four forms, Lauren Tan's original and three ports. Each targets a different tool.
+
+| Project | What you install | What you get |
+|---|---|---|
+| [pstack](https://github.com/cursor/plugins/tree/main/pstack), for Cursor and Claude Code | In Cursor, `/add-plugin pstack`. In Claude Code, `/plugin marketplace add cursor/plugins`, then `/plugin install pstack@cursor-plugins`. | The original skills and subagents. Claude Code gets a generated copy with an adapter that maps the Cursor names and skips the steps that need a Cursor-only feature. |
+| [t3-pstack](https://github.com/chhoumann/t3-pstack), for T3 Code | `npx -y github:chhoumann/t3-pstack install`, which installs a plugin into each agent home that T3 Code runs. | The skills with their Cursor calls rewritten for T3 Code's `t3-code` MCP tools, more skills from other `cursor/plugins` folders, a session-start hook that sends T3 chats into `poteto-mode`, and a per-role model sheet. It works only inside T3 Code. |
+| [pstack-codex](https://github.com/hoangnb24/pstack-codex), for Codex | The local Codex plugin `pstack-codex@pstack-local`, or a copy of the skills in one workspace with `python3 tools/stage.py`. | Skills adapted by hand for Codex, each named `pstack-<skill>`. It uses the model settings of Codex, and its author updates it by hand against a pinned upstream version. |
+| paseo-pstack, this repository, for Paseo | One plugin on the Paseo daemon, as [Install](#install) shows. | A generated copy of the upstream skills with a Paseo adapter, shared by the Claude Code, Codex and Antigravity agents in Paseo. It adds the optional principle line, `/paseo-pstack` and `roleModels`. |
+
 ## Install
 
 ```bash
-paseo plugin add git:<owner>/paseo-pstack
+paseo plugin add git:gkietle/paseo-pstack
 ```
 
-The plugin needs Paseo 0.17.0 or newer, on the daemon and in the app. Plugins must be on for the daemon. Turn them on in the app under Settings, Plugins, or set `"pluginsEnabled": true` in the daemon's `config.json`. While the repository is private, the daemon's host needs git access to it.
+The plugin needs Paseo 0.17.0 or newer, on the daemon and in the app. Plugins must be on for the daemon. Turn them on in the app under Settings, Plugins, or set `"pluginsEnabled": true` in the daemon's `config.json`.
 
 The plugin is trusted code. Its server code runs with your user's access, like every Paseo plugin. Read it before you install it.
 
