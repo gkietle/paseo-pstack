@@ -87,8 +87,8 @@ c.zone(40, 550, 1520, 400, "2. Run time, built in P1: the plugin in the Paseo da
 c.card(60, 610, 300, 140, "Install from git", [
     "paseo plugin add",
     "  git:<owner>/paseo-pstack",
-    "private repository: the daemon",
-    "  needs git access to it",
+    "public repository, installed",
+    "  with no registry listing",
 ], SLATE, icon="terminal")
 
 c.zone(390, 590, 660, 340, "paseo-pstack plugin", VIOLET, icon="webhook")

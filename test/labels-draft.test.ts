@@ -57,18 +57,18 @@ describe("the excluded label keys field", () => {
 });
 
 describe("the coordinator labels field", () => {
-  const stored = { ...saved, excludeLabels: ["kind"], coordinatorLabels: ["role=lead"] };
+  const stored = { ...saved, excludeLabels: ["kind"], coordinatorLabels: ["role=main"] };
 
   it("saves key=value entries and leaves the other settings as they were", () => {
-    const draft = typed(openDraft(stored.coordinatorLabels), " role=lead ,team=red, role=lead");
+    const draft = typed(openDraft(stored.coordinatorLabels), " role=main ,team=red, role=main");
     assert.deepEqual(planLabelsSave("coordinatorLabels", draft, stored), {
       kind: "save",
-      values: { ...stored, coordinatorLabels: ["role=lead", "team=red"] },
+      values: { ...stored, coordinatorLabels: ["role=main", "team=red"] },
     });
   });
 
   it("refuses to save an entry that is not key=value, and names it", () => {
-    for (const entry of ["role", "role=", "=lead", "role = lead"]) {
+    for (const entry of ["role", "role=", "=main", "role = main"]) {
       const draft = typed(openDraft(stored.coordinatorLabels), `team=red, ${entry}`);
       assert.deepEqual(planLabelsSave("coordinatorLabels", draft, stored), {
         kind: "invalid",

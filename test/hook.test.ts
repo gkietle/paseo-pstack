@@ -303,14 +303,14 @@ describe("coordinatorLabels", () => {
   }
 
   it("gives a child with a listed key=value label the coordinator line and the role models file", async () => {
-    const { line, root } = await appended(["team=red", "role=lead"], { ...child, role: "lead" });
+    const { line, root } = await appended(["team=red", "role=main"], { ...child, role: "main" });
     assert.deepEqual(line, [coordinatorLine(root)]);
     assert.ok(existsSync(roleModelsFile()));
   });
 
   it("gives a child whose listed key has another value the worker line", async () => {
-    for (const value of ["builder", "Lead", "lead ", ""]) {
-      const { line, root } = await appended(["role=lead"], { ...child, role: value });
+    for (const value of ["helper", "Main", "main ", ""]) {
+      const { line, root } = await appended(["role=main"], { ...child, role: value });
       assert.deepEqual(line, [workerLine(root)], JSON.stringify(value));
     }
   });
@@ -321,10 +321,10 @@ describe("coordinatorLabels", () => {
   });
 
   it("never matches an entry without a value by key alone, and warns for each bad entry", async (t) => {
-    const bad = ["role", "role=", "=lead", "role = lead", " role=lead", "role=lead "];
+    const bad = ["role", "role=", "=main", "role = main", " role=main", "role=main "];
     const warn = warnings(t);
     // Each label set is what a looser reading of one of the entries would match.
-    const labelSets: Record<string, string>[] = [{ role: "lead" }, { role: "" }, { "": "lead" }, { "role ": " lead" }, { " role": "lead" }, { role: "lead " }];
+    const labelSets: Record<string, string>[] = [{ role: "main" }, { role: "" }, { "": "main" }, { "role ": " main" }, { " role": "main" }, { role: "main " }];
     for (const labels of labelSets) {
       const { line, root } = await appended(bad, { ...child, ...labels });
       assert.deepEqual(line, [workerLine(root)], JSON.stringify(labels));
@@ -338,12 +338,12 @@ describe("coordinatorLabels", () => {
 
   it("keeps the valid entries beside a bad one", async (t) => {
     warnings(t);
-    const { line, root } = await appended(["role", "role=lead"], { ...child, role: "lead" });
+    const { line, root } = await appended(["role", "role=main"], { ...child, role: "main" });
     assert.deepEqual(line, [coordinatorLine(root)]);
   });
 
   it("keeps the coordinator line on a top-level agent with no listed label", async () => {
-    const { line, root } = await appended(["role=lead"], { role: "builder" });
+    const { line, root } = await appended(["role=main"], { role: "helper" });
     assert.deepEqual(line, [coordinatorLine(root)]);
   });
 
@@ -351,24 +351,24 @@ describe("coordinatorLabels", () => {
     const directory = install("a");
     writeConfig({ "paseo-pstack": { path: directory } });
     const open = startPlugin({ principles: "on" });
-    assert.deepEqual((await open({ ...child, role: "lead" })).appendSystemPrompt?.slice(1), [
+    assert.deepEqual((await open({ ...child, role: "main" })).appendSystemPrompt?.slice(1), [
       workerLine(path.join(directory, "pstack")),
     ]);
   });
 
   it("gives a listed agent no line when principles is off", async () => {
-    const { line } = await appended(["role=lead"], { ...child, role: "lead" }, { principles: "off" });
+    const { line } = await appended(["role=main"], { ...child, role: "main" }, { principles: "off" });
     assert.deepEqual(line, []);
   });
 
   it("gives a listed agent no line when excludeLabels holds one of its keys", async () => {
-    const { line } = await appended(["role=lead"], { ...child, role: "lead" }, { excludeLabels: ["role"] });
+    const { line } = await appended(["role=main"], { ...child, role: "main" }, { excludeLabels: ["role"] });
     assert.deepEqual(line, []);
   });
 
   it("gives a listed helper agent no line", async (t) => {
     t.mock.method(console, "info", () => {});
-    const { line } = await appended(["role=lead"], { role: "lead" }, {}, { title: "Commit generator" });
+    const { line } = await appended(["role=main"], { role: "main" }, {}, { title: "Commit generator" });
     assert.deepEqual(line, []);
   });
 });
