@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { DEFAULT_ROLE_MODELS, formatEntry, type ModelEntry } from "../shared/role-models.ts";
+import { DEFAULT_ROLE_MODELS, formatEntry, modelTarget, type ModelTarget } from "../shared/role-models.ts";
 
 // A weekly sync can bring new upstream defaults. A name or a layout this file cannot read fails
 // the test. Fix it with a reviewed change here and to DEFAULT_ROLE_MODELS, never with a skip.
@@ -74,14 +74,14 @@ function roleLines(block: string[]): Map<string, string[]> {
 }
 
 /** `<model>-<thinking>[-fast]` to {provider, model, thinking}, or a throw with the role and the entry. */
-function toPaseo(role: string, entry: string): ModelEntry {
+function toPaseo(role: string, entry: string): ModelTarget {
   const where = `${SOURCE}: role "${role}", entry "${entry}"`;
   const provider = Object.entries(PROVIDER_BY_PREFIX).find(([prefix]) => entry.startsWith(prefix))?.[1];
   assert.ok(provider, `${where}: unknown model prefix`);
   const parts = entry.replace(/-fast$/, "").split("-");
   const thinking = parts.pop() ?? "";
   assert.ok(THINKING.includes(thinking), `${where}: unknown thinking label "${thinking}"`);
-  return { provider, model: parts.join("-"), thinking };
+  return modelTarget(provider, parts.join("-"), thinking);
 }
 
 it("DEFAULT_ROLE_MODELS equals the defaults in setup-pstack step 5", () => {

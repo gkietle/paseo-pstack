@@ -40,6 +40,21 @@ export const KNOWN_MODELS: Readonly<Record<string, string>> = {
   "gpt-5.6-luna": "gpt",
 };
 
+/**
+ * The vendor of each table family. `claude-fable` is its own family but Claude's vendor, which is
+ * how arena's judge check counts it. A family missing here is its own vendor.
+ */
+const VENDOR_OF_FAMILY: Readonly<Record<string, string>> = {
+  "claude-fable": "claude",
+  claude: "claude",
+  gemini: "gemini",
+  gpt: "gpt",
+};
+
+export function vendorOf(family: string): string {
+  return Object.hasOwn(VENDOR_OF_FAMILY, family) ? (VENDOR_OF_FAMILY[family] ?? family) : family;
+}
+
 export type FamilyLookup = { kind: "known"; family: string } | { kind: "unknown"; family: string };
 
 /** A model ID missing from the table is its own family, named by its text before the first `-`. */
