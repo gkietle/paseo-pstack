@@ -5,6 +5,7 @@ import path from "node:path";
 import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } from "../shared/role-models.ts";
 import { markTarget, type HostRead, type Mark } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
+import { FOLLOW_UP, MARKER, MARKER_LINE } from "./principle-line.ts";
 
 /** The absolute path of a role models file that exists. */
 export type RoleModelsFile = string & { readonly __brand: "RoleModelsFile" };
@@ -35,10 +36,23 @@ export const REASON_WORDS = [
   "run did not start",
   "first-turn error",
   "failed mid-run",
+  "brief not read",
   "family used",
   "family unknown",
   "coordinator's vendor",
   "vendor unknown",
+] as const;
+
+/**
+ * The marker rules, in order. The header shows `MARKER_LINE` after the first and `FOLLOW_UP` after
+ * the third. The Paseo adapter holds the same paragraphs.
+ */
+export const MARKER_RULES = [
+  `The last line of every brief you send to a child opened from a role in the role models file is the marker line below, word for word. No brief is exempt. A brief that asks for a reply shape, such as one word, a JSON block or \`PASS\`, \`ISSUES\` or \`BLOCKED\`, asks for that shape above the marker line. The reply gives the shape, then ends with the marker, \`${MARKER}\`.`,
+  `When a child's turn finishes without an error, compare the reply's last non-empty line with \`${MARKER}\`, after trimming spaces and one pair of backticks around it. Only the last line counts. The marker anywhere else in the reply, such as in an echo of the brief, does not count. A turn that ends in \`error\` goes to the rule for a child that errors, with no marker check.`,
+  "A finished turn whose last line is not the marker gets one message to the same child, word for word:",
+  "A reply to that message that ends with the marker keeps the child. When it does not, send no second message. Treat the child as a child that errored, keyed on tool calls only. Read it with `get_agent_activity`. A child with no tool call is not available. Archive it and open the next entry with the same brief. The reason word is `brief not read`. A child with a tool call began work: open the next entry with the same brief plus that child's activity, in the same workspace. The reason word is `failed mid-run`. Both are fallbacks like any other. The numbered rules apply, and the seat gets a `Fallback` line. Decide from the last line and the tool calls, never from the rest of the reply's text.",
+  "A child opened from anything other than a role in the role models file, such as a profile that the user names for a task, gets neither the marker line nor this check.",
 ] as const;
 
 /** The report lines, word for word. The Paseo adapter holds the same lines. */
@@ -57,12 +71,15 @@ export const RULES = [
   "Open the first entry of each seat in seat order. Then handle fallbacks one seat at a time, in seat order among the seats that have failed when you look. Handle a failure you see later when you see it.",
   "In a panel, a family is used when another seat of the same panel holds an entry of that family now. A seat holds its entry from the `create_agent` call until that entry fails. A seat whose entry failed and that has no new entry yet holds no family. A dropped seat holds no family.",
   "A panel seat skips a fallback whose family is used, with the reason word `family used`, or whose family is unknown, with `family unknown`. This covers the seat's own fallbacks and its entries from the default list. A seat's first entry is never skipped for its family.",
-  "A seat with no entry left is dropped. A panel, `arena runners` or `interrogate reviewers`, goes on with its other seats. When the seats of a panel that opened hold fewer than two known families, write one `Family check` line for that panel. Write the `so no seat ran` line when no seat opened, the `has an unknown family` line when a seat that opened has an unknown family, and the `all in family` line otherwise. Only a panel writes these two lines.",
+  "A seat with no entry left is dropped. A panel, `arena runners` or `interrogate reviewers`, goes on with its other seats. When the seats of a panel that opened hold fewer than two known families, write one `Family check` line for that panel. Write the `so no seat ran` line when no seat opened, the `has an unknown family` line when a seat that opened has an unknown family, and the `all in family` line otherwise. Only a panel writes these three lines.",
   "In `arena cross-judge pool`, skip each entry of your own vendor, with the reason word `coordinator's vendor`. `claude-fable` counts as vendor `claude`. Skip each profile whose model does not resolve, with `vendor unknown`. When every entry of the pool was tried or skipped and no judge opened, write the `Family check` line that says no judge ran. When you do not know your own model, take the first model entry and write the `Family check` line that says the vendor check did not run.",
   "A role with one seat, other than `arena cross-judge pool`, has no family rule and writes no `Family check` line. `inherit-parent` and a profile of unknown family open as usual.",
 ] as const;
 
 const code = (text: string) => `\`${text}\``;
+
+/** The sentence that lists the reason words. The Paseo adapter holds the same sentence on a line of its own. */
+export const REASON_SENTENCE = `The reason words are ${REASON_WORDS.map(code).join(", ").replace(/, (?=[^,]*$)/, " and ")}.`;
 
 const HEADER = [
   "# pstack role models",
@@ -85,10 +102,27 @@ const HEADER = [
   "- `create_agent` fails because the provider is missing, disabled or not ready, the session did not start, or the provider has no MCP support. The reason words are `provider missing`, `provider disabled`, `provider not ready`, `session did not start` and `no MCP support`.",
   "- `create_agent` fails because the first turn was refused or did not start. The reason word is `run did not start`. The call may have made the child before it failed: look with `list_agents` for a child that this call made, and archive it only if one is there.",
   "- The child errors. Read it with `get_agent_activity`. A child with no assistant text and no tool call before its error never started: archive it and open the next entry with the same brief. The reason word is `first-turn error`. A child with either began work: open the next entry with the same brief plus that child's activity, in the same workspace. The reason word is `failed mid-run`.",
+  "- The child's reply still does not end with the marker after one follow-up. The marker line section says what to do, with the reason words `brief not read` and `failed mid-run`.",
   "",
   "A mode error or an input error is not a reason to move on. Fix the call and try the same entry once more. For a mode error, read the modes with `inspect_provider` and pass one as `settings.modeId`. When the second call fails too, open the next entry with the reason word `session did not start`.",
   "",
-  "Decide from what the call returned and from the child's status, never from the error text, because the text differs by provider. Never copy Paseo's error text into a reply or report, because it can list every provider ID on the host. Write the reason word instead.",
+  "Decide from what the call returned, from the child's status and from the marker check, never from the error text, because the text differs by provider. Never copy Paseo's error text into a reply or report, because it can list every provider ID on the host. Write the reason word instead.",
+  "",
+  "## The marker line",
+  "",
+  MARKER_RULES[0],
+  "",
+  `    ${MARKER_LINE}`,
+  "",
+  MARKER_RULES[1],
+  "",
+  MARKER_RULES[2],
+  "",
+  `    ${FOLLOW_UP}`,
+  "",
+  MARKER_RULES[3],
+  "",
+  MARKER_RULES[4],
   "",
   "## Rules",
   "",
@@ -96,13 +130,13 @@ const HEADER = [
   "",
   "## Report lines",
   "",
-  "Write one `Fallback` line for each seat that did not open its first entry, and the `Family check` lines that rule 4 and rule 5 call for. Write no other `Fallback` or `Family check` line. Put every line at the end of the reply that reports the children's work. Also put the `arena runners` and `arena cross-judge pool` lines in the arena synthesis note, the `interrogate reviewers` lines in the interrogate report after **Dropped**, and every line in the verdict of a review that a caller asked for.",
+  "Write one `Fallback` line for each seat that fell back from its first entry, and the `Family check` lines that rule 4 and rule 5 call for. Write no other `Fallback` or `Family check` line. Put every line at the end of the reply that reports the children's work. Also put the `arena runners` and `arena cross-judge pool` lines in the arena synthesis note, the `interrogate reviewers` lines in the interrogate report after **Dropped**, and every line in the verdict of a review that a caller asked for.",
   "",
   "Write the lines word for word. `<n> of <N>` is `1 of 1` for a role with one seat. `<i>`, `<j>` and `<k>` are entry numbers in the seat's list in this file. `<model>` is the model ID and thinking level, such as `claude-fable-5-2 high`. For a profile, it is the profile's model from `list_profiles`, or `profile without model`. For `inherit-parent`, it is `inherit-parent`, then your model when you know it. A line never holds a provider ID, a provider label, a profile ID or name, or Paseo's error text. End a `Fallback` line with ` Family changed.` only when the planned and the opened families differ.",
   "",
   ...REPORT_LINES.map((line) => `    ${line}`),
   "",
-  `The reason words are ${REASON_WORDS.map(code).join(", ")}.`,
+  REASON_SENTENCE,
 ];
 
 function familyText(family: Family, profilesRead: boolean): string {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { NO_ROLE_MODELS, resolveRolePlans } from "../shared/role-models.ts";
-import { REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile } from "../server/role-models-file.ts";
+import { MARKER_RULES, REASON_SENTENCE, REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile } from "../server/role-models-file.ts";
 
 const adapter = readFileSync(path.resolve(import.meta.dirname, "..", "pstack", "docs", "harness", "paseo.md"), "utf8");
 const header = renderRoleModelsFile({ plans: resolveRolePlans(NO_ROLE_MODELS, []), host: { kind: "failed", why: "test" }, warnings: [] });
@@ -14,6 +14,7 @@ describe("the report lines and reason words", () => {
     it(`appear word for word in ${name}`, () => {
       for (const line of REPORT_LINES) assert.ok(text.includes(line), `${name} lacks: ${line}`);
       for (const word of REASON_WORDS) assert.ok(text.includes(`\`${word}\``), `${name} lacks the reason word ${word}`);
+      assert.ok(text.split("\n").includes(REASON_SENTENCE), `${name} lacks the reason words sentence as the header has it`);
     });
   }
 });
@@ -26,6 +27,31 @@ describe("the six rules", () => {
       RULES.forEach((rule, index) => {
         assert.ok(lines.includes(`${index + 1}. ${rule}`), `${name} lacks rule ${index + 1} as the header has it: ${rule}`);
       });
+    });
+  }
+});
+
+describe("the marker line", () => {
+  // Written out here, not imported, so a change to the approved text fails.
+  const markerLine = "End every reply with the line `pstack: brief read`.";
+  const followUp = "Your last reply did not end with the line `pstack: brief read`. Send your reply again and end it with that line.";
+  for (const [name, text] of [["the role models file", header], ["the Paseo adapter", adapter]] as const) {
+    it(`and the follow-up appear word for word, each on a line of its own, in ${name}`, () => {
+      const lines = text.split("\n").map((line) => line.trim());
+      assert.ok(lines.includes(markerLine), `${name} lacks the marker line`);
+      assert.ok(lines.includes(followUp), `${name} lacks the follow-up`);
+      assert.ok(text.includes("`brief not read`"), `${name} lacks the reason word brief not read`);
+    });
+    it(`rules appear word for word, in order, in ${name}`, () => {
+      const lines = text.split("\n");
+      const at = MARKER_RULES.map((rule, index) => {
+        const line = lines.indexOf(rule);
+        assert.ok(line >= 0, `${name} lacks marker rule ${index + 1} as the header has it: ${rule}`);
+        return line;
+      });
+      assert.deepEqual([...at].sort((a, b) => a - b), at, `${name} has the marker rules out of order`);
+      assert.ok(lines.slice(at[0], at[1]).some((line) => line.trim() === markerLine), `${name} lacks the marker line after marker rule 1`);
+      assert.ok(lines.slice(at[2], at[3]).some((line) => line.trim() === followUp), `${name} lacks the follow-up after marker rule 3`);
     });
   }
 });

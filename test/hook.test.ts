@@ -34,8 +34,10 @@ const coordinatorLine = (root: string) =>
   `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)} ` +
   `Enter poteto-mode. The models of each pstack role are in ${roleModelsFile()}. ` +
   "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent. " +
-  "When an entry is marked not available, `create_agent` fails, or the child errors, open the seat's next entry by the file's rules. " +
-  "Decide from the call's result and the child's status, never from Paseo's error text, and never copy that text into a reply. " +
+  'The last line of every brief to a child opened from that file is "End every reply with the line `pstack: brief read`." ' +
+  "Check the last line of each reply from such a child by the file's rules. " +
+  "When an entry is marked not available, `create_agent` fails, the child errors, or its reply still does not end with `pstack: brief read` after one follow-up, open the seat's next entry by the file's rules. " +
+  "Decide from the call's result, the child's status and the reply's last line, never from Paseo's error text or the rest of the reply, and never copy Paseo's error text into a reply. " +
   "End the reply that reports the children's work with the `Fallback:` and `Family check:` lines that the file's rules call for, and write no other line of either kind.";
 const workerLine = (root: string) =>
   `Read ${root}/skills/poteto-mode/worker.md before anything else. ${indexSentence(root)}`;
