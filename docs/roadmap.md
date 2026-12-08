@@ -150,11 +150,19 @@ The default `roleModels` name no Codex model, so a run on the defaults opens no 
 | A coordinator follows "Enter poteto-mode." | The coordinator line gained the sentence in P3 | A coordinator quotes the sentence, and its first reply restates the goal and the smallest change that meets it, as `poteto-mode/SKILL.md` requires for a first message. |
 | The Role models section in the desktop app | P2's checks and the run above used only the web app | In the desktop app, the section saves a change, refuses a one-family panel and shows an unknown-ID warning. |
 
+### Proven for `coordinatorLabels` on a provider
+
+The setting came after P3. The hook's tests cover its rules. This ran on 2026-12-08 with Claude Code on a scratch daemon, with the plugin at `10e6802` and `coordinatorLabels` set to `role=lead`. A probe plugin that is not in the repository logged each `agent.open.before`. Antigravity and Codex were not run.
+
+| Check | Evidence |
+|---|---|
+| A listed child gets the coordinator line on a real daemon, at create and at reload | A child opened with `role=lead` carried `paseo.parent-agent-id` and got the coordinator line, which it also quoted. After `paseo agent reload` the hook ran with reason `refresh`, saw both labels and gave the coordinator line again. After `paseo agent detach` and another reload it saw `role=lead` with no parent label and gave the coordinator line. |
+| A child with another value of a listed key gets the worker line | A child opened with `role=builder` carried `paseo.parent-agent-id` and got the worker line, which it quoted. |
+
 ### To be proven for `coordinatorLabels`
 
-The setting came after P3. The hook's tests cover its rules. No real run has used it yet.
+The settings screen was typechecked, not rendered.
 
 | Check | Why it matters | Passes when |
 |---|---|---|
-| A listed child gets the coordinator line on a real daemon, at create and at reload | The tests build the hook's request by hand, so they do not show the labels Paseo sends | On a scratch daemon with `coordinatorLabels` set to `role=lead`, a child opened with `role=lead` gets the coordinator line, also after `paseo agent reload`, and a child opened with `role=builder` gets the worker line. |
 | The coordinator labels field on the settings screen | The tests cover the save plan, not the screen | In the web app, the field saves a change, refuses an entry with no `=`, and shows the warning for a bad entry written by hand. |
