@@ -1,0 +1,31 @@
+# Runs the sync tests on Python 3.11, the oldest Python the sync tool
+# supports; ci-port runs them on the runner's newer python3. Python runs
+# with -E -S: no PYTHON* variables and no site-packages, so a module that is
+# not in the standard library cannot load. Not -I, which also drops the
+# script's folder from sys.path, so the generators could not import
+# diagram_style.
+name: ci-docs
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Python version
+        run: python3 -E -S --version
+      - name: Sync tests and the standard library import test, on Python 3.11
+        run: python3 -E -S -m unittest discover -s sync -v
