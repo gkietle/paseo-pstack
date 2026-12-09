@@ -2,7 +2,7 @@
 
 An unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that ports Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack) skills, so that Claude Code, Codex and Antigravity agents in Paseo can use them. It is not affiliated with Lauren Tan or with Cursor.
 
-> Status: P3 in progress. The port, the sync tool, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, `roleModels` and CI exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs with Claude Code and Antigravity coordinators passed on a scratch daemon; the Codex runs are still to be proven. The [roadmap](docs/roadmap.md) lists the steps and the platform checks still to prove.
+> Status: P3 in progress. The port, the sync tool, the plugin with its principle hook and settings screen, the skill index, the `/paseo-pstack` command, `roleModels` with fallback lists, and CI exist. The P2 provider checks ran in the web app; the desktop app is still to be proven. P3's runs with Claude Code and Antigravity coordinators passed on a scratch daemon. The fallback rules and the Codex runs are still to be proven. The [roadmap](docs/roadmap.md) lists the steps and the platform checks still to prove.
 
 ## What it does
 
@@ -10,7 +10,7 @@ An unofficial [Paseo](https://github.com/getpaseo/paseo) plugin that ports Laure
 - **Adds one principle line, if you ask.** With the setting `principles` on, each agent that opens gets one line. The coordinator line tells a top-level agent to read `poteto-mode/SKILL.md`. The worker line tells a child agent to read `poteto-mode/worker.md`. A child with a label that you list in `coordinatorLabels` gets the coordinator line instead. The setting `principles` is off by default.
 - **Lists the skills.** The sync tool writes `pstack/skill-index.md`, with each skill's name, its one-line description and its path. The principle line gives agents its path. Skills that upstream marks `disable-model-invocation: true` stay ones the user asks for.
 - **Runs one skill on demand.** In the Paseo apps, `/paseo-pstack <skill> [args]` tells the current agent to read and follow that skill's `SKILL.md`, with the arguments. It works with `principles` off. An unknown skill gets an error and sends nothing. Like a typed message, it interrupts a running turn.
-- **Names the models of each pstack role.** The setting `roleModels` holds a provider, a model and a thinking level for each pstack role, such as `bug-fix` or `arena runners`. A role you leave out keeps pstack's default. The plugin writes the result to a file and names the file in the coordinator line, so a coordinator opens each child with `create_agent` on its role's model. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them.
+- **Names the models of each pstack role, with fallbacks.** The setting `roleModels` holds an ordered list of entries for each pstack role, such as `bug-fix` or `arena runners`. An entry is a provider, a model and a thinking level, a profile, or the coordinator's own model. A default list that you set comes last in every role's list. A role you leave out keeps pstack's default. The plugin marks each entry from what the host shows, writes the lists and the marks to a file, and names the file in the coordinator line. A coordinator opens each child with `create_agent` on the first available entry of its seat. When an entry is marked not available or a child fails, it opens the seat's next entry and reports each fallback. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them.
 
 It uses only pstack's own concepts. A coordinator starts workers, and a panel runs several agents on one question at once.
 
@@ -19,6 +19,10 @@ It uses only pstack's own concepts. A coordinator starts workers, and a panel ru
 ![Overview: upstream pstack at a pinned commit; this repository with the rules file, the Paseo adapter, the sync tool, the port folder, CI and the weekly sync; and the plugin in the Paseo daemon with the principle hook, the settings, the coordinator and worker agents, the skill index and /paseo-pstack](docs/assets/overview.png)
 
 The [architecture](docs/architecture.md) explains each part and flow.
+
+A role's list is tried in order, and the coordinator does the falling back:
+
+![Role models: the settings, what the hook writes at each coordinator open, and how the coordinator walks a seat's entries until one opens](docs/assets/role-fallback.png)
 
 ## Other ways to get pstack
 
@@ -48,15 +52,19 @@ The plugin is trusted code. Its server code runs with your user's access, like e
 | `principles` | `"off"` or `"on"` | `"off"` | `"on"` adds one principle line, with the skill index path, to each agent that opens. `"off"` adds nothing. `/paseo-pstack` works either way. |
 | `excludeLabels` | list of label keys | `[]` | An agent with a label whose key is in this list, whatever the label's value, gets no line from this plugin. |
 | `coordinatorLabels` | list of `key=value` entries | `[]` | A child agent with a label that has a listed key and exactly the listed value, case included, gets the coordinator line, not the worker line. An entry splits at its first `=`. One with an empty key or value, or a space at either end of one, matches no agent, and the plugin log and the settings screen say so. |
-| `roleModels` | map from pstack role to a list of entries | `{}` | The models of the roles you change. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited file keeps it too, with a warning. The [architecture](docs/architecture.md#role-models) gives the rules and the defaults. |
+| `roleModels` | map from pstack role, and `default`, to a list of entries | `{}` | The models of the roles you change, in the order to try them. `default` is a list that every role tries after its own. A panel such as `arena runners` holds a list of seats, and a seat can hold its own list. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited file is not used, with a warning. The [architecture](docs/architecture.md#role-models) gives the rules and the defaults. |
 
-**In the Paseo app.** Open Settings, Plugins, then the paseo-pstack row. Choose Off or On for the principle line; that change saves at once. Type the excluded label keys separated by commas, then press Save. The coordinator labels field works the same way, with `key=value` entries and its own Save, and it refuses an entry that is not `key=value`. Under Role models, each role has a field. Type its entries separated by commas, each `<provider>/<model> <thinking>` or `inherit-parent`, then press Save. An empty field keeps pstack's default, which the field's hint shows. A value the rules refuse is not saved, and the message names the role. A model ID missing from the family table saves with a warning below the fields.
+**In the Paseo app.** Open Settings, Plugins, then the paseo-pstack row. Choose Off or On for the principle line; that change saves at once. Type the excluded label keys separated by commas, then press Save. The coordinator labels field works the same way, with `key=value` entries and its own Save, and it refuses an entry that is not `key=value`. Under Role models, a Default list card comes first, then one card for each role. **Add** opens a picker, laid out as Paseo's own model picker, with your profiles, your providers and the coordinator's own model. Each row has up, down and remove buttons. A role with no list of its own says what it uses, and a **Start own list** button. Under a role's entries, a grey block shows the default list as that role tries it, with a struck row and its reason for each entry the role leaves out. A row that the host cannot open carries a warning, and a warning never stops a save. One **Save** covers the section, and a value the rules refuse is not saved. The message names the role.
 
 **On a host without the app.** Write the settings file at `<paseo home>/plugin-settings/paseo-pstack/settings.json`. The Paseo home is `$PASEO_HOME`, or `~/.paseo` by default. The file holds `version` and `values`:
 
 ```json
 {"version": 1, "values": {"principles": "on", "excludeLabels": ["my-plugin.agent"], "coordinatorLabels": ["role=main"], "roleModels": {
-  "swarm workers": [{"provider": "codex", "model": "gpt-6.2-sol", "thinking": "high"}]
+  "default": [{"provider": "claude", "model": "claude-opus-5-5", "thinking": "xhigh"}],
+  "swarm workers": [
+    {"provider": "codex", "model": "gpt-6.2-sol", "thinking": "high"},
+    {"provider": "claude-alt", "model": "claude-opus-5-5", "thinking": "high"}
+  ]
 }}}
 ```
 
@@ -64,13 +72,13 @@ The next agent that opens reads the new values. If you installed the plugin with
 
 ## The principle line
 
-`<abs>` stands for the absolute path of the folder where Paseo installed the plugin, and `<home>` for the Paseo home. The hook adds the line at the end of the agent's `appendSystemPrompt`. Before it adds the coordinator line, it writes the role models file from `roleModels`.
+`<abs>` stands for the absolute path of the folder where Paseo installed the plugin, and `<home>` for the Paseo home. The hook adds the line at the end of the agent's `appendSystemPrompt`. Before it adds the coordinator line, it reads the host's providers and profiles and writes the role models file from `roleModels`.
 
 | Setting value and agent | Line added |
 |---|---|
 | `principles: "off"`, the default | none |
 | `principles: "on"`, agent with a label whose key is in `excludeLabels` | none |
-| `principles: "on"`, top-level agent with no `paseo.parent-agent-id` label, or any agent with a label in `coordinatorLabels` | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. The pstack skills are listed in <abs>/pstack/skill-index.md. Enter poteto-mode. The models of each pstack role are in <home>/plugin-data/paseo-pstack/role-models.md. Open each child agent with `create_agent` on the provider, model and thinking level that its role's entry names, never with your harness's own subagent.` |
+| `principles: "on"`, top-level agent with no `paseo.parent-agent-id` label, or any agent with a label in `coordinatorLabels` | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. The pstack skills are listed in <abs>/pstack/skill-index.md. Enter poteto-mode. The models of each pstack role are in <home>/plugin-data/paseo-pstack/role-models.md. Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent. The last line of every brief to a child opened from that file is "End every reply with the line `pstack: brief read`." Check the last line of each reply from such a child by the file's rules. When an entry is marked not available, `create_agent` fails, the child errors, or its reply still does not end with `pstack: brief read` after one follow-up, open the seat's next entry by the file's rules. Decide from the call's result, the child's status and the reply's last line, never from Paseo's error text or the rest of the reply, and never copy Paseo's error text into a reply. End the reply that reports the children's work with the `Fallback:` and `Family check:` lines that the file's rules call for, and write no other line of either kind.` |
 | `principles: "on"`, any other child agent, with a `paseo.parent-agent-id` label | `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else. The pstack skills are listed in <abs>/pstack/skill-index.md.` |
 
 The first rule that fits wins: `principles` off, then `excludeLabels`, then the [helper agent rule](#limits), then `coordinatorLabels`, then the parent label.
@@ -84,7 +92,7 @@ The first rule that fits wins: `principles` off, then `excludeLabels`, then the 
 - **How the plugin finds its folder.** Paseo gives a plugin no path to its own folder. At each agent open, the hook reads the `plugins` key of `<paseo home>/config.json` and looks for the one enabled entry whose folder holds this plugin, with both poteto-mode files and the skill index. It reads no other key of that file. With no entry or several, for example a git install and a local copy on one daemon, it adds no line and writes the reason to the plugin log, `paseo plugin logs paseo-pstack`. `config.json` is not a public Paseo contract, so a Paseo release that changes it can stop the line.
 - **Providers.** Paseo's ACP adapter does not send system instructions, and a plugin provider must apply them itself. On 2026-12-07 the line reached Claude Code, Codex and Antigravity agents. The [roadmap](docs/roadmap.md#proven-in-p1) has the evidence, and it lists the two Codex checks still to run. The [architecture](docs/architecture.md#trust-model-and-limits) lists what this means for each provider.
 
-- **Role models.** The file reaches agents only through the coordinator line, so with `principles` off no agent reads it; `/paseo-pstack` does not name it. A coordinator follows the file because the line tells it to; nothing in Paseo makes it. The plugin does not check a provider or a thinking level against the host, and it does not read quota, so a child can fail to open on a provider that is missing or out of quota. In a settings file written by hand, a role that breaks the rules keeps its default, and a `roleModels` that is not an object gives every role its default. The settings screen shows the warning. A coordinator that opens with `principles` on gets it in the role models file, and the plugin log records it. A Role models save on the screen drops the broken value. Removing the plugin leaves the role models file in `<home>/plugin-data/paseo-pstack/`. A role name that pstack retired is accepted, changes no role and gets a warning; a save from the settings screen drops it.
+- **Role models.** The file reaches agents only through the coordinator line, so with `principles` off no agent reads it; `/paseo-pstack` does not name it. A coordinator follows the file and falls back because the line tells it to; nothing in Paseo makes it. The marks are a hint from the host at the open. The plugin reads no quota, so a usage limit shows only as a child that errors, and the coordinator then opens the seat's next entry. In a settings file written by hand, a role that breaks the rules is not used, and a `roleModels` that is not an object gives every role its default. The settings screen shows the warning. A coordinator that opens with `principles` on gets it in the role models file, and the plugin log records it. A Role models save on the screen drops a broken role and an unknown key, and keeps a retired role name. The file and the log hold provider IDs and profile IDs, never a provider label or a profile name. A provider ID that holds an account name appears in the file when you pick it. Pick the entry through a profile with a neutral ID to keep it out. Removing the plugin leaves the role models file in `<home>/plugin-data/paseo-pstack/`. A role name that pstack retired is accepted, changes no role and gets a warning. The fallback rules have not run on a daemon yet, as the [roadmap](docs/roadmap.md#to-be-proven-in-p3) says.
 
 The [hook flow](docs/architecture.md#principle-hook-flow) gives the details.
 
@@ -96,7 +104,7 @@ The [architecture](docs/architecture.md#review-rule) states the review rule and 
 
 | Document | What it covers |
 |---|---|
-| [Architecture](docs/architecture.md) | Why Paseo, the components, the sync flow, the review rule, the principle hook, the skill index and `/paseo-pstack`, the leftover Cursor terms, the role models, the trust model and the settings |
+| [Architecture](docs/architecture.md) | Why Paseo, the components, the sync flow, the review rule, the principle hook, the skill index and `/paseo-pstack`, the leftover Cursor terms, the role models and their fallbacks, the trust model and the settings |
 | [Glossary](docs/glossary.md) | The Paseo, pstack and project terms used in these documents |
 | [Roadmap](docs/roadmap.md) | The steps P0 to P4, what is not planned, and the platform checks |
 | [AGENTS.md](AGENTS.md) | Rules for agents and people who work on this repository |

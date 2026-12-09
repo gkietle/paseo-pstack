@@ -56,11 +56,11 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Worker.** An agent that a coordinator started for one part of a task. It reads `poteto-mode/worker.md`, the short rule set for workers. In this plugin, any other child agent.
 
-**Panel.** Several agents that work on the same question at once, one per entry of a role's model list. pstack's panel skills are `arena` and `interrogate`. Their roles are `arena runners` and `interrogate reviewers`, and `arena cross-judge pool` is also a list ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)).
+**Panel.** Several agents that work on the same question at once, one per seat of a role. pstack's panel skills are `arena` and `interrogate`. Their roles are `arena runners` and `interrogate reviewers` ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)). `arena cross-judge pool` is not a panel. It is one seat whose list is the order to try the judges.
 
 **swarm.** A pstack skill that fans work out to workers on the one model of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). It is not a panel.
 
-**Seat.** One agent in a panel. A panel runs one seat per entry of its role's list. `arena` may repeat one model when the work depends on output volume more than on judgment ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)).
+**Seat.** One child agent that a role opens. A panel runs one seat per item of its role's list, and `arena` may repeat one model when the work depends on output volume more than on judgment ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). In this plugin, each seat has its own list of entries, and every other role has one seat.
 
 **Model family.** The group a model slug belongs to. `arena` tells families apart by slug prefix, and the longest match wins: `claude-fable-*`, `claude-*` and `gemini-*`, after dropping a leading `cursor-`. Any other slug's family is its text before the first hyphen ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). Fable is its own family ([setup-pstack line 38](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L38)). The review rule uses this definition.
 
@@ -100,9 +100,23 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **`coordinatorLabels`.** The plugin setting that lists labels, each written `key=value`. An agent that carries one of them gets the coordinator line, even when it is a child.
 
-**`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to a list of entries. An entry is `inherit-parent`, the parent's own provider and model, or a provider, a model and a thinking level. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited settings file also keeps its default, with a warning. The settings screen refuses to save such a role.
+**`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to an ordered list of entries, and a panel maps to a list of seats. An entry is `inherit-parent`, a provider with a model and a thinking level, or a profile. The key `default` holds the default list. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited settings file is not used, with a warning. The settings screen refuses to save such a role.
 
-**Role models file.** `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels`, with every role's entries, defaults filled in, before each coordinator line, and the line names it. It takes the place of the Cursor rule file `pstack-models.mdc`.
+**Role models file.** `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels` and the host's providers and profiles before each coordinator line, and the line names it. It lists each role's seats, each seat's entries in the order to try them with a mark, the rules for falling back, the marker line and the report lines. It takes the place of the Cursor rule file `pstack-models.mdc`.
+
+**Entry.** One thing a seat can open: a provider, a model and a thinking level, a profile on the host, or `inherit-parent`, the coordinator's own provider and model.
+
+**Chain.** The list of entries that one seat tries in order. The code calls it a chain, and these docs call it the seat's list.
+
+**Default list.** The list under the key `default`. Every role tries it after its own entries, so it is the tail of each seat's list. A role with no list of its own uses it in place of pstack's default, except a panel and the judge pool, which keep pstack's seats or judges and then try it.
+
+**Tail.** The part of a seat's list that comes from the default list. The plugin leaves out of a tail an entry that repeats an earlier entry of the seat, an entry of unknown family in a panel, and `inherit-parent` in the judge pool. Those three are the rules W1, W2 and W3.
+
+**Fallback.** An entry of a seat after its first, which the coordinator opens when the earlier one fails. The coordinator falls back, by instruction. The plugin only marks.
+
+**Mark.** What the plugin shows about an entry at a coordinator open: `available`, `not available` with a reason such as `provider missing`, or `mark unknown` with a reason. A mark is a hint taken from the host, and it never stops a save.
+
+**Marker line.** `pstack: brief read`, the last line of every reply from a child that a coordinator opened from a role. A reply that lacks it gets one follow-up. A second miss counts as a child that errored.
 
 **Model family table.** The list of known model IDs and their families in `shared/model-families.ts`, which the panel rule of `roleModels` uses. An ID missing from it gets its text before the first `-` as its family, and a warning.
 
