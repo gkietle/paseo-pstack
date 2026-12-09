@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { NO_ROLE_MODELS, resolveRolePlans } from "../shared/role-models.ts";
-import { MARKER_RULES, REASON_SENTENCE, REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile } from "../server/role-models-file.ts";
+import { MARKER_RULES, PROFILE_LINE, REASON_SENTENCE, REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile } from "../server/role-models-file.ts";
 
 const adapter = readFileSync(path.resolve(import.meta.dirname, "..", "pstack", "docs", "harness", "paseo.md"), "utf8");
 const header = renderRoleModelsFile({ plans: resolveRolePlans(NO_ROLE_MODELS, []), host: { kind: "failed", why: "test" }, warnings: [] });
@@ -52,6 +52,19 @@ describe("the marker line", () => {
       assert.deepEqual([...at].sort((a, b) => a - b), at, `${name} has the marker rules out of order`);
       assert.ok(lines.slice(at[0], at[1]).some((line) => line.trim() === markerLine), `${name} lacks the marker line after marker rule 1`);
       assert.ok(lines.slice(at[2], at[3]).some((line) => line.trim() === followUp), `${name} lacks the follow-up after marker rule 3`);
+    });
+  }
+});
+
+describe("the profile line", () => {
+  // Written out here, not imported, so a change to the approved text fails. The fields are the ones
+  // Paseo 0.19.1's `list_profiles` tells a caller to copy into `create_agent`.
+  const approved =
+    "For `profile:<id>`, read the profile with `list_profiles` and copy into `create_agent` what that tool tells a caller to copy: its provider, model, mode, thinking level, system prompt as `settings.systemPrompt` and options as `settings.features`. A thinking level in the entry takes the place of the profile's.";
+  it("is the approved text", () => assert.equal(PROFILE_LINE, approved));
+  for (const [name, text] of [["the role models file", header], ["the Paseo adapter", adapter]] as const) {
+    it(`appears word for word, once, in ${name}`, () => {
+      assert.equal(text.split(approved).length - 1, 1, `${name} lacks the profile line, or holds it twice`);
     });
   }
 });
