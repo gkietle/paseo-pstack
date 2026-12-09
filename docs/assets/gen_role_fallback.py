@@ -110,7 +110,7 @@ c.card(590, 1028, 460, 90, "A mark is a hint", [
 c.zone(1100, 100, 660, 1090, "The coordinator, for each seat", VIOLET, icon="users")
 c.outcome(1300, 150, 240, 50, ["Take the seat's next entry"], VIOLET)
 c.decision(1420, 270, 100, 46, ["marked", "not available?"])
-c.decision(1420, 395, 125, 54, ["panel: family used or", "unknown, or pool:", "coordinator's vendor?"])
+c.decision(1420, 395, 125, 54, ["panel fallback: family", "used or unknown? pool:", "coordinator's vendor?"])
 c.card(1300, 480, 240, 70, "create_agent", [
     "the entry, or the profile's fields",
 ], VIOLET, icon="bot")
@@ -156,6 +156,7 @@ c.arrow([(1050, 877), (1085, 877), (1085, 138), (1420, 138), (1420, 150)], TEAL,
 
 c.text(1120, 1182, "Every brief to a child ends with the marker line, and a reply without it gets one follow-up.",
        10.5, MUTED)
+c.text(1120, 1200, "A seat's first entry is never skipped for its family.", 10.5, MUTED)
 
 c.legend(40, 1230, [("arrow", VIOLET, "the coordinator's path"),
                     ("arrow", CRIMSON, "not available or skipped, next entry"),
