@@ -1,5 +1,6 @@
 # Runs the sync tests on Python 3.11, the oldest Python the sync tool
-# supports; ci-port runs them on the runner's newer python3. Python runs
+# supports; ci-port runs them on the runner's newer python3. Then reruns the
+# diagram generators and fails when the committed HTML differs. Python runs
 # with -E -S: no PYTHON* variables and no site-packages, so a module that is
 # not in the standard library cannot load. Not -I, which also drops the
 # script's folder from sys.path, so the generators could not import
@@ -29,3 +30,5 @@ jobs:
         run: python3 -E -S --version
       - name: Sync tests and the standard library import test, on Python 3.11
         run: python3 -E -S -m unittest discover -s sync -v
+      - name: Generated HTML matches the generators, and a second run changes nothing
+        run: .github/scripts/check-generated-html.sh
