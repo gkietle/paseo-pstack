@@ -1,0 +1,93 @@
+"""Fails when a file in docs/assets/icons/ or docs/assets/logos/ has no row in
+docs/assets/NOTICE.md with its source, version and license.
+
+A row covers a file when its Folder cell is the file's folder, its Files cell
+names the file with or without .svg, and its Source, Version and License cells
+are not empty. Only tables whose header is Folder | Files | Source | Version |
+License count.
+
+Usage: check-asset-notice.py [<repository root>]
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+HEADER = ["Folder", "Files", "Source", "Version", "License"]
+FOLDERS = ("icons", "logos")
+
+
+def cells(line: str) -> list[str]:
+    return [c.strip() for c in line.strip().strip("|").split("|")]
+
+
+def plain(cell: str) -> str:
+    return cell.replace("`", "").strip()
+
+
+def rows(notice: str) -> list[dict[str, str]]:
+    """The rows of every table in notice that has HEADER."""
+    found = []
+    in_table = False
+    for line in notice.splitlines():
+        if not line.lstrip().startswith("|"):
+            in_table = False
+            continue
+        row = cells(line)
+        if row == HEADER:
+            in_table = True
+        elif in_table and not all(set(c) <= set("-: ") for c in row):
+            found.append(dict(zip(HEADER, row + [""] * len(HEADER))))
+    return found
+
+
+def problems(root: Path) -> list[str]:
+    assets = root / "docs" / "assets"
+    notice = assets / "NOTICE.md"
+    table = rows(notice.read_text(encoding="utf-8"))
+    found = []
+    for folder in FOLDERS:
+        for path in sorted((assets / folder).iterdir()):
+            if path.name.startswith(".") or not path.is_file():
+                continue
+            names = {path.name, path.stem}
+            matches = [
+                r
+                for r in table
+                if plain(r["Folder"]).rstrip("/") == folder
+                and names & {plain(f) for f in r["Files"].split(",")}
+            ]
+            name = path.relative_to(root).as_posix()
+            if not matches:
+                found.append(
+                    f"FAIL {name}: no row in docs/assets/NOTICE.md with its"
+                    " source, version and license"
+                )
+                continue
+            for r in matches:
+                for key in ("Source", "Version", "License"):
+                    if not plain(r[key]):
+                        found.append(
+                            f"FAIL {name}: its row in docs/assets/NOTICE.md has"
+                            f" no {key.lower()}"
+                        )
+    return found
+
+
+def main() -> int:
+    root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd()
+    found = problems(root)
+    if found:
+        print("\n".join(found))
+        print(
+            "List each icon or logo in docs/assets/NOTICE.md with its source,"
+            " version and license."
+        )
+        return 1
+    print("ok   every icon and logo has a row in docs/assets/NOTICE.md")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
