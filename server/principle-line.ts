@@ -17,6 +17,12 @@ export const INDEX_FILE = "skill-index.md";
  */
 export const HELPER_TITLES: readonly string[] = ["Commit generator", "PR generator", "Branch name generator"];
 
+/** The line that a child opened from a role ends every reply with. `MARKER_LINE` is the last line of every brief to that child. */
+export const MARKER = "pstack: brief read";
+export const MARKER_LINE = `End every reply with the line \`${MARKER}\`.`;
+/** The one message to a child whose finished turn did not end with the marker. */
+export const FOLLOW_UP = `Your last reply did not end with the line \`${MARKER}\`. Send your reply again and end it with that line.`;
+
 export type LineDecision =
   | { kind: "none"; reason: "principles-off" | "excluded-label" | "helper-agent" }
   | { kind: "line"; role: "coordinator" | "worker" };
@@ -65,7 +71,11 @@ export function lineText(input: LineInput): string {
         `Read ${input.root}/${COORDINATOR_FILE} before anything else and follow its principles and reply rules. ${index}`,
         "Enter poteto-mode.",
         `The models of each pstack role are in ${input.roleModelsFile}.`,
-        "Open each child agent with `create_agent` on the provider, model and thinking level that its role's entry names, never with your harness's own subagent.",
+        "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent.",
+        `The last line of every brief to a child opened from that file is "${MARKER_LINE}" Check the last line of each reply from such a child by the file's rules.`,
+        `When an entry is marked not available, \`create_agent\` fails, the child errors, or its reply still does not end with \`${MARKER}\` after one follow-up, open the seat's next entry by the file's rules.`,
+        "Decide from the call's result, the child's status and the reply's last line, never from Paseo's error text or the rest of the reply, and never copy Paseo's error text into a reply.",
+        "End the reply that reports the children's work with the `Fallback:` and `Family check:` lines that the file's rules call for, and write no other line of either kind.",
       ].join(" ");
     case "worker":
       return `Read ${input.root}/${WORKER_FILE} before anything else. ${index}`;
