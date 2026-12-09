@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } from "../shared/role-models.ts";
-import { markTarget, type HostRead, type Mark } from "./availability.ts";
+import { markTarget, type Mark } from "../shared/marks.ts";
+import type { HostRead } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
 import { FOLLOW_UP, MARKER, MARKER_LINE } from "./principle-line.ts";
 
