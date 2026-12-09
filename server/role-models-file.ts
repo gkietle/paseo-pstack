@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } from "../shared/role-models.ts";
-import { markTarget, type HostRead, type Mark } from "./availability.ts";
+import { markTarget, type Mark } from "../shared/marks.ts";
+import type { HostRead } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
 import { FOLLOW_UP, MARKER, MARKER_LINE } from "./principle-line.ts";
 
@@ -81,6 +82,13 @@ const code = (text: string) => `\`${text}\``;
 /** The sentence that lists the reason words. The Paseo adapter holds the same sentence on a line of its own. */
 export const REASON_SENTENCE = `The reason words are ${REASON_WORDS.map(code).join(", ").replace(/, (?=[^,]*$)/, " and ")}.`;
 
+/**
+ * What the coordinator copies from a profile, in the words of Paseo's `list_profiles` tool. The
+ * Paseo adapter holds the same line.
+ */
+export const PROFILE_LINE =
+  "For `profile:<id>`, read the profile with `list_profiles` and copy into `create_agent` what that tool tells a caller to copy: its provider, model, mode, thinking level, system prompt as `settings.systemPrompt` and options as `settings.features`. A thinking level in the entry takes the place of the profile's.";
+
 const HEADER = [
   "# pstack role models",
   "",
@@ -90,7 +98,7 @@ const HEADER = [
   "",
   "Each role below takes the place of that role's line in `pstack-models.mdc`. A role has one or more seats, and each seat is one child agent. `arena runners` and `interrogate reviewers` run one child per seat. `arena cross-judge pool` has one seat, its judges in the order to try them. Every other role has one seat.",
   "",
-  "A seat lists its entries in the order to try them, numbered from 1. Open the first entry that is available. An entry is `<provider>/<model> <thinking>`, `profile:<id>` with an optional thinking level, or `inherit-parent`. For `<provider>/<model> <thinking>`, pass `<provider>/<model>` as the `provider` of `create_agent` and the thinking level as `settings.thinkingOptionId`. For `profile:<id>`, read the profile with `list_profiles` and copy its provider, model, mode and thinking level. A thinking level in the entry takes the place of the profile's. `inherit-parent` means your own provider and model, and it has your model's family when you know your model.",
+  `A seat lists its entries in the order to try them, numbered from 1. Open the first entry that is available. An entry is \`<provider>/<model> <thinking>\`, \`profile:<id>\` with an optional thinking level, or \`inherit-parent\`. For \`<provider>/<model> <thinking>\`, pass \`<provider>/<model>\` as the \`provider\` of \`create_agent\` and the thinking level as \`settings.thinkingOptionId\`. ${PROFILE_LINE} \`inherit-parent\` means your own provider and model, and it has your model's family when you know your model.`,
   "",
   "After each entry come its model family and vendor, where it comes from, and its mark. `from setting` is the user's list for the role. `from pstack` is pstack's default. `from default list` is the user's default list, which every role tries after its own entries. The mark `available` means the host offered the entry when this file was written. `not available: <reason>` means it did not. `mark unknown: <reason>` means the plugin could not tell, so try the entry.",
   "",

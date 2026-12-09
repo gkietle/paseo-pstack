@@ -1,7 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { PluginHookContext } from "@getpaseo/plugin/server";
-import { markTarget, readHost, type HostReader, type HostView, type Mark } from "../server/availability.ts";
+import { readHost, type HostReader } from "../server/availability.ts";
+import { markTarget, type HostView, type Mark } from "../shared/marks.ts";
 import { INHERIT_PARENT_TARGET, modelTarget, type ProfileId, type Target, type ThinkingId } from "../shared/role-models.ts";
 import { BUILT_IN, fakePaseo, never, withProvider } from "./host-fakes.ts";
 

@@ -11,16 +11,8 @@ import {
   type SettingsInputHandle,
 } from "@getpaseo/plugin/client/ui";
 import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "../shared/settings.ts";
-import { DEFAULT_ROLE_MODELS, ROLES, loadRoleModels, type Role } from "../shared/role-models.ts";
 import { followSaved, openDraft, planLabelsSave, type LabelField } from "./labels-draft.ts";
-import {
-  draftText,
-  followSavedRoleModels,
-  formatRoleLine,
-  openRoleModelsDraft,
-  planRoleModelsSave,
-  type RoleModelsDraft,
-} from "./role-models-draft.ts";
+import { RoleModelsSection } from "./role-model-cards.tsx";
 
 type Ready = Extract<SettingsState<typeof pstackSettings.schema>, { status: "ready" }>;
 
@@ -154,87 +146,7 @@ function Controls({ settings }: { settings: Ready }) {
   );
 }
 
-function RoleModels({ settings }: { settings: Ready }) {
-  const inputs = useRef<Partial<Record<Role, SettingsInputHandle | null>>>({});
-  const [draft, setDraft] = useState(() => openRoleModelsDraft(loadRoleModels(settings.values.roleModels).roles));
-  // A refused save; `message` is set when the screen refused it before sending.
-  const [failure, setFailure] = useState<{ message?: string } | null>(null);
-  const raw = settings.values.roleModels;
-  const { roles: saved, warnings } = useMemo(() => loadRoleModels(raw), [raw]);
-
-  const showDraft = useCallback((next: RoleModelsDraft) => {
-    for (const role of ROLES) inputs.current[role]?.replaceText(draftText(next, role));
-    setDraft(next);
-  }, []);
-
-  useEffect(() => {
-    const next = followSavedRoleModels(draft, saved);
-    if (next !== draft) showDraft(next);
-  }, [draft, saved, showDraft]);
-
-  const changeText = useCallback(
-    (role: Role, text: string) => setDraft((current) => ({ ...current, texts: { ...current.texts, [role]: text } })),
-    [],
-  );
-
-  const save = useCallback(async () => {
-    setFailure(null);
-    const plan = planRoleModelsSave(draft, settings.values);
-    if (plan.kind !== "save") {
-      setFailure({ message: plan.message });
-      return;
-    }
-    if (await settings.save(plan.values, settings.revision)) showDraft(openRoleModelsDraft(loadRoleModels(plan.values.roleModels).roles));
-    else setFailure({});
-  }, [settings, draft, showDraft]);
-
-  const reload = useCallback(async () => {
-    setFailure(null);
-    showDraft(openRoleModelsDraft(loadRoleModels(settings.values.roleModels).roles));
-    await settings.reload();
-  }, [settings, showDraft]);
-
-  return (
-    <SettingsSection title="Role models">
-      <SettingsCard>
-        {ROLES.map((role) => (
-          <SettingsInput
-            key={role}
-            ref={(handle) => {
-              inputs.current[role] = handle;
-            }}
-            label={role}
-            hint={`Empty uses pstack's default: ${formatRoleLine(DEFAULT_ROLE_MODELS[role])}`}
-            initialValue={draftText(draft, role)}
-            placeholder={formatRoleLine(DEFAULT_ROLE_MODELS[role])}
-            disabled={settings.saving}
-            onChangeText={(text) => changeText(role, text)}
-          />
-        ))}
-        <SettingsAction
-          label="Save the role models. Entries are <provider>/<model> <thinking> or inherit-parent, separated by commas."
-          actionLabel="Save"
-          disabled={settings.saving}
-          error={failure ? (failure.message ?? settings.saveError) : null}
-          onPress={() => void save()}
-        />
-        {failure ? (
-          <SettingsAction
-            label="Discard unsaved text and show the saved role models"
-            actionLabel="Reload"
-            disabled={settings.saving}
-            onPress={() => void reload()}
-          />
-        ) : null}
-        {warnings.map((warning) => (
-          <SettingsRow key={warning} label="Warning" hint={warning} />
-        ))}
-      </SettingsCard>
-    </SettingsSection>
-  );
-}
-
-export function SettingsScreen({ theme }: PluginSurfaceProps) {
+export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
   const settings = useSettings(pstackSettings);
   const textStyle = useMemo(() => ({ color: theme.colors.foreground }), [theme]);
   switch (settings.status) {
@@ -244,7 +156,7 @@ export function SettingsScreen({ theme }: PluginSurfaceProps) {
       return (
         <>
           <Controls settings={settings} />
-          <RoleModels settings={settings} />
+          <RoleModelsSection settings={settings} theme={theme} compact={layout.compact} />
         </>
       );
     case "error":
