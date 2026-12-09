@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes the design of paseo-pstack. It covers the parts, the two flows that P1 builds, the skill index and `/paseo-pstack` that P2 builds, the role models that P3 builds, the trust model and the settings. The port, the sync tool, the weekly sync, the plugin, the skill index, `/paseo-pstack`, `roleModels` and CI for both are built. The [glossary](glossary.md) defines the terms.
+This page describes the design of paseo-pstack. It covers the parts, the two flows that P1 builds, the skill index and `/paseo-pstack` that P2 builds, the role models and their fallback lists that P3 builds, the trust model and the settings. The port, the sync tool, the weekly sync, the plugin, the skill index, `/paseo-pstack`, `roleModels` and CI for both are built. The [glossary](glossary.md) defines the terms.
 
 Facts about Paseo link to the tag `v0.19.3` of [getpaseo/paseo](https://github.com/getpaseo/paseo/tree/v0.19.3). Facts about pstack link to the pinned commit [`aa9d1df`](https://github.com/cursor/plugins/tree/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack) of `cursor/plugins`. A design point that a real run must still confirm is marked **to be proven in P1**, or in the step that builds it. The roadmap lists each one under [platform checks](roadmap.md#platform-checks).
 
@@ -51,8 +51,8 @@ Paseo plugins are trusted code. Their server code runs unsandboxed with the acce
 | Settings screen | P1, built | `index.client.tsx` registers one screen, `client/settings-screen.tsx`, with `client.addSettingsScreen`. P3 added its Role models section. |
 | Skill index | P2, built | `pstack/skill-index.md`, which the sync tool writes on every build from the ported skill folders. The principle line gives its path. |
 | `/paseo-pstack` | P2, built | A slash command in the Paseo apps. The plugin's server tells the current agent to read and follow one skill. |
-| Role models | P3, built | `shared/role-models.ts` holds the roles, pstack's defaults and the parser of `roleModels`. `shared/model-families.ts` holds the model family table. |
-| Role models file | P3, built | `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels` before each coordinator line, with `server/role-models-file.ts`, and the line names it. |
+| Role models | P3, built | `shared/role-models.ts` holds the roles, pstack's defaults, the parser of `roleModels` and the resolution of each role to its seats and their fallbacks. `shared/model-families.ts` holds the model family table. `shared/marks.ts` marks an entry from what the host shows. |
+| Role models file | P3, built | `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels` and the host's providers and profiles before each coordinator line, with `server/role-models-file.ts` and `server/availability.ts`, and the line names it. It holds each seat's entries with their marks, and the rules a coordinator follows to fall back. |
 
 ### Port folder, adapter and rules
 
@@ -142,61 +142,208 @@ A path's key comes from the text it matched, so a new `.cursor/` path needs a ne
 
 Upstream `setup-pstack` writes `~/.cursor/rules/pstack-models.mdc`, one line per role, and the skills read the models there ([setup-pstack lines 46 to 68](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L46-L68)). In Paseo, the `roleModels` setting holds the same choices, and the plugin writes them to the role models file. The adapter's Models row points agents at that file.
 
-**Roles.** The nine roles carry the labels that `poteto-mode` and `setup-pstack` use: `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `arena runners`, `arena cross-judge pool`, `swarm workers` and `interrogate reviewers`. The three panel roles are `arena runners`, `interrogate reviewers` and `arena cross-judge pool`. A panel runs one child per entry, and the judge pool lists the judges in the order to try them.
+Each role holds an ordered list of entries, not one entry. The coordinator opens the first entry that works and moves down the list when one does not. A default list sits after the own entries of every role.
 
-**Entries.** An entry is `"inherit-parent"`, which means the parent's own provider and model, or an object with three keys:
+![Role models: the settings, what the hook writes at each coordinator open, and how the coordinator walks a seat's entries until one opens](assets/role-fallback.png)
 
-| Key | Holds | Rule |
+The diagram's source is [assets/role-fallback.html](assets/role-fallback.html), written by [assets/gen_role_fallback.py](assets/gen_role_fallback.py).
+
+**Roles.** The nine roles carry the labels that `poteto-mode` and `setup-pstack` use. They come in three kinds ([shared/role-models.ts lines 4 to 35](../shared/role-models.ts#L4-L35)).
+
+| Kind | Roles | Children |
 |---|---|---|
-| `provider` | The Paseo provider ID, such as `claude`, `codex` or `antigravity` | Lowercase letters, digits and hyphens |
-| `model` | The model ID as Paseo lists it, such as `claude-opus-5-5` | Starts with a letter or digit, and holds no space or comma |
-| `thinking` | The thinking option ID, such as `high` | Lowercase letters, digits and hyphens, starting with a letter |
+| Single seat | `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose`, `swarm workers` | One child. The role's list is the order to try its entries. |
+| Judge pool | `arena cross-judge pool` | One child, the judge. The list is the order to try the judges. |
+| Panel | `arena runners`, `interrogate reviewers` | One child per seat, and each seat has its own list. |
 
-A coordinator passes `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`, as the adapter's Models row says.
+A seat is one child agent. A fallback is any entry of a seat after its first.
 
-**Defaults.** `roleModels` holds only the roles the user changed. A role with no key keeps pstack's default, which is `setup-pstack`'s step 5 list mapped to Paseo providers. Paseo has no `-fast` form, so the Opus entries drop it.
+**Entries.** An entry is one of three forms ([shared/role-models.ts lines 60 to 98](../shared/role-models.ts#L60-L98)).
+
+| Form | Stored as | Holds |
+|---|---|---|
+| Model | `{"provider", "model", "thinking"}` | The provider ID, such as `claude`, `codex` or `antigravity`. The model ID as Paseo lists it, such as `claude-opus-5-5`. The thinking option ID, such as `high`. |
+| Profile | `{"profile"}`, with an optional `thinking` | The ID of an agent profile on the host. Without `thinking`, the profile's own level applies. |
+| Parent | the string `"inherit-parent"` | The coordinator's own provider and model. |
+
+An object takes exactly its keys. Another key is refused. The three ID rules are these.
+
+| Key | Rule |
+|---|---|
+| `provider` | Lowercase letters, digits and hyphens |
+| `model` | Starts with a letter or digit, and holds no space or comma |
+| `thinking` | Lowercase letters, digits and hyphens, starting with a letter |
+| `profile` | Letters, digits, hyphens and underscores, starting with a letter or digit |
+
+For a model entry, a coordinator passes `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`. For a profile entry, it reads the profile with `list_profiles` and copies what that tool tells a caller to copy. A thinking level in the entry takes the place of the profile's ([`PROFILE_LINE`](../server/role-models-file.ts#L89)).
+
+**Lists.** The stored form depends on the role's kind.
+
+- A single-seat role and the judge pool hold a list of entries.
+- A panel holds a list of seats. A seat is a bare entry, or a list of entries when it has fallbacks. A bare entry is the form that 0.1 wrote, so a panel with no fallback reads as it did in 0.1. A panel needs at least two seats.
+- The key `default` holds the default list, a list of one or more entries of any kind. No role has that name.
+
+**Which list a role uses.** Each seat tries its own entries, then the default list. The default list is the seat's tail ([shared/role-models.ts lines 481 to 505](../shared/role-models.ts#L481-L505)).
+
+| Role | It has its own list | No own list, a default list | Neither |
+|---|---|---|---|
+| A single-seat role | Its list, then the default list | The default list | pstack's default |
+| `arena cross-judge pool` | Its list, then the default list | pstack's pool, then the default list | pstack's pool |
+| A panel | Each seat's list, then the default list | pstack's seats, each then the default list | pstack's seats |
+
+**What the plugin leaves out of a tail.** Three rules apply when the hook writes the role models file and when the settings screen draws a role. They need no state from the host, except where a profile's model decides a family ([shared/role-models.ts lines 435 to 473](../shared/role-models.ts#L435-L473)).
+
+- **W1, a repeat.** A tail entry that equals an earlier entry of the same seat is left out. Two model entries are equal when provider, model and thinking match. Two profile entries are equal when profile and thinking match. The same model at another thinking level is another entry. The seat's own entries stay as written, repeats included.
+- **W2, an unknown family in a panel.** A tail entry whose family is unknown is left out of every panel seat's tail. The family of `inherit-parent` is unknown. So is the family of a profile that has no model, and of a profile that is missing. Such an entry could open the model that another seat holds, and no check could see it. When the host read fails, the plugin knows no profile, so it treats every profile as missing and leaves profile entries of the default list out of the panels.
+- **W3, `inherit-parent` in the judge pool.** `inherit-parent` is left out of the default list's part of the judge pool, because the pool never uses the coordinator's own model for the judge. An `inherit-parent` that the user wrote in the pool's own list stays, as 0.1 resolved it.
+
+**Defaults.** `roleModels` holds only what the user changed. A role with no key keeps pstack's default, which is `setup-pstack`'s step 5 list mapped to Paseo providers, unless a default list is set and the role is a single-seat role. Paseo has no `-fast` form, so the Opus entries drop it ([shared/role-models.ts lines 126 to 146](../shared/role-models.ts#L126-L146)).
 
 | Role | Default |
 |---|---|
 | `feature, refactoring`, `bug-fix`, `perf-issue`, `hillclimb`, `judgment and prose` | `claude/claude-opus-5-5 xhigh` |
-| `arena runners`, `interrogate reviewers` | `claude/claude-fable-5-2 high`, `claude/claude-opus-5-5 high`, `antigravity/gemini-4-neon xhigh` |
-| `arena cross-judge pool` | `claude/claude-opus-5-5 high`, `antigravity/gemini-4-neon xhigh` |
+| `arena runners`, `interrogate reviewers` | Three seats of one entry each: `claude/claude-fable-5-2 high`, `claude/claude-opus-5-5 high`, `antigravity/gemini-4-neon xhigh` |
+| `arena cross-judge pool` | `claude/claude-opus-5-5 high`, then `antigravity/gemini-4-neon xhigh` |
 | `swarm workers` | `claude/claude-opus-5-5 high` |
 
-**Model family table.** A panel must span two model families. The family comes from the model ID, not the provider, because one provider can serve models of several families: Antigravity also serves `claude-opus-5-5`. `shared/model-families.ts` lists the known IDs in four families: `claude-fable`, `claude`, `gemini` and `gpt`. The families follow `arena`'s prefix rule, where Fable is its own family ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). An ID missing from the table gets its text before the first `-` as its family, and a warning. It never fails on that alone.
+**Model family table.** A panel must span two model families. The family comes from the model ID, not the provider, because one provider can serve models of several families. Antigravity also serves `claude-opus-5-5`. `shared/model-families.ts` lists the known IDs in four families, `claude-fable`, `claude`, `gemini` and `gpt`, and gives each family a vendor. The families follow `arena`'s prefix rule, where Fable is its own family ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). `claude-fable` and `claude` share the vendor `claude`, because `arena` skips the judge entries of the coordinator's own vendor and counts Fable as Claude ([arena line 30](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L30)). An ID missing from the table gets its text before the first `-` as its family, and a warning. It never fails on that alone.
 
-**Input contracts.** One parser, `parseRoleModels` in `shared/role-models.ts`, judges the value role by role. Each message names the role, the entry and the value. In the table below, "refused" means one thing on a save and another on a load:
+**Input contracts.** One parser, `parseRoleModels` in `shared/role-models.ts`, judges the value part by part ([line 276](../shared/role-models.ts#L276)). Each message names the role, the entry and the value. "Refused" means one thing on a save and another on a load.
 
-- **A save from the settings screen.** `checkRoleModels` refuses the whole value, and nothing is saved.
-- **A load.** `loadRoleModels` leaves out only the broken part and adds a warning. A broken role keeps its default, an unknown role is ignored, and a value that is not an object gives every role its default. The hook and the settings screen load this way, and the hook writes the role models file from the result.
+- **A save from the settings screen.** `checkRoleModels` refuses the whole value, and nothing is saved ([line 389](../shared/role-models.ts#L389)).
+- **A load.** `loadRoleModels` leaves out only the broken part and adds a warning ([line 381](../shared/role-models.ts#L381)). A broken role resolves as a role with no key. A broken default list is not used. An unknown role is ignored. A value that is not an object gives every role its default. The hook and the settings screen load this way, and the hook writes the role models file from the result.
 
 Paseo's settings store runs the plugin's settings schema on each read and each write ([settings store lines 119 and 157](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L119-L157)), and the app runs it before a save and on the loaded values ([use-settings.ts lines 57 and 96](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/app/src/plugins/settings/use-settings.ts#L57-L96)). That schema keeps `roleModels` as any JSON value, so a broken role cannot make the settings document invalid, and the hook still adds its line. The cost is that Paseo's server-side write no longer refuses a bad `roleModels` from a client other than the settings screen. The next load falls back, with a warning.
 
 | Value | Result |
 |---|---|
 | Not an object | Refused |
-| A key that is neither a role nor a retired role name | Refused; the message lists the roles |
+| A key that is not a role, `default` or a retired role name | Refused. The message lists the roles. |
 | A role whose value is not a list, or is an empty list | Refused |
-| An entry that is not `"inherit-parent"` or an object with exactly `provider`, `model` and `thinking`, each matching its rule | Refused; the message names the entry's number and the key |
-| A role that is not a panel, with more than one entry | Refused |
-| A panel role with one entry | Refused |
-| A panel role whose entries are all `"inherit-parent"` | Refused |
-| A panel role whose entries are all known model IDs of one family | Refused; the message names the family and the entries |
+| An entry that is not `"inherit-parent"`, a model object or a profile object with its keys | Refused. The message names the entry's number and the key. |
+| A panel seat that is an empty list | Refused |
+| A panel with fewer than two seats | Refused |
+| A panel whose first entries are all `"inherit-parent"` | Refused |
+| A panel whose first entries are all known model IDs of one family | Refused. The message names the family and the entries. |
+| The judge pool with one entry, with entries that are all `"inherit-parent"`, or with entries that are all known IDs of one family | Refused, as for a panel |
+| `default` that is not a list, or is an empty list | Refused. For an empty list, the message says to remove the key. |
 | A model ID missing from the family table | Accepted, with a warning that names the model and the family it got |
-| A panel role where the table cannot show two families, such as unknown IDs with one prefix, or `"inherit-parent"` beside one family | Accepted, with a warning |
+| A panel or the judge pool where the table cannot show two families, such as unknown IDs with one prefix, or `"inherit-parent"` beside one family | Accepted, with a warning |
 | A retired role name, such as `hardest tasks` | Accepted. It changes no role, and a warning names it, so the user can move its entries to a current role |
 
 The retired names are the ten role names that upstream `setup-pstack` used before the pin: `bug-fix, perf-issue`, `hardest tasks`, `how explorer`, `how explainer`, `how critics`, `why investigators`, `why synthesizer`, `reflect tooling`, `reflect judgment, divergent, synthesizer` and `architect runners`. The plugin maps none of them to a current role.
 
-**The role models file.** Before it adds a coordinator line, the hook writes `<paseo home>/plugin-data/paseo-pstack/role-models.md` and names it in the line. The file has a short header that says how to use an entry, then one line per role in the order above, with each entry as `<provider>/<model> <thinking>` and `(default)` or `(setting)` after it. The warnings follow under `## Warnings`, and the hook also writes them to the plugin log. Paseo gives a plugin no data folder, so the file sits under `plugin-data/` in the Paseo home, apart from the installed folder, which `paseo plugin update` replaces, and from Paseo's settings store. The hook writes through a temporary file and a rename, so a reader never sees half a file. It skips the write when the bytes are equal. It handles one agent open at a time, so an open that read the settings before a save cannot write its file after an open that read them after it. A failed write gives no line, and the plugin log says why. A worker gets no file and an unchanged line; its coordinator's brief names its model.
+**0.1 documents.** A settings file from before fallback lists keeps its meaning with no migration. The settings version stays 1. A single-seat role with one entry is a list of one. A panel entry is a seat of one. The judge pool's list was already an order to try. One case changed. A file with a key named `default` used to get an unknown-role warning, and now the key is the default list. `test/fixtures/role-models-0.1.json` holds 43 documents with what the code at commit `5f3d777` made of them, and [`test/role-models-0.1.test.ts`](../test/role-models-0.1.test.ts) checks that the current code resolves each to the same targets.
 
-**The settings screen.** The Role models section has one field per role. A field holds the role's entries separated by commas, each `<provider>/<model> <thinking>` or `inherit-parent`. The provider ends at the first `/`, so a model ID may hold one. An empty field keeps the default, and the field's hint shows it. Save sends every field through `checkRoleModels`, so the screen refuses a value that a load would fall back on, and shows the message that the load's warning carries. A stale draft gets a conflict instead of saving over another client's change, and Reload shows the saved values. The warnings show below the fields, and a broken role from a hand edit shows an empty field. A save of `principles`, `excludeLabels` or `coordinatorLabels` writes `roleModels` back as it was. A Role models save writes only what the fields hold, so it drops a retired role name, an unknown role and a broken role's stored value.
+**The role models file.** At each coordinator open, the hook reads the host, then writes `<paseo home>/plugin-data/paseo-pstack/role-models.md` and names it in the line ([index.server.ts lines 44 to 71](../index.server.ts#L44-L71)). The file has a header with the rules below. Then it has one section per role, in the order of the role list. A section has one block per seat, `Seat <n> of <N>`, and each block numbers its entries from 1. A role with one seat has `Seat 1 of 1`.
+
+Each entry line gives the entry, its family and vendor, where it comes from, and its mark ([server/role-models-file.ts lines 171 to 182](../server/role-models-file.ts#L171-L182)). `from setting` is the user's list for the role. `from pstack` is pstack's default. `from default list` is the user's default list. This block shows `interrogate reviewers` for the example settings under [Setting values](#setting-values), on a host where Antigravity is disabled and `claude-alt` is not installed.
+
+```text
+### interrogate reviewers
+
+Seat 1 of 2:
+1. claude/claude-fable-5-2 high; family claude-fable, vendor claude; from setting; available
+2. claude-alt/claude-fable-5-2 high; family claude-fable, vendor claude; from setting; not available: provider missing
+3. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from default list; available
+4. codex/gpt-6.2-sol high; family gpt, vendor gpt; from default list; available
+Seat 2 of 2:
+1. antigravity/gemini-4-neon xhigh; family gemini, vendor gemini; from setting; not available: provider disabled
+2. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from default list; available
+3. codex/gpt-6.2-sol high; family gpt, vendor gpt; from default list; available
+```
+
+The warnings follow under `## Warnings`, and the hook also writes them to the plugin log. When the host read fails or takes longer than 2000 ms, the file has no marks and says so, and the plugin log has one line ([server/availability.ts lines 21 and 68](../server/availability.ts#L21), [server/role-models-file.ts lines 184 to 207](../server/role-models-file.ts#L184-L207)). A failed read never blocks the open. Paseo gives a plugin no data folder, so the file sits under `plugin-data/` in the Paseo home, apart from the installed folder, which `paseo plugin update` replaces, and from Paseo's settings store. The hook writes through a temporary file and a rename, so a reader never sees half a file. It skips the write when the bytes are equal. It handles one agent open at a time, so an open that read the settings before a save cannot write its file after an open that read them after it ([server/role-models-file.ts lines 222 to 236](../server/role-models-file.ts#L222-L236), [index.server.ts lines 76 to 83](../index.server.ts#L76-L83)). A failed write gives no line, and the plugin log says why. A worker gets no file and an unchanged line. Its coordinator's brief names its model.
+
+#### Marks
+
+The plugin marks each entry from what the host shows at the open ([shared/marks.ts lines 33 to 71](../shared/marks.ts#L33-L71)). It checks in the order of Paseo's own create path.
+
+| Mark | When |
+|---|---|
+| `not available: provider missing` | The host lists no provider with that ID |
+| `not available: provider disabled` | The provider is disabled |
+| `mark unknown: provider loading` | The provider's status is `loading`. The coordinator tries the entry. |
+| `not available: provider not ready` | The provider has any other status than `ready` |
+| `mark unknown: no host data` | The host gave no model list for a ready provider. The coordinator tries the entry. |
+| `not available: model not listed` | The host's list has no model with that ID or alias |
+| `not available: thinking not offered` | The model does not offer that thinking option |
+| `not available: profile missing` | The host has no profile with that ID |
+| `available` | None of these. `inherit-parent` is always available. A profile with no model opens on its provider's default model. |
+
+A profile is checked on the provider, model and thinking level it opens with. A thinking level in the entry takes the place of the profile's. The marks come from the provider snapshot, `listModels` for a ready provider whose models the snapshot leaves out, and `config.get()` for the profiles. The plugin keeps only each profile's ID, provider, model and thinking level from the reply, because the same reply holds keys and environment values ([server/availability.ts lines 41 to 66](../server/availability.ts#L41-L66)).
+
+The marks are a hint taken at the open. A provider can fail after the check. The plugin reads no quota. A usage limit shows only as a child that errors. The coordinator's rules below cover that case.
+
+#### Who falls back
+
+The coordinator falls back, by instruction, because only the coordinator opens children. The plugin cannot open a child or switch an entry. The coordinator line and the file's header tell the coordinator what to do, and the adapter holds the same rules ([`pstack/docs/harness/paseo.md`](../pstack/docs/harness/paseo.md#fallbacks)). Nothing in Paseo enforces them. The coordinator opens a seat's next entry in these cases ([server/role-models-file.ts lines 105 to 117](../server/role-models-file.ts#L105-L117)).
+
+- The file marks the entry `not available`. The reason word is `marked <reason>`.
+- `create_agent` fails because the provider is missing, disabled or not ready, the session did not start, or the provider has no MCP support. The first turn can also be refused or fail to start, with the reason word `run did not start`.
+- The child errors. A child with no assistant text and no tool call before its error never started, so the coordinator archives it and opens the next entry with the same brief. The reason word is `first-turn error`. A child with either began work, so the next entry gets the same brief plus the child's activity, in the same workspace. The reason word is `failed mid-run`.
+- The child's reply still does not end with the marker after one follow-up.
+
+A mode error or an input error is not a reason to move on. The coordinator fixes the call and tries the same entry once more. The coordinator decides from what the call returned, from the child's status and from the marker check, never from Paseo's error text, because the text differs by provider and can list every provider ID on the host.
+
+Six rules say which entry comes next and what the coordinator reports ([server/role-models-file.ts lines 71 to 78](../server/role-models-file.ts#L71-L78)).
+
+1. The coordinator opens the first entry of each seat in seat order. It then handles fallbacks one seat at a time, in seat order among the seats that have failed when it looks.
+2. In a panel, a family is used when another seat of the same panel holds an entry of that family now. A seat holds its entry from the `create_agent` call until that entry fails. A seat whose entry failed and has no new entry yet holds no family. A dropped seat holds no family.
+3. A panel seat skips a fallback whose family is used, with the reason word `family used`, or whose family is unknown, with `family unknown`. This covers the seat's own fallbacks and its default list entries. A seat's first entry is never skipped for its family.
+4. A seat with no entry left is dropped, and the panel goes on with its other seats. When the seats of a panel that opened hold fewer than two known families, the coordinator writes one `Family check` line.
+5. In `arena cross-judge pool`, the coordinator skips each entry of its own vendor, with the reason word `coordinator's vendor`, and each profile whose model does not resolve, with `vendor unknown`. When no judge opens, it writes the `Family check` line that says so. When the coordinator does not know its own model, it takes the first model entry and writes the line that says the vendor check did not run.
+6. A single-seat role other than the judge pool has no family rule and writes no `Family check` line. `inherit-parent` and a profile of unknown family open as usual.
+
+**How the panels and the judge pool use it.** A panel runs one child per seat, and the parser still requires the seats' first entries to span two families. Rules 2 and 3 keep a fallback from undoing that. Seat 2 holds `[gpt, opus]`, seat 1 holds Opus, and the default list holds Gemini. When GPT fails, seat 2 skips Opus, because seat 1 holds that family, and opens Gemini. W2 keeps an entry of unknown family out of the tail, so the family skip has a family to compare. The judge pool is one seat. The coordinator walks its list in order and skips its own vendor, which `arena`'s Phase C requires of a judge.
+
+**The report lines.** The coordinator ends the reply that reports the children's work with one `Fallback` line for each seat that fell back from its first entry, and with the `Family check` lines that rules 4 and 5 call for. It writes no other line of either kind. The lines also go into the `arena` synthesis note and the `interrogate` report, and into the verdict of a review that a caller asked for.
+
+```text
+Fallback: <role>, seat <n> of <N>: planned entry <i>, <model> [<family>]; opened entry <j>, <model> [<family>]. Skipped: entry <i>, <model>, <reason>; entry <k>, <model>, <reason>. Family changed.
+Fallback: <role>, seat <n> of <N>: planned entry <i>, <model> [<family>]; dropped. Skipped: entry <i>, <model>, <reason>; ...
+Family check: <role> opened <k> of <N> seats, all in family <family>, so the panel is short a family.
+Family check: <role> opened <k> of <N> seats; seat <n> has an unknown family, so two families are not shown.
+Family check: <role> opened 0 of <N> seats, so no seat ran.
+Family check: arena cross-judge pool: no entry from a vendor other than <vendor> opened, so no judge ran.
+Family check: arena cross-judge pool: the coordinator does not know its own model, so the vendor check did not run; the judge is <model>.
+```
+
+`<i>`, `<j>` and `<k>` are entry numbers in the seat's list in the file. That tells two accounts apart without naming them. `<model>` is the model ID and thinking level. A line never holds a provider ID, a provider label, a profile ID or name, or Paseo's error text ([server/role-models-file.ts lines 60 to 68](../server/role-models-file.ts#L60-L68)). A `Fallback` line ends with ` Family changed.` only when the planned and the opened families differ. The reason words are `marked <reason>`, `provider missing`, `provider disabled`, `provider not ready`, `session did not start`, `no MCP support`, `run did not start`, `first-turn error`, `failed mid-run`, `brief not read`, `family used`, `family unknown`, `coordinator's vendor` and `vendor unknown`.
+
+**The marker line.** A child can finish a turn with no error and still not have read its brief, and the plugin cannot see it. So the last line of every brief to a child opened from a role is `End every reply with the line `pstack: brief read`.` The coordinator compares the last non-empty line of each finished reply with `pstack: brief read`, after trimming spaces and one pair of backticks. Only the last line counts. A reply that lacks it gets one message to the same child, `Your last reply did not end with the line `pstack: brief read`. Send your reply again and end it with that line.` A second miss counts as a child that errored, decided on tool calls alone. A child with no tool call falls back with the reason word `brief not read`. A child with a tool call falls back with `failed mid-run`. A child opened from anything other than a role in the file, such as a profile that the user names for a task, gets no marker line and no check ([server/principle-line.ts lines 20 to 24](../server/principle-line.ts#L20-L24), [server/role-models-file.ts lines 51 to 57](../server/role-models-file.ts#L51-L57)).
+
+#### The settings screen
+
+The Role models section of the settings screen edits these lists without a text field. It has one card for the default list, one card for each of the nine roles, and one Save ([client/role-model-cards.tsx lines 350 to 445](../client/role-model-cards.tsx#L350-L445)).
+
+- **A row.** A row shows the provider's label, or the profile's name, then the model's label, with the thinking level below. It takes these from Paseo's provider snapshot and the host's profiles, as Paseo's own model picker does. When the host lacks the provider, the model or the profile, the IDs from the setting stand in ([client/host-catalog.ts lines 134 to 166](../client/host-catalog.ts#L134-L166)).
+- **Editing.** A list the user owns has an up button, a down button and a remove button on each row, and an Add button. The screen has up and down buttons in place of drag, because the plugin UI has no drag list. Removing the last entry of a list removes the list, or the seat. A panel has an Add a seat button. Remove list returns a role to the default list or to pstack's default ([client/role-model-cards.tsx lines 109 to 158](../client/role-model-cards.tsx#L109-L158), [client/role-models-draft.ts lines 77 to 141](../client/role-models-draft.ts#L77-L141)). A panel left with one seat cannot be saved.
+- **A role with no list of its own.** The card says what it uses, `Uses the default list.`, `Uses pstack's default.` or `Uses pstack's default, then the default list.`, and has a Start own list button, or Start own seats for a panel. The judge pool and a panel start as a copy of pstack's default, which already spans two families. A single-seat role opens the picker for its first entry ([client/role-model-cards.tsx lines 260 to 296](../client/role-model-cards.tsx#L260-L296), [client/role-models-draft.ts lines 123 to 135](../client/role-models-draft.ts#L123-L135)).
+- **The default list card.** The card sits on top. It says that every role tries its entries after its own. Each role card shows the same entries in a grey block under its own, as that role's tail ([client/role-model-cards.tsx lines 210 to 258](../client/role-model-cards.tsx#L210-L258)).
+- **Struck rows.** A tail entry that the role leaves out is struck through, with its reason. `already in this list` is W1. `unknown family, panels skip it` is W2. `never judges` is W3. The screen takes its rows from the same resolution as the role models file, so it strikes what the file leaves out. A panel row is struck only when every seat leaves it out. When some seats already hold an entry, a note names them, such as `Seat 1 already has it, so it skips it here.` A panel's tail also says that each seat skips a family that another seat uses. The pool's tail says that entries of the coordinator's vendor are skipped ([client/role-models-draft.ts lines 257 to 337](../client/role-models-draft.ts#L257-L337), [client/role-model-cards.tsx lines 210 to 238 and 313 to 323](../client/role-model-cards.tsx#L313-L323)).
+- **Marks.** A mark shows under an entry of a list the user owns and under a tail row that is not struck. A row of pstack's default has none. `⚠ Not available on this host:` and the reason is a warning. `Availability unknown:` and the reason is grey. Marks never refuse a save. The screen reads the host as the hook does, and reads it again on each provider update. When it cannot read the host, a card says that there are no availability marks and why ([client/role-model-cards.tsx lines 31 to 84 and 394 to 399](../client/role-model-cards.tsx#L31-L84)).
+- **The picker.** Add opens a modal that follows Paseo's own picker. On a wide window, a rail on the left lists Profiles, then the enabled providers that are installed, then the coordinator's own model. The entries of the chosen rail item fill the right side, current models first and previous releases after. On a compact window, one list with a back step replaces the two panes. After the user picks a model, a thinking level select appears with the model's default selected. A profile offers its own level first. A model that offers no thinking level cannot be added as a model entry, and the picker says to add it through a profile. The new entry goes to the end of the list. The picker builds the entry with the parser that a save uses, so it cannot add what a save refuses ([client/model-picker.tsx lines 73 to 257](../client/model-picker.tsx#L73-L257), [client/host-catalog.ts lines 103 to 104 and 168 to 217](../client/host-catalog.ts#L168-L217)).
+- **Save.** One Save covers the section. It runs the strict check that a save gets, so the screen shows the message that names a refused role. A stale draft gets a conflict instead of saving over another client's change, and Reload shows the saved values. A list the user did not edit keeps its saved value as written, and so does a retired role name. An edited list is saved in its shortest form, so a seat of one entry is saved as the bare entry. A broken role or an unknown key in a hand-edited file is dropped on a save. A broken default list is dropped only after the screen warns and the user presses Save anyway. The warnings show below Save ([client/role-models-draft.ts lines 180 to 272](../client/role-models-draft.ts#L180-L272)).
+
+A save of `principles`, `excludeLabels` or `coordinatorLabels` writes `roleModels` back as it was ([client/settings-screen.tsx lines 109 to 113](../client/settings-screen.tsx#L109-L113), [client/labels-draft.ts line 58](../client/labels-draft.ts#L58)).
+
+#### Names
+
+An account name can sit in a provider ID, such as `claude-alt`, or in a profile name. Each place treats it as follows.
+
+- **The settings screen.** It shows the provider label and the profile name, as Paseo's picker does. The screen is the user's own, and the label is the text the user wrote. The screen keeps only each profile's ID, name, provider, model and thinking level from the host's reply, and shows no usage text.
+- **The role models file.** It holds IDs, never a label or a profile name. A provider ID with an account name appears in the file when the user picks it, because `create_agent` needs that ID. A profile entry keeps it out. The file then holds only the profile's ID, and the coordinator finds the provider through `list_profiles`. The app makes profile IDs that carry no name, such as `agent_profile_<time>_<random>` ([profile-id.ts](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/app/src/agent-profiles/internal/profile-id.ts#L1-L3)).
+- **The log.** A warning that the plugin builds names the role, the entry and the model ID, and can hold a provider ID or a profile ID. It holds no label or profile name. When the host read fails, the log also holds the text of Paseo's error.
+- **The report lines.** A line holds model IDs and entry numbers, and no provider ID, profile ID or name.
+
+The examples in these docs use only `claude`, `codex`, `antigravity`, `claude-alt` and `fast-worker`.
 
 ### Panels and `swarm`
 
-Upstream has two panel skills, `arena` and `interrogate`. Each runs one subagent per entry of its role's model list: `arena runners` and `interrogate reviewers` ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)). `swarm` is not a panel. It fans work out to workers on the one model of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). Upstream starts these agents with Cursor's `Task` tool and reads the models from `~/.cursor/rules/pstack-models.mdc`.
+Upstream has two panel skills, `arena` and `interrogate`. Each runs one subagent per seat of its role: `arena runners` and `interrogate reviewers` ([setup-pstack line 40](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L40)). `arena` also takes one judge from `arena cross-judge pool`. `swarm` is not a panel. It fans work out to workers on the one entry of the `swarm workers` line, as slices, as a race of identical briefs, or both ([swarm lines 21 and 22](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/swarm/SKILL.md?plain=1#L21-L22)). Upstream starts these agents with Cursor's `Task` tool and reads the models from `~/.cursor/rules/pstack-models.mdc`.
 
-The plugin has no tool for these skills. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. The coordinator reads each role's entries from the role models file, and the coordinator line tells it to open each child with `create_agent` on that entry, never with the provider's own subagent tool. Each child carries `paseo.parent-agent-id`, so with `principles: on` it gets the worker line, unless a label of its own is in `excludeLabels` or `coordinatorLabels`. On 2026-12-07, Claude Code and Antigravity coordinators ran `interrogate` and `swarm` children on the models the file names ([roadmap](roadmap.md#proven-in-p3-on-providers)). The same on Codex, and `arena` with its cross-judge pool, are **to be proven in P3**. The plugin adds a generic agent tool only where a run on a scratch daemon shows that Paseo's tools fall short. A tool for one skill needs the same evidence.
+The plugin has no tool for these skills. `arena`, `interrogate` and `swarm` run as their skill text says, through `create_agent`, `send_agent_prompt` and `get_agent_activity`, as the adapter maps them. The coordinator reads each seat's entries from the role models file, and the coordinator line tells it to open each child with `create_agent` on the first available entry, never with the provider's own subagent tool. Each child carries `paseo.parent-agent-id`, so with `principles: on` it gets the worker line, unless a label of its own is in `excludeLabels` or `coordinatorLabels`. On 2026-12-07, Claude Code and Antigravity coordinators ran `interrogate` and `swarm` children on the models the file names ([roadmap](roadmap.md#proven-in-p3-on-providers)). The fallback rules, the marker line and `arena` with its cross-judge pool are **to be proven in P3** on every provider, and so are the Codex runs ([roadmap](roadmap.md#to-be-proven-in-p3)). The plugin adds a generic agent tool only where a run on a scratch daemon shows that Paseo's tools fall short. A tool for one skill needs the same evidence.
 
 ## Flows
 
@@ -236,7 +383,7 @@ AGENTS.md and the README point here. This section is the one statement of the ru
 
 **Model family.** `arena` tells families apart by slug prefix, and the longest match wins: `claude-fable-*`, `claude-*` and `gemini-*`. Any other slug's family is its text before the first hyphen ([arena line 17](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/arena/SKILL.md?plain=1#L17)). Fable is its own family ([setup-pstack line 38](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/setup-pstack/SKILL.md?plain=1#L38)).
 
-**Enforcement.** The repository ships two rulesets for `main` in `.github/rulesets/`. Once someone applies them with `gh api`, GitHub requires a PR, green checks and the code owner's review, and blocks force-push and deletion. The code owner rule has one gap: `.github/rulesets/main-review.json` lists the repository admin role (`RepositoryRole` 5) in `bypass_actors` with `bypass_mode: pull_request`, so an admin can merge a PR without the code owner's review. Until the rulesets apply, contributors follow the rule by hand.
+**Enforcement.** The repository ships two rulesets for `main` in `.github/rulesets/`. Once someone applies them with `gh api`, GitHub requires a PR, green checks and the code owner's review, and blocks force-push and deletion. The code owner rule has one gap. `.github/rulesets/main-review.json` lists the repository admin role (`RepositoryRole` 5) in `bypass_actors` with `bypass_mode: pull_request`, so an admin can merge a PR without the code owner's review. Until the rulesets apply, contributors follow the rule by hand.
 
 ### Principle hook flow
 
@@ -249,7 +396,7 @@ The hook decides in this order:
 3. The agent carries a label whose key is in `excludeLabels`. No line.
 4. The agent is one of Paseo's own helper agents, as the [trust model](#trust-model-and-limits) defines one. No line.
 5. The hook finds no single installed folder in `config.json`, as described in [principle hook](#principle-hook). No line, and a log entry.
-6. The agent carries a label that `coordinatorLabels` lists, with that key and exactly that value, or it has no `paseo.parent-agent-id` label. The hook writes the role models file, then adds the coordinator line. If the write fails, no line, and a log entry.
+6. The agent carries a label that `coordinatorLabels` lists, with that key and exactly that value, or it has no `paseo.parent-agent-id` label. The hook reads the host, writes the role models file, then adds the coordinator line. A failed or slow host read gives a file with no marks. If the write fails, no line, and a log entry.
 7. Any other agent, which has that label. The worker line.
 
 **`coordinatorLabels` entries.** `loadCoordinatorLabels` in `shared/settings.ts` splits each entry at its first `=`. The key and the value must be non-empty, with no space at either end. The match is exact and case-sensitive, and a key alone never matches. Any other entry loads with the settings but matches no agent. The hook logs a warning for it on each open that gets a line, and the settings screen shows the warning and refuses to save such an entry. The schema accepts it so that one typo in a hand-edited file cannot make the whole document invalid.
@@ -262,10 +409,10 @@ The exact text, with `<abs>` replaced by the absolute path of the installed plug
 |---|---|
 | `principles: "off"`, any agent | none |
 | `principles: "on"`, agent with a label in `excludeLabels` | none |
-| `principles: "on"`, top-level agent, or an agent with a label in `coordinatorLabels` | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. The pstack skills are listed in <abs>/pstack/skill-index.md. Enter poteto-mode. The models of each pstack role are in <home>/plugin-data/paseo-pstack/role-models.md. Open each child agent with `create_agent` on the provider, model and thinking level that its role's entry names, never with your harness's own subagent.` |
+| `principles: "on"`, top-level agent, or an agent with a label in `coordinatorLabels` | `Read <abs>/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. The pstack skills are listed in <abs>/pstack/skill-index.md. Enter poteto-mode. The models of each pstack role are in <home>/plugin-data/paseo-pstack/role-models.md. Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent. The last line of every brief to a child opened from that file is "End every reply with the line `pstack: brief read`." Check the last line of each reply from such a child by the file's rules. When an entry is marked not available, `create_agent` fails, the child errors, or its reply still does not end with `pstack: brief read` after one follow-up, open the seat's next entry by the file's rules. Decide from the call's result, the child's status and the reply's last line, never from Paseo's error text or the rest of the reply, and never copy Paseo's error text into a reply. End the reply that reports the children's work with the `Fallback:` and `Family check:` lines that the file's rules call for, and write no other line of either kind.` |
 | `principles: "on"`, any other child agent | `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else. The pstack skills are listed in <abs>/pstack/skill-index.md.` |
 
-P3 added the last three sentences of the coordinator line. Counted with `<abs>` and `<home>` as written, the coordinator line grew from 170 to 428 bytes. The worker line is unchanged, at 129 bytes.
+P3 added sentences to the coordinator line. Counted with `<abs>` and `<home>` as written, the coordinator line grew from 170 to 1157 bytes. The worker line is unchanged, at 129 bytes. The follow-up message, the six rules and the report lines are in the [role models file](#role-models), so the line only points to them.
 
 **Why `off` by default.** Upstream poteto-mode sets `disable-model-invocation: true`, so it runs only when the user asks ([SKILL.md line 4](https://github.com/cursor/plugins/blob/aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb/pstack/skills/poteto-mode/SKILL.md?plain=1#L4)). Installing this plugin alone does not change how your agents work. Turning `principles` on is the user's choice.
 
@@ -281,7 +428,7 @@ The diagram's source is [assets/hook-flow.html](assets/hook-flow.html), written 
 
 ### Later steps
 
-Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill index and `/paseo-pstack`, so an agent can find and run any skill. P3 built `roleModels` and the role models file, so a coordinator knows the models of each pstack role. P4 is the public release. An MCP skills server is not planned; the [roadmap](roadmap.md#not-planned) says why.
+Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill index and `/paseo-pstack`, so an agent can find and run any skill. P3 built `roleModels` with ordered fallback lists and the role models file, so a coordinator knows the models of each pstack role and what to open when one fails. P4 is the public release. An MCP skills server is not planned; the [roadmap](roadmap.md#not-planned) says why.
 
 ## Trust model and limits
 
@@ -292,7 +439,7 @@ Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill inde
 - **Paseo's own helper agents get no line.** Paseo opens short-lived agents of its own, marked `internal`: the branch name generator, and the commit message and PR text generators ([worktree-branch-name-generator.ts line 131](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/worktree-branch-name-generator.ts#L131), [git-metadata-generator.ts line 228](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/session/checkout/git-metadata-generator.ts#L228)). It runs `agent.open.before` for them with the purpose `interactive` ([agent-manager.ts lines 8226 to 8250](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/agent/agent-manager.ts#L8226-L8250)). The hook's request has no `internal` field ([plugins/lifecycle/index.ts lines 111 to 131](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/lifecycle/index.ts#L111-L131)), and these agents carry no labels, so `excludeLabels` cannot reach them. `decideLine` therefore returns `none` with the reason `helper-agent` for an agent with all three of: no `paseo.parent-agent-id` label, a null `workspaceId`, and a title in `HELPER_TITLES` (`Commit generator`, `PR generator`, `Branch name generator`), matched exactly and with case. The hook then adds no principle text and no coordinator line, and writes no role models file. It logs one `info` line naming the agent and the title, because a missing line leaves no other trace. Each condition guards a different agent. The label keeps the worker line on a child agent. The workspace keeps the line on an agent that a user titled the same. The title keeps it on any other agent without a workspace. With all three, a change in Paseo can at worst give a helper the line back, and a normal agent never loses it. The rule is read from the source and pinned by tests. A run on a scratch daemon is still to come.
 - **Skill text is instructions.** An agent follows what a skill file says. A change to a ported skill changes what agents do on every machine that installs the plugin. That is why a tool builds the port from a pinned commit, why CI checks it byte for byte, why the review rule needs a reviewer from another model family, and why the two files every agent reads first are code owner paths.
 - **The plugin is trusted code.** Like every Paseo plugin, its server code runs with your user's access ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3771)). The plugin code is a code owner path for that reason. Read it before you install it.
-- **Role models are instructions too.** The coordinator line asks a coordinator to open its children on the role models file's entries, and nothing in Paseo enforces it. The plugin does not check a provider or a thinking level against the host, and it does not read quota. A child on a provider that is missing, or out of quota, fails to open, and the coordinator must pick another entry or ask. The file reaches agents only through the coordinator line, so with `principles` off no agent reads it, and `/paseo-pstack` does not name it. Removing the plugin deletes its settings but leaves the role models file in `<paseo home>/plugin-data/paseo-pstack/`.
+- **Role models are instructions too.** The coordinator line and the role models file ask a coordinator to open its children on the file's entries and to fall back, and nothing in Paseo enforces either. The marks are a hint from the host at the open. They do not check quota, and a provider can fail after the check. A child on a provider that is out of quota errors, and the coordinator must move to the seat's next entry or report that no entry is left. The file reaches agents only through the coordinator line, so with `principles` off no agent reads it, and `/paseo-pstack` does not name it. The file can hold provider IDs, so an account name in a provider ID reaches it, as [Names](#names) says. Removing the plugin deletes its settings but leaves the role models file in `<paseo home>/plugin-data/paseo-pstack/`.
 - **Enforcement starts when the rulesets are applied.** See the [review rule](#review-rule).
 
 ## Configuration
@@ -304,11 +451,11 @@ Band 3 of the [detailed diagram](#in-detail) shows them. P2 built the skill inde
 | `principles` | `"off"` or `"on"` | `"off"` | P1 | `"on"` adds the coordinator line or the worker line, each with the skill index path, to each agent that opens. `"off"` adds nothing. |
 | `excludeLabels` | list of label keys | `[]` | P1 | An agent that carries a label with one of these keys, whatever its value, gets no line from this plugin. |
 | `coordinatorLabels` | list of `key=value` entries | `[]` | after P3 | An agent that carries one of these labels, key and value, gets the coordinator line even when it is a child. The [principle hook flow](#principle-hook-flow) gives the entry rules. |
-| `roleModels` | map from pstack role to a list of entries, each `"inherit-parent"` or `{provider, model, thinking}` | `{}`, so every role keeps pstack's default | P3 | The models of the roles the user changed, such as `arena runners` or `swarm workers`. A panel role takes at least two entries from two model families, every other role exactly one. A retired role name is accepted, changes no role and gets a warning. A role that breaks the rules in a hand-edited file keeps its default, with a warning. The [role models](#role-models) section gives the rules. It takes the place of the Cursor rule file that `setup-pstack` writes. |
+| `roleModels` | map from pstack role, and `default`, to a list of entries; each entry is `"inherit-parent"`, `{provider, model, thinking}` or `{profile}`; a panel holds a list of seats | `{}`, so every role keeps pstack's default | P3 | The models of the roles the user changed, in the order to try them, with `default` as a list that every role tries after its own. A panel needs at least two seats from two model families. A retired role name is accepted, changes no role and gets a warning. A role that breaks the rules in a hand-edited file is not used, with a warning. The [role models](#role-models) section gives the rules. It takes the place of the Cursor rule file that `setup-pstack` writes. |
 
 ### Setting values
 
-- **The settings screen.** In the Paseo app, open Settings, Plugins, then the paseo-pstack row. The Principles section has a menu for `principles`, a field for `excludeLabels` and a field for `coordinatorLabels`. Type a field's entries separated by commas, then press its Save. Each list has its own conflict message and Reload, and an entry that holds a comma cannot be typed there. A change to `principles` saves at once. The Role models section has one field per role and its own Save, as the [role models](#role-models) section says.
+- **The settings screen.** In the Paseo app, open Settings, Plugins, then the paseo-pstack row. The Principles section has a menu for `principles`, a field for `excludeLabels` and a field for `coordinatorLabels`. Type a field's entries separated by commas, then press its Save. Each list has its own conflict message and Reload, and an entry that holds a comma cannot be typed there. A change to `principles` saves at once. The Role models section has a default list card, one card per role, a picker and its own Save, as [The settings screen](#the-settings-screen) says.
 - **The settings file, for a host without the app.** Paseo has no `paseo plugin` command that sets a plugin's settings ([CLI reference](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L3719-L3740)). Paseo keeps each settings document as JSON at `<paseo home>/plugin-settings/<plugin id>/<settings id>.json`. The folder comes from [bootstrap.ts line 727](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/bootstrap.ts#L727), the `<plugin id>` part from [runtime.ts line 1306](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/runtime.ts#L1306), and the file name from the [settings store, line 95](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L95). The file holds an object with `version` and `values` ([line 8](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/server/src/server/plugins/settings/index.ts#L8)). The default Paseo home is `~/.paseo` ([configuration](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/configuration.md?plain=1#L15)).
 
 The settings ID is `settings`. A host turns the principles on with this file at `~/.paseo/plugin-settings/paseo-pstack/settings.json`:
@@ -317,16 +464,26 @@ The settings ID is `settings`. A host turns the principles on with this file at 
 {"version": 1, "values": {"principles": "on", "excludeLabels": []}}
 ```
 
-A host that changes a role adds `roleModels`, with only the roles it changes:
+A host that changes a role adds `roleModels`, with only the roles it changes. This one sets a default list that every role tries last, a panel whose seat 1 has a fallback on a second Claude account, and a profile for `swarm workers`:
 
 ```json
 {"version": 1, "values": {"principles": "on", "excludeLabels": [], "roleModels": {
-  "interrogate reviewers": [
-    {"provider": "claude", "model": "claude-opus-5-5", "thinking": "high"},
+  "default": [
+    {"provider": "claude", "model": "claude-opus-5-5", "thinking": "xhigh"},
     {"provider": "codex", "model": "gpt-6.2-sol", "thinking": "high"}
-  ]
+  ],
+  "interrogate reviewers": [
+    [
+      {"provider": "claude", "model": "claude-fable-5-2", "thinking": "high"},
+      {"provider": "claude-alt", "model": "claude-fable-5-2", "thinking": "high"}
+    ],
+    {"provider": "antigravity", "model": "gemini-4-neon", "thinking": "xhigh"}
+  ],
+  "swarm workers": [{"profile": "fast-worker"}]
 }}}
 ```
+
+The `interrogate reviewers` role has two seats. Seat 1 tries Fable on `claude`, then on `claude-alt`, then the default list. Seat 2 tries Gemini, then the default list. The role models file block shown under [The role models file](#role-models) comes from this document, on a host where `claude-alt` is not installed and Antigravity is disabled.
 
 The store reads the file on each read. On a scratch daemon, a file written by hand showed on the settings screen at once, with no plugin reload. The hook reads through the same store, so it sees the file at the next agent open. Removing the plugin deletes its settings, and reinstalling starts from the defaults ([settings](https://github.com/getpaseo/paseo/blob/v0.19.3/public-docs/plugins/reference.md?plain=1#L2033-L2034)).
 
