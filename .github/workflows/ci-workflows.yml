@@ -1,0 +1,25 @@
+# Checks the workflows themselves: fails when one of them triggers on the
+# event that runs a fork's PR with the base repository's write access. The
+# script's failure message names the event and says why.
+name: ci-workflows
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check tests
+        run: .github/scripts/test-check-workflow-triggers.sh
+      - name: No workflow triggers on the target event of a fork PR
+        run: .github/scripts/check-workflow-triggers.sh
