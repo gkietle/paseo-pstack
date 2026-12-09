@@ -99,6 +99,10 @@ export function keepListedModels(next: Catalog, previous: Catalog | null): Catal
 export const providersToList = (catalog: Catalog): string[] =>
   catalog.providers.filter((entry) => entry.models === null && entry.enabled && entry.status === "ready").map(({ id }) => id);
 
+/** The providers the picker offers: enabled and installed. A loading or failing provider stays, so the picker can say why it lists no models. */
+export const pickableProviders = (catalog: Catalog): CatalogProvider[] =>
+  catalog.providers.filter((entry) => entry.enabled && entry.status !== "unavailable");
+
 /** The host as the marks read it. */
 export function hostViewOf(catalog: Catalog): HostView {
   return {

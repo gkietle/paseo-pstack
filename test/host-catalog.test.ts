@@ -6,6 +6,7 @@ import {
   entryText,
   hostViewOf,
   keepListedModels,
+  pickableProviders,
   pickedTarget,
   providersToList,
   thinkingChoices,
@@ -49,6 +50,15 @@ describe("the host catalog", () => {
   it("labels a provider by its label, else its ID, and leaves out models that cannot be picked", () => {
     assert.deepEqual(catalog.providers.map(({ label }) => label), ["Claude", "codex", "Antigravity"]);
     assert.deepEqual(catalog.providers[0]?.models?.map(({ id }) => id), ["claude-opus-5-5", "claude-sonnet-5-5"]);
+  });
+
+  it("offers the enabled providers that are installed, a loading one among them", () => {
+    const entries: SnapshotEntry[] = [
+      ...ENTRIES,
+      { provider: "claude-alt", status: "unavailable", enabled: true },
+      { provider: "fast-worker", status: "loading", enabled: true },
+    ];
+    assert.deepEqual(pickableProviders(catalogOf(entries, [])).map(({ id }) => id), ["claude", "codex", "fast-worker"]);
   });
 
   it("asks for the models of an enabled, ready provider that the snapshot leaves out, and keeps them across snapshots", () => {

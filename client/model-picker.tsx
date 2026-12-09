@@ -5,6 +5,7 @@ import { Modal, ScrollView, SettingsAction, SettingsSelect } from "@getpaseo/plu
 import type { Target } from "../shared/role-models.ts";
 import {
   findModel,
+  pickableProviders,
   pickedTarget,
   thinkingChoices,
   type Catalog,
@@ -14,7 +15,7 @@ import {
 
 type Theme = PluginSurfaceProps["theme"];
 
-/** The rail's entries: Profiles, then each enabled provider, then the coordinator's own model. */
+/** The rail's entries: Profiles, then each provider the picker offers, then the coordinator's own model. */
 type RailEntry = { kind: "profiles" } | { kind: "provider"; id: string } | { kind: "inherit-parent" };
 
 const railKey = (entry: RailEntry) => (entry.kind === "provider" ? `provider ${entry.id}` : entry.kind);
@@ -104,7 +105,7 @@ export function ModelPicker({
     if (!catalog) return [];
     return [
       ...(catalog.profiles.length > 0 ? [{ kind: "profiles" } as const] : []),
-      ...catalog.providers.filter((provider) => provider.enabled).map((provider) => ({ kind: "provider", id: provider.id }) as const),
+      ...pickableProviders(catalog).map((provider) => ({ kind: "provider", id: provider.id }) as const),
       { kind: "inherit-parent" },
     ];
   }, [catalog]);
@@ -128,6 +129,9 @@ export function ModelPicker({
     if (entry.kind === "inherit-parent") return "The coordinator's own model";
     return catalog?.providers.find(({ id }) => id === entry.id)?.label ?? entry.id;
   };
+
+  const choiceLabel = (picked: PickerChoice) =>
+    picked.kind === "model" ? picked.model.label : picked.kind === "profile" ? picked.profile.name : "inherit-parent";
 
   const railList = railEntries.map((entry) => (
     <PickerRow
@@ -222,7 +226,14 @@ export function ModelPicker({
             selected={false}
             onPress={() => (choice ? setChoice(null) : setRail(null))}
           />
-          {choice ? finish : items}
+          {choice ? (
+            <>
+              <Text style={{ color: theme.colors.foreground, fontSize: 15, paddingHorizontal: 10 }}>{choiceLabel(choice)}</Text>
+              {finish}
+            </>
+          ) : (
+            items
+          )}
         </View>
       );
     }
