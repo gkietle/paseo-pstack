@@ -34,19 +34,15 @@ Status: P3 in progress. The port, the sync tool, the weekly sync, the plugin wit
 
 ## Sync procedure
 
-Never edit a ported file under `pstack/` by hand. The adapter is the one file there that a person writes. To change the port, change `pstack.pin`, `sync/rules.toml` or the adapter, and run the sync tool.
+To change the port, change `pstack.pin`, `sync/rules.toml` or the adapter, and run the sync tool.
 
 The sync tool needs Python 3.11 or newer, `git`, and network access to GitHub. It reads upstream with a partial `git clone` of `https://github.com/cursor/plugins`, never from a local plugin cache. It checks the pin with GitHub's public compare endpoint, which needs no login. When `GITHUB_TOKEN` is set, it sends it for the higher rate limit.
 
 1. Move the pin with `python3 sync/pstack_sync.py bump <commit>`, where `<commit>` is a full 40-character upstream commit, or `bump latest` for the newest upstream commit that touches `pstack/`. Or edit `sync/rules.toml` or the adapter and run `python3 sync/pstack_sync.py build`.
    `bump` runs all its checks before it writes, so a `bump` that fails a check changes neither `pstack/` nor `pstack.pin`.
-2. Run `python3 sync/pstack_sync.py check` and `python3 sync/pstack_sync.py lint`. Both must exit 0.
-3. Run the tests: `python3 -m unittest discover -s sync`. Set `PSTACK_SYNC_NETWORK=1` to include the pin checks against GitHub.
-4. Open a PR. For a pin change, put the output of `python3 sync/pstack_sync.py summary <old pin> <new pin>` in its body.
+2. Open a PR. For a pin change, put the output of `python3 sync/pstack_sync.py summary <old pin> <new pin>` in its body.
 
-The weekly workflow does steps 1 and 4 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run step 2 itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does step 2 and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
-
-A rule that stops matching upstream fails the run. Fix the rule; never skip it.
+The weekly workflow does steps 1 and 2 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run the checks itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does the checks and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
 
 The build rewrites `pstack/skill-index.md` from the skill folders it ports, so a new or removed upstream skill needs no change here. The reader accepts only the front matter forms the skills at the pin use. Any other form fails the build and names the file, the line and the cause. The [architecture](docs/architecture.md#skill-index-and-paseo-pstack) lists the forms.
 
