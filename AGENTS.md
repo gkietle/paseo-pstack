@@ -42,7 +42,7 @@ The sync tool needs Python 3.11 or newer, `git`, and network access to GitHub. I
    `bump` runs all its checks before it writes, so a `bump` that fails a check changes neither `pstack/` nor `pstack.pin`.
 2. Open a PR. For a pin change, put the output of `python3 sync/pstack_sync.py summary <old pin> <new pin>` in its body.
 
-The weekly workflow does steps 1 and 2 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run the checks itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does the checks and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
+The weekly workflow does steps 1 and 2 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run `check` or `lint` itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does both and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
 
 The build rewrites `pstack/skill-index.md` from the skill folders it ports, so a new or removed upstream skill needs no change here. The reader accepts only the front matter forms the skills at the pin use. Any other form fails the build and names the file, the line and the cause. The [architecture](docs/architecture.md#skill-index-and-paseo-pstack) lists the forms.
 
