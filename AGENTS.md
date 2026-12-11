@@ -75,6 +75,8 @@ for g in docs/assets/gen_*.py; do python3 "$g"; done
 python3 docs/assets/render_png.py /path/to/chrome-headless-shell
 ```
 
+List any new icon or logo in [docs/assets/NOTICE.md](docs/assets/NOTICE.md) with its source, version and license.
+
 ## Not built yet
 
 - The rest of P1: two Codex checks that stopped on the usage limit.
