@@ -24,7 +24,7 @@ Status: P3 in progress. The port, the sync tool, the weekly sync, the plugin wit
 | `pstack/skill-index.md` | The skill index, written by the sync tool from the ported skill folders | P2, exists |
 | `pstack.pin` | The pin file: the pinned upstream commit, which must be reachable from upstream `main` | P1, exists |
 | `sync/rules.toml` | The rules file: the substitution rules | P1, exists |
-| `sync/pstack_sync.py`, `sync/test_pstack_sync.py` | The sync tool and its tests, in Python 3.11 or newer with the standard library only | P1, exists |
+| `sync/pstack_sync.py`, `sync/test_pstack_sync.py` | The sync tool and its tests | P1, exists |
 | `sync/weekly_sync.sh` | The steps of the weekly sync workflow | P1, exists |
 | `.github/workflows/ci-port.yml`, `.github/workflows/weekly-sync.yml` | CI for the port, and the weekly sync workflow | P1, exists |
 | `.github/workflows/ci-plugin.yml` | CI for the plugin: typecheck, tests, the SDK floor typecheck | P1, exists |
@@ -42,7 +42,7 @@ The sync tool needs Python 3.11 or newer, `git`, and network access to GitHub. I
    `bump` runs all its checks before it writes, so a `bump` that fails a check changes neither `pstack/` nor `pstack.pin`.
 2. Open a PR. For a pin change, put the output of `python3 sync/pstack_sync.py summary <old pin> <new pin>` in its body.
 
-The weekly workflow does steps 1 and 2 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run the checks itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does the checks and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
+The weekly workflow does steps 1 and 2 on its own when upstream `pstack/` moves, with `sync/weekly_sync.sh`. It does not run `check` or `lint` itself: it starts `ci-port` and `ci-plugin` on the PR's branch. The `ci-port` run does both and the sync tests; the `ci-plugin` run runs the plugin's tests against the new `pstack/`. Run `sync/weekly_sync.sh --dry-run` in a clean checkout of `main` to see what it would do. It commits on a local branch, prints the branch, the commit and the PR body, and pushes nothing.
 
 The build rewrites `pstack/skill-index.md` from the skill folders it ports, so a new or removed upstream skill needs no change here. The reader accepts only the front matter forms the skills at the pin use. Any other form fails the build and names the file, the line and the cause. The [architecture](docs/architecture.md#skill-index-and-paseo-pstack) lists the forms.
 
@@ -68,14 +68,14 @@ Nothing in this repository comes from `chhoumann/t3-pstack`: no fork, no file, n
 
 ## Diagrams
 
-Edit a generator in `docs/assets/`, never the HTML it writes. Then run:
+Regenerate the diagrams and their PNG files with:
 
 ```bash
 for g in docs/assets/gen_*.py; do python3 "$g"; done
 python3 docs/assets/render_png.py /path/to/chrome-headless-shell
 ```
 
-The generators use the Python standard library only. Running them twice leaves the HTML unchanged. List any new icon or logo in [docs/assets/NOTICE.md](docs/assets/NOTICE.md) with its source, version and license.
+List any new icon or logo in [docs/assets/NOTICE.md](docs/assets/NOTICE.md) with its source, version and license.
 
 ## Not built yet
 
