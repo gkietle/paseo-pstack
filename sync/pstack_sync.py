@@ -23,6 +23,7 @@ import json
 import os
 import posixpath
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -38,6 +39,10 @@ UPSTREAM_SLUG = "cursor/plugins"
 UPSTREAM_DIR = "pstack"
 PORT_DIR = "pstack"
 PIN_FILE = "pstack.pin"
+# The tool writes the new port and the new pin next to them under names with
+# this prefix, then renames them into place. A file or folder with this prefix
+# is left from a run that stopped, and the next build or bump removes it.
+STAGE_PREFIX = ".pstack-sync-"
 RULES_FILE = "sync/rules.toml"
 # The Paseo adapter is the one file in pstack/ that a person writes.
 ADAPTER = "docs/harness/paseo.md"
@@ -230,7 +235,17 @@ def pin_path(root: Path) -> Path:
 
 
 def write_pin(root: Path, pin: str) -> None:
-    pin_path(root).write_text(require_pin(pin) + "\n")
+    path = pin_path(root)
+    data = (require_pin(pin) + "\n").encode()
+    handle, temporary = tempfile.mkstemp(prefix=STAGE_PREFIX, dir=root)
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(data)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    except OSError as error:
+        Path(temporary).unlink(missing_ok=True)
+        raise SyncError(f"could not write {PIN_FILE}: {error}") from error
 
 
 def read_rules(root: Path) -> Rules:
@@ -293,6 +308,25 @@ def git(*args: str, cwd: Path | None = None) -> str:
     return result.stdout
 
 
+def git_bytes(*args: str, cwd: Path | None = None) -> bytes:
+    """git's output as bytes, for output that holds upstream paths."""
+    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=False)
+    if result.returncode != 0:
+        stderr = result.stderr.decode("utf-8", "backslashreplace").strip()
+        raise SyncError(f"git {' '.join(args)} failed: {stderr}")
+    return result.stdout
+
+
+def upstream_path(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        escaped = raw.decode("utf-8", "backslashreplace")
+        raise SyncError(
+            f"upstream path {escaped} is not UTF-8; the port takes UTF-8 paths only"
+        ) from None
+
+
 class Upstream:
     """A partial clone of the upstream repository: commits and trees, and
     blobs only for the checked-out pstack/ folder."""
@@ -329,10 +363,11 @@ class Upstream:
     def tree(self, commit: str) -> Tree:
         git("-c", "advice.detachedHead=false", "checkout", "--quiet", commit, cwd=self.repo)
         modes = {}
-        listing = git("ls-tree", "-r", "-z", commit, "--", UPSTREAM_DIR, cwd=self.repo)
-        for line in listing.split("\0")[:-1]:
-            meta, path = line.split("\t", 1)
-            mode, kind, _ = meta.split()
+        listing = git_bytes("ls-tree", "-r", "-z", commit, "--", UPSTREAM_DIR, cwd=self.repo)
+        for line in listing.split(b"\0")[:-1]:
+            meta, raw = line.split(b"\t", 1)
+            path = upstream_path(raw)
+            mode, kind, _ = meta.decode("ascii").split()
             if kind != "blob" or mode not in ("100644", "100755"):
                 raise SyncError(f"upstream {path} is a {kind} with mode {mode}")
             modes[path.removeprefix(UPSTREAM_DIR + "/")] = mode == "100755"
@@ -676,22 +711,46 @@ def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
 # ---------------------------------------------------------------- write, compare
 
 
-def write_tree(folder: Path, tree: Tree, keep: frozenset[str] = frozenset()) -> None:
-    """Make folder hold exactly tree, leaving the paths in keep alone."""
-    reject_symlinks(folder)
-    for path in sorted(folder.rglob("*"), reverse=True):
-        rel = path.relative_to(folder).as_posix()
-        if path.is_file() and rel not in tree and rel not in keep:
-            path.unlink()
-        elif path.is_dir() and not any(path.iterdir()):
-            path.rmdir()
-    for rel, entry in tree.items():
-        if rel in keep:
-            continue
-        target = folder / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(entry.data)
-        target.chmod(0o755 if entry.executable else 0o644)
+def remove_stage(live: Path, stage: Path) -> None:
+    """Remove a stage folder. When pstack/ is missing and the stage holds the
+    old one, move it back first."""
+    old = stage / "old"
+    if not live.exists() and not live.is_symlink() and old.is_dir() and not old.is_symlink():
+        old.rename(live)
+    shutil.rmtree(stage)
+
+
+def recover(root: Path) -> None:
+    """Remove what a build or bump that stopped left next to pstack/ and
+    pstack.pin."""
+    for stray in sorted(root.glob(STAGE_PREFIX + "*")):
+        if stray.is_dir() and not stray.is_symlink():
+            remove_stage(root / PORT_DIR, stray)
+        else:
+            stray.unlink()
+
+
+def write_port(root: Path, tree: Tree) -> None:
+    """Make pstack/ hold exactly tree. The tree goes into a new folder next to
+    pstack/, which then takes the place of pstack/, so a write that fails
+    leaves pstack/ as it was."""
+    live = root / PORT_DIR
+    stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=root))
+    try:
+        new = stage / PORT_DIR
+        new.mkdir()
+        new.chmod(0o755)
+        for rel, entry in tree.items():
+            target = new / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(entry.data)
+            target.chmod(0o755 if entry.executable else 0o644)
+        live.rename(stage / "old")
+        new.rename(live)
+    except OSError as error:
+        raise SyncError(f"could not write the new {PORT_DIR}/: {error}") from error
+    finally:
+        remove_stage(live, stage)
 
 
 def differences(expected: Tree, actual: Tree) -> list[str]:
@@ -799,19 +858,25 @@ def leaf_problems(port: Tree) -> list[str]:
 # ---------------------------------------------------------------- commands
 
 
+def read_adapter(root: Path) -> bytes:
+    reject_symlinks(root / PORT_DIR)
+    return (root / PORT_DIR / ADAPTER).read_bytes()
+
+
 def built_port(root: Path, upstream_url: str, work: Path, pin: str | None = None) -> Tree:
     pin = pin or read_pin(root)
     rules = read_rules(root)
-    adapter = (root / PORT_DIR / ADAPTER).read_bytes()
+    adapter = read_adapter(root)
     upstream = Upstream(upstream_url, work)
     check_pin(pin, pin_compare(upstream))
     return build(upstream.tree(pin), rules, adapter)
 
 
 def cmd_build(root: Path, url: str) -> int:
+    recover(root)
     with tempfile.TemporaryDirectory() as work:
         port = built_port(root, url, Path(work))
-    write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
+    write_port(root, port)
     print(f"built {PORT_DIR}/: {len(port)} files at {read_pin(root)}")
     return 0
 
@@ -846,14 +911,14 @@ def cmd_bump(root: Path, url: str, target: str) -> int:
     if target != "latest":
         require_pin(target)
     pin_path(root)
+    recover(root)
     old = read_pin(root)
     with tempfile.TemporaryDirectory() as work:
         upstream = Upstream(url, Path(work))
         pin = require_pin(upstream.latest()) if target == "latest" else target
         check_pin(pin, pin_compare(upstream))
-        port = build(upstream.tree(pin), read_rules(root),
-                     (root / PORT_DIR / ADAPTER).read_bytes())
-    write_tree(root / PORT_DIR, port, keep=frozenset({ADAPTER}))
+        port = build(upstream.tree(pin), read_rules(root), read_adapter(root))
+    write_port(root, port)
     write_pin(root, pin)
     print(f"pin moved from {old} to {pin}" if old != pin else f"pin unchanged at {pin}")
     return 0

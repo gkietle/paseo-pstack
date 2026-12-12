@@ -12,9 +12,11 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import pstack_sync as tool
 
@@ -203,6 +205,21 @@ class BuildTest(SyncTest):
             self.assertEqual(self.fx.port(name).read_text(), f"{name}\n")
         code, out = self.fx.run("check")
         self.assertEqual(code, 0, out)
+
+    def test_upstream_path_that_is_not_utf8_fails_with_one_error_line(self) -> None:
+        self.build()
+        before = self.fx.snapshot()
+        name = "pstack/skills/plain/bad" + os.fsdecode(b"\xff") + ".md"
+        newer = self.fx.commit({name: "bad\n"}, "a name that is not UTF-8")
+        expected = ("error: upstream path pstack/skills/plain/bad\\xff.md is not UTF-8; "
+                    "the port takes UTF-8 paths only\n")
+        runs = ((["build"], newer), (["check"], newer), (["bump", newer], self.fx.first))
+        for command, pin in runs:
+            tool.write_pin(self.fx.root, pin)
+            code, out = self.fx.run(*command)
+            self.assertEqual((code, out), (4, expected), command)
+        self.assertEqual(self.fx.snapshot(), before)
+        self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
 
 
 INDEX_HEAD = (
@@ -615,6 +632,104 @@ class SymlinkTest(SyncTest):
         before = self.fx.snapshot()
         self.assert_refused("bump", newer)
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
+
+
+def crash_after(method: str, call: int) -> str:
+    """Python that runs the tool and ends the process at once, as a kill
+    would, right after the given call of a Path method."""
+    return f"""
+import os, sys
+from pathlib import Path
+sys.path.insert(0, {str(Path(tool.__file__).parent)!r})
+import pstack_sync
+real = getattr(Path, {method!r})
+calls = []
+def stop_after(self, *args, **kwargs):
+    result = real(self, *args, **kwargs)
+    calls.append(self)
+    if len(calls) == {call}:
+        os._exit(9)
+    return result
+setattr(Path, {method!r}, stop_after)
+sys.exit(pstack_sync.main(sys.argv[1:]))
+"""
+
+
+class WriteTest(SyncTest):
+    """build and bump either replace pstack/ and pstack.pin whole or leave
+    them as they were, and leave nothing else next to them."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.build()
+        self.newer = self.fx.commit({
+            "pstack/README.md": "# pstack\n\nChanged upstream.\n",
+            "pstack/skills/plain/notes.md": "notes\n",
+        }, "newer")
+
+    def state(self) -> tuple[tool.Tree, bytes, list[str]]:
+        root = self.fx.root
+        return self.fx.snapshot(), (root / tool.PIN_FILE).read_bytes(), sorted(os.listdir(root))
+
+    def test_a_write_that_fails_changes_nothing(self) -> None:
+        before = self.state()
+        real = Path.write_bytes
+        calls = []
+
+        def disk_full_on_third(path: Path, data: bytes) -> int:
+            calls.append(path)
+            if len(calls) == 3:
+                raise OSError(28, "No space left on device")
+            return real(path, data)
+
+        with mock.patch.object(Path, "write_bytes", disk_full_on_third):
+            code, out = self.fx.run("bump", self.newer)
+        self.assertEqual(code, 4, out)
+        self.assertRegex(out, r"^error: could not write the new pstack/: .*No space left on device")
+        self.assertEqual(self.state(), before)
+
+    def test_a_symlink_planted_during_the_write_is_not_followed(self) -> None:
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "victim.md").write_text("mine\n")
+        planted = self.fx.port("skills/plain/SKILL.md")
+        real = Path.write_bytes
+
+        def plant_first(path: Path, data: bytes) -> int:
+            if not planted.is_symlink():
+                planted.unlink()
+                planted.symlink_to(outside / "victim.md")
+            return real(path, data)
+
+        with mock.patch.object(Path, "write_bytes", plant_first):
+            code, out = self.fx.run("bump", self.newer)
+        self.assertEqual(code, 0, out)
+        self.assertEqual((outside / "victim.md").read_text(), "mine\n")
+        self.assertEqual(os.listdir(outside), ["victim.md"])
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+    def test_a_run_that_was_killed_is_finished_by_the_next_run(self) -> None:
+        # Killed while it writes files, after it moved pstack/ aside, and
+        # after it moved the new pstack/ in.
+        for method, call in (("write_bytes", 3), ("rename", 1), ("rename", 2)):
+            with self.subTest(method=method, call=call):
+                tool.write_pin(self.fx.root, self.fx.first)
+                self.build()
+                killed = subprocess.run(
+                    [sys.executable, "-c", crash_after(method, call), "--root",
+                     str(self.fx.root), "--upstream", self.fx.url, "bump", self.newer],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertEqual(killed.returncode, 9, killed.stderr)
+                code, out = self.fx.run("bump", self.newer)
+                self.assertEqual(code, 0, out)
+                code, out = self.fx.run("check")
+                self.assertEqual(code, 0, out)
+                self.assertEqual(tool.read_pin(self.fx.root), self.newer)
+                self.assertEqual(sorted(os.listdir(self.fx.root)),
+                                 ["pstack", "pstack.pin", "sync"])
+                self.assertEqual(self.fx.port("").stat().st_mode & 0o777, 0o755)
 
 
 class CheckTest(SyncTest):
