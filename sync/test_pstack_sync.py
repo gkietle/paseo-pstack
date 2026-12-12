@@ -927,6 +927,7 @@ TERM_FORMS = (
         (
             "claude-opus-5-5-xhigh-fast", "claude-4-sonnet", "claude-3-5-haiku",
             "claude-fable-high", "claude-opus-xhigh-fast", "claude-opus-*", "claude-fable-*",
+            "claude-opus-low", "claude-sonnet-medium", "claude-opus-max",
         ),
         ("claude-code", "claude-code.md", ".claude-plugin", "claude-plugin", "claude-fable"),
     ),
