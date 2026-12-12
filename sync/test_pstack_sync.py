@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import resource
 import shutil
 import subprocess
 import sys
@@ -207,19 +208,48 @@ class BuildTest(SyncTest):
         self.assertEqual(code, 0, out)
 
     def test_upstream_path_that_is_not_utf8_fails_with_one_error_line(self) -> None:
-        self.build()
-        before = self.fx.snapshot()
-        name = "pstack/skills/plain/bad" + os.fsdecode(b"\xff") + ".md"
-        newer = self.fx.commit({name: "bad\n"}, "a name that is not UTF-8")
-        expected = ("error: upstream path pstack/skills/plain/bad\\xff.md is not UTF-8; "
-                    "the port takes UTF-8 paths only\n")
-        runs = ((["build"], newer), (["check"], newer), (["bump", newer], self.fx.first))
-        for command, pin in runs:
-            tool.write_pin(self.fx.root, pin)
-            code, out = self.fx.run(*command)
-            self.assertEqual((code, out), (4, expected), command)
-        self.assertEqual(self.fx.snapshot(), before)
-        self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
+        # The last name is too long to check out, so git fails on it if the
+        # tool checks out before it reads the paths.
+        cases = (
+            (b"pstack/skills/plain/bad\xff.md", r"pstack/skills/plain/bad\xff.md"),
+            (b"pstack/test\nline\xff", r"pstack/test\nline\xff"),
+            (b"pstack/" + b"a" * 256 + b"\xff", "pstack/" + "a" * 256 + r"\xff"),
+        )
+        for number, (raw, escaped) in enumerate(cases):
+            with self.subTest(escaped):
+                (self.base / str(number)).mkdir()
+                fx = Fixture(self.base / str(number))
+                code, out = fx.run("build")
+                self.assertEqual(code, 0, out)
+                before = fx.snapshot()
+                newer = commit_raw_path(fx, raw)
+                expected = (f"error: upstream path {escaped} is not UTF-8; "
+                            "the port takes UTF-8 paths only\n")
+                runs = ((["build"], newer), (["check"], newer), (["bump", newer], fx.first))
+                for command, pin in runs:
+                    tool.write_pin(fx.root, pin)
+                    self.assertEqual(fx.run(*command), (4, expected), command)
+                self.assertEqual(fx.snapshot(), before)
+                self.assertEqual(tool.read_pin(fx.root), fx.first)
+
+    def test_git_output_that_is_not_utf8_gives_an_error_line(self) -> None:
+        code, out = self.fx.run("summary", os.fsdecode(b"\xff"), self.fx.first)
+        self.assertEqual(code, 4, out)
+        self.assertTrue(out.startswith("error: git log "), out)
+        self.assertIn("\\xff", out)
+
+
+def commit_raw_path(fx: Fixture, raw: bytes) -> str:
+    """Commit a file at the byte path raw without writing it to disk."""
+    def plumbing(*args: bytes | str, data: bytes = b"") -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=test", "-c", "user.email=test@example.com", *args],
+            cwd=fx.upstream, input=data, check=True, capture_output=True,
+        ).stdout.decode().strip()
+    blob = plumbing("hash-object", "-w", "--stdin", data=b"odd\n")
+    plumbing("update-index", "--add", "--cacheinfo", b"100644," + blob.encode() + b"," + raw)
+    plumbing("commit", "--quiet", "-m", "a path that is not UTF-8")
+    return plumbing("rev-parse", "HEAD")
 
 
 INDEX_HEAD = (
@@ -636,25 +666,63 @@ class SymlinkTest(SyncTest):
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
 
 
-def crash_after(method: str, call: int) -> str:
+def crash_after(owner: str, method: str, call: int) -> str:
     """Python that runs the tool and ends the process at once, as a kill
-    would, right after the given call of a Path method."""
+    would, right after the given call of owner.method, where owner is Path or
+    os. When the tool stops calling it, the process exits on its own and the
+    test fails."""
     return f"""
 import os, sys
 from pathlib import Path
 sys.path.insert(0, {str(Path(tool.__file__).parent)!r})
 import pstack_sync
-real = getattr(Path, {method!r})
+real = getattr({owner}, {method!r})
 calls = []
-def stop_after(self, *args, **kwargs):
-    result = real(self, *args, **kwargs)
-    calls.append(self)
+def stop_after(*args, **kwargs):
+    result = real(*args, **kwargs)
+    calls.append(args)
     if len(calls) == {call}:
         os._exit(9)
     return result
-setattr(Path, {method!r}, stop_after)
+setattr({owner}, {method!r}, stop_after)
 sys.exit(pstack_sync.main(sys.argv[1:]))
 """
+
+
+# A [[replace]] that makes worker.md about 240 KB. Only the tool writes that
+# file, so a file size limit under that stops the tool and not git.
+BIG_RULES = RULES.replace(
+    '- [principle-beta](../principle-beta/SKILL.md)\n"""',
+    '- [principle-beta](../principle-beta/SKILL.md)\n' + "Filler line.\n" * 20000 + '"""',
+)
+SIZE_LIMIT = 64 * 1024
+
+
+def run_with_size_limit(fx: Fixture, *args: str) -> subprocess.CompletedProcess:
+    """Run the tool in a process that cannot write a file over SIZE_LIMIT.
+    A write over it fails as on a full disk. Python ignores SIGXFSZ, so the
+    write fails instead of ending the process."""
+    def limit() -> None:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (SIZE_LIMIT, SIZE_LIMIT))
+    return subprocess.run(
+        [sys.executable, tool.__file__, "--root", str(fx.root), "--upstream", fx.url, *args],
+        capture_output=True, text=True, check=False, preexec_fn=limit,
+    )
+
+
+@contextlib.contextmanager
+def on_upstream_checkout(base: Path, script: str):
+    """Run script as a git post-checkout hook, so it runs while the tool
+    reads upstream: after it has read pstack/ and before it writes."""
+    hooks = base / "hooks"
+    hooks.mkdir(exist_ok=True)
+    hook = hooks / "post-checkout"
+    hook.write_text("#!/bin/sh\n" + script)
+    hook.chmod(0o755)
+    config = base / "gitconfig"
+    config.write_text(f"[core]\n\thooksPath = {hooks}\n")
+    with mock.patch.dict(os.environ, {"GIT_CONFIG_GLOBAL": str(config)}):
+        yield
 
 
 class WriteTest(SyncTest):
@@ -675,54 +743,21 @@ class WriteTest(SyncTest):
 
     def test_a_write_that_fails_changes_nothing(self) -> None:
         before = self.state()
-        real = Path.write_bytes
-        calls = []
-
-        def disk_full_on_third(path: Path, data: bytes) -> int:
-            calls.append(path)
-            if len(calls) == 3:
-                raise OSError(28, "No space left on device")
-            return real(path, data)
-
-        with mock.patch.object(Path, "write_bytes", disk_full_on_third):
-            code, out = self.fx.run("bump", self.newer)
-        self.assertEqual(code, 4, out)
-        self.assertRegex(out, r"^error: could not write the new pstack/: .*No space left on device")
+        (self.fx.root / tool.RULES_FILE).write_text(BIG_RULES)
+        result = run_with_size_limit(self.fx, "bump", self.newer)
+        self.assertEqual(result.returncode, 4, result.stderr)
+        self.assertRegex(result.stderr,
+                         r"^error: could not write the new pstack/: .*File too large")
         self.assertEqual(self.state(), before)
 
-    def test_a_symlink_planted_during_the_write_is_not_followed(self) -> None:
-        outside = self.base / "outside"
-        outside.mkdir()
-        (outside / "victim.md").write_text("mine\n")
-        planted = self.fx.port("skills/plain/SKILL.md")
-        real = Path.write_bytes
-
-        def plant_first(path: Path, data: bytes) -> int:
-            if not planted.is_symlink():
-                planted.unlink()
-                planted.symlink_to(outside / "victim.md")
-            return real(path, data)
-
-        with mock.patch.object(Path, "write_bytes", plant_first):
-            code, out = self.fx.run("bump", self.newer)
-        self.assertEqual(code, 0, out)
-        self.assertEqual((outside / "victim.md").read_text(), "mine\n")
-        self.assertEqual(os.listdir(outside), ["victim.md"])
-        code, out = self.fx.run("check")
-        self.assertEqual(code, 0, out)
-
     def test_a_run_that_was_killed_is_finished_by_the_next_run(self) -> None:
-        # Killed while it writes files, after it moved pstack/ aside, and
-        # after it moved the new pstack/ in.
-        for method, call in (("write_bytes", 3), ("rename", 1), ("rename", 2)):
-            with self.subTest(method=method, call=call):
+        # Killed after the marker and two files of the port, after it moved
+        # pstack/ aside, and after it moved the new pstack/ in.
+        for kill in (("os", "fchmod", 3), ("Path", "rename", 1), ("Path", "rename", 2)):
+            with self.subTest(kill):
                 tool.write_pin(self.fx.root, self.fx.first)
                 self.build()
-                killed = subprocess.run(
-                    [sys.executable, "-c", crash_after(method, call), "--root",
-                     str(self.fx.root), "--upstream", self.fx.url, "bump", self.newer],
-                    capture_output=True, text=True, check=False,
-                )
+                killed = self.run_killed_after(*kill)
                 self.assertEqual(killed.returncode, 9, killed.stderr)
                 code, out = self.fx.run("bump", self.newer)
                 self.assertEqual(code, 0, out)
@@ -732,6 +767,97 @@ class WriteTest(SyncTest):
                 self.assertEqual(sorted(os.listdir(self.fx.root)),
                                  ["pstack", "pstack.pin", "sync"])
                 self.assertEqual(self.fx.port("").stat().st_mode & 0o777, 0o755)
+
+    def run_killed_after(self, owner: str, method: str, call: int) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, "-c", crash_after(owner, method, call), "--root",
+             str(self.fx.root), "--upstream", self.fx.url, "bump", self.newer],
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_a_new_pstack_after_a_kill_mid_swap_keeps_both_ports(self) -> None:
+        adapter = self.fx.port(tool.ADAPTER)
+        adapter.write_text(ADAPTER_TEXT + "\nAn edit of the adapter.\n")
+        killed = self.run_killed_after("Path", "rename", 1)
+        self.assertEqual(killed.returncode, 9, killed.stderr)
+        (self.fx.root / "pstack").mkdir()
+        code, out = self.fx.run("build")
+        self.assertEqual(code, 4, out)
+        self.assertRegex(out, r"^error: both \S+/pstack and \S+/old exist")
+        self.assertEqual(out.count("\n"), 1, out)
+        self.assertTrue((self.fx.root / "pstack").is_dir())
+        kept = [p for p in self.fx.root.rglob("paseo.md")
+                if p.read_text().endswith("An edit of the adapter.\n")]
+        self.assertNotEqual(kept, [], out)
+
+    def test_names_the_tool_did_not_make_are_left_alone(self) -> None:
+        mine = self.fx.root / ".pstack-sync-backup"
+        mine.mkdir()
+        (mine / "manual").write_text("mine\n")
+        (self.fx.root / ".pstack-sync-note").write_text("mine too\n")
+        self.build()
+        code, out = self.fx.run("bump", self.newer)
+        self.assertEqual(code, 0, out)
+        self.assertEqual((mine / "manual").read_text(), "mine\n")
+        self.assertEqual((self.fx.root / ".pstack-sync-note").read_text(), "mine too\n")
+
+    def test_an_adapter_edit_made_during_a_build_is_kept(self) -> None:
+        adapter = self.fx.port(tool.ADAPTER)
+        save = f"printf 'Saved during the build.\\n' >> '{adapter}'\n"
+        with on_upstream_checkout(self.base, save):
+            self.build()
+        self.assertEqual(adapter.read_text(), ADAPTER_TEXT + "Saved during the build.\n")
+
+    def test_a_symlink_planted_during_a_build_is_not_followed(self) -> None:
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / "victim.md").write_text("mine\n")
+        planted = self.fx.port("skills/plain/SKILL.md")
+        with on_upstream_checkout(
+            self.base, f"rm '{planted}' && ln -s '{outside / 'victim.md'}' '{planted}'\n"
+        ):
+            self.build()
+        self.assertEqual((outside / "victim.md").read_text(), "mine\n")
+        self.assertEqual(os.listdir(outside), ["victim.md"])
+        self.assertFalse(planted.is_symlink())
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
+    def test_a_symlink_in_the_folder_being_written_is_not_followed(self) -> None:
+        outside = self.base / "outside"
+        outside.mkdir()
+        tree = {"a.md": tool.Entry(b"new\n", False), "sub/b.md": tool.Entry(b"new\n", False)}
+        for planted, target in (("a.md", outside / "a.md"), ("sub", outside)):
+            with self.subTest(planted):
+                folder = Path(tempfile.mkdtemp(dir=self.base))
+                (outside / "a.md").write_text("mine\n")
+                (folder / planted).symlink_to(target)
+                with self.assertRaises(OSError):
+                    tool.write_tree(folder, tree)
+                self.assertEqual(sorted(os.listdir(outside)), ["a.md"])
+                self.assertEqual((outside / "a.md").read_text(), "mine\n")
+
+    def test_a_pin_write_never_changes_the_old_pin_file(self) -> None:
+        # A copy of the pin file that shares its inode sees any write into
+        # the file. It keeps the old bytes only when the tool writes a new
+        # file and renames it over the pin.
+        old = (self.fx.root / tool.PIN_FILE).read_bytes()
+        os.link(self.fx.root / tool.PIN_FILE, self.base / "pin-link")
+        code, out = self.fx.run("bump", self.newer)
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.base / "pin-link").read_bytes(), old)
+        self.assertEqual(tool.read_pin(self.fx.root), self.newer)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes to a read-only folder")
+    def test_a_read_only_root_gives_an_error_line(self) -> None:
+        before = self.state()
+        self.fx.root.chmod(0o555)
+        self.addCleanup(self.fx.root.chmod, 0o755)
+        code, out = self.fx.run("bump", self.newer)
+        self.assertEqual(code, 4, out)
+        self.assertRegex(out, r"^error: .*Permission denied")
+        self.assertEqual(out.count("\n"), 1, out)
+        self.assertEqual(self.state(), before)
 
 
 class CheckTest(SyncTest):

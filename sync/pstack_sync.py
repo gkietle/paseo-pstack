@@ -19,6 +19,7 @@ from upstream main. Exit codes: 0 ok, 1 drift or lint failure, 2 rule error,
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import posixpath
@@ -39,10 +40,14 @@ UPSTREAM_SLUG = "cursor/plugins"
 UPSTREAM_DIR = "pstack"
 PORT_DIR = "pstack"
 PIN_FILE = "pstack.pin"
-# The tool writes the new port and the new pin next to them under names with
-# this prefix, then renames them into place. A file or folder with this prefix
-# is left from a run that stopped, and the next build or bump removes it.
+# The tool writes the new port and the new pin in a stage folder next to them,
+# then renames them into place. A stage folder's name starts with STAGE_PREFIX,
+# and it holds STAGE_MARKER, which the tool writes first. A stage folder that
+# is still there is left from a run that stopped, and the next build or bump
+# removes it. The tool leaves anything else alone.
 STAGE_PREFIX = ".pstack-sync-"
+STAGE_MARKER = "stage"
+STAGE_MARKER_TEXT = b"a stage folder of sync/pstack_sync.py\n"
 RULES_FILE = "sync/rules.toml"
 # The Paseo adapter is the one file in pstack/ that a person writes.
 ADAPTER = "docs/harness/paseo.md"
@@ -237,15 +242,12 @@ def pin_path(root: Path) -> Path:
 def write_pin(root: Path, pin: str) -> None:
     path = pin_path(root)
     data = (require_pin(pin) + "\n").encode()
-    handle, temporary = tempfile.mkstemp(prefix=STAGE_PREFIX, dir=root)
+    stage = new_stage(root)
     try:
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        os.chmod(temporary, 0o644)
-        os.replace(temporary, path)
-    except OSError as error:
-        Path(temporary).unlink(missing_ok=True)
-        raise SyncError(f"could not write {PIN_FILE}: {error}") from error
+        write_tree(stage, {PIN_FILE: Entry(data, False)})
+        os.replace(stage / PIN_FILE, path)
+    finally:
+        remove_stage(root, stage)
 
 
 def read_rules(root: Path) -> Rules:
@@ -300,16 +302,11 @@ def read_tree(folder: Path) -> Tree:
 
 
 def git(*args: str, cwd: Path | None = None) -> str:
-    result = subprocess.run(
-        ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
-    )
-    if result.returncode != 0:
-        raise SyncError(f"git {' '.join(args)} failed: {result.stderr.strip()}")
-    return result.stdout
+    """git's output, with any byte that is not UTF-8 escaped."""
+    return git_bytes(*args, cwd=cwd).decode("utf-8", "backslashreplace")
 
 
 def git_bytes(*args: str, cwd: Path | None = None) -> bytes:
-    """git's output as bytes, for output that holds upstream paths."""
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=False)
     if result.returncode != 0:
         stderr = result.stderr.decode("utf-8", "backslashreplace").strip()
@@ -317,13 +314,19 @@ def git_bytes(*args: str, cwd: Path | None = None) -> bytes:
     return result.stdout
 
 
+def shown(raw: bytes) -> str:
+    """A path as one line of text: bytes that are not UTF-8 and characters
+    that do not print are escaped."""
+    text = raw.decode("utf-8", "backslashreplace")
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in text)
+
+
 def upstream_path(raw: bytes) -> str:
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
-        escaped = raw.decode("utf-8", "backslashreplace")
         raise SyncError(
-            f"upstream path {escaped} is not UTF-8; the port takes UTF-8 paths only"
+            f"upstream path {shown(raw)} is not UTF-8; the port takes UTF-8 paths only"
         ) from None
 
 
@@ -361,7 +364,8 @@ class Upstream:
         ).returncode == 0
 
     def tree(self, commit: str) -> Tree:
-        git("-c", "advice.detachedHead=false", "checkout", "--quiet", commit, cwd=self.repo)
+        # Read the paths before the checkout writes them, so that a path the
+        # port refuses fails here with its own message.
         modes = {}
         listing = git_bytes("ls-tree", "-r", "-z", commit, "--", UPSTREAM_DIR, cwd=self.repo)
         for line in listing.split(b"\0")[:-1]:
@@ -369,8 +373,9 @@ class Upstream:
             path = upstream_path(raw)
             mode, kind, _ = meta.decode("ascii").split()
             if kind != "blob" or mode not in ("100644", "100755"):
-                raise SyncError(f"upstream {path} is a {kind} with mode {mode}")
+                raise SyncError(f"upstream {shown(raw)} is a {kind} with mode {mode}")
             modes[path.removeprefix(UPSTREAM_DIR + "/")] = mode == "100755"
+        git("-c", "advice.detachedHead=false", "checkout", "--quiet", commit, cwd=self.repo)
         tree = {
             rel: Entry((self.repo / UPSTREAM_DIR / rel).read_bytes(), executable)
             for rel, executable in sorted(modes.items())
@@ -711,46 +716,119 @@ def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
 # ---------------------------------------------------------------- write, compare
 
 
-def remove_stage(live: Path, stage: Path) -> None:
-    """Remove a stage folder. When pstack/ is missing and the stage holds the
-    old one, move it back first."""
-    old = stage / "old"
-    if not live.exists() and not live.is_symlink() and old.is_dir() and not old.is_symlink():
+FOLDER_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+
+
+def open_folder(top: int, parts: list[str], create: bool) -> int:
+    """A descriptor of the folder top/parts. No part may be a symbolic link."""
+    fd = os.dup(top)
+    for part in parts:
+        if create:
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(part, 0o755, dir_fd=fd)
+        try:
+            child = os.open(part, FOLDER_FLAGS, dir_fd=fd)
+        finally:
+            os.close(fd)
+        fd = child
+    return fd
+
+
+def write_tree(folder: Path, tree: Tree) -> None:
+    """Write tree into folder, which the tool made. Each file is created new
+    and no folder or file is opened through a symbolic link, so a link
+    planted in folder makes the write fail instead of leaving folder."""
+    top = os.open(folder, FOLDER_FLAGS)
+    try:
+        for rel, entry in tree.items():
+            *parts, name = rel.split("/")
+            parent = open_folder(top, parts, create=True)
+            try:
+                fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=parent)
+            finally:
+                os.close(parent)
+            with os.fdopen(fd, "wb") as file:
+                file.write(entry.data)
+                os.fchmod(file.fileno(), 0o755 if entry.executable else 0o644)
+    finally:
+        os.close(top)
+
+
+def read_file(folder: Path, rel: str) -> bytes:
+    """folder/rel, read without following a symbolic link."""
+    *parts, name = rel.split("/")
+    top = os.open(folder, FOLDER_FLAGS)
+    try:
+        parent = open_folder(top, parts, create=False)
+    finally:
+        os.close(top)
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=parent)
+    finally:
+        os.close(parent)
+    with os.fdopen(fd, "rb") as file:
+        return file.read()
+
+
+def new_stage(root: Path) -> Path:
+    stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=root))
+    write_tree(stage, {STAGE_MARKER: Entry(STAGE_MARKER_TEXT, False)})
+    return stage
+
+
+def remove_stage(root: Path, stage: Path) -> None:
+    """Remove a stage folder. When a run stopped between moving pstack/ aside
+    and moving the new one in, move pstack/ back first. When pstack/ exists
+    again by then, remove neither and fail."""
+    live, old = root / PORT_DIR, stage / "old"
+    moved_aside = old.is_dir() and not old.is_symlink()
+    if moved_aside and (stage / PORT_DIR).exists():
+        if live.exists() or live.is_symlink():
+            raise SyncError(
+                f"both {live} and {old} exist: a build or bump stopped after it moved "
+                f"{PORT_DIR}/ aside to {old}. Keep the one you want at {live}, "
+                f"then remove {stage}"
+            )
         old.rename(live)
     shutil.rmtree(stage)
 
 
 def recover(root: Path) -> None:
-    """Remove what a build or bump that stopped left next to pstack/ and
-    pstack.pin."""
+    """Remove the stage folders that a build or bump that stopped left in
+    root. Leave every other name alone."""
     for stray in sorted(root.glob(STAGE_PREFIX + "*")):
-        if stray.is_dir() and not stray.is_symlink():
-            remove_stage(root / PORT_DIR, stray)
-        else:
-            stray.unlink()
+        if not stray.is_dir() or stray.is_symlink():
+            continue
+        marker = stray / STAGE_MARKER
+        if marker.is_file() and not marker.is_symlink() \
+                and marker.read_bytes() == STAGE_MARKER_TEXT:
+            remove_stage(root, stray)
+        elif not any(stray.iterdir()):
+            # Made by mkdtemp in a run that stopped before it wrote the marker.
+            stray.rmdir()
 
 
 def write_port(root: Path, tree: Tree) -> None:
-    """Make pstack/ hold exactly tree. The tree goes into a new folder next to
-    pstack/, which then takes the place of pstack/, so a write that fails
-    leaves pstack/ as it was."""
+    """Make pstack/ hold exactly tree, with the adapter that pstack/ holds
+    right before the swap. The tree goes into a new folder next to pstack/,
+    which then takes the place of pstack/, so a write that fails leaves
+    pstack/ as it was."""
     live = root / PORT_DIR
-    stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=root))
+    stage = new_stage(root)
+    new = stage / PORT_DIR
     try:
-        new = stage / PORT_DIR
         new.mkdir()
         new.chmod(0o755)
-        for rel, entry in tree.items():
-            target = new / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(entry.data)
-            target.chmod(0o755 if entry.executable else 0o644)
+        write_tree(new, {rel: entry for rel, entry in tree.items() if rel != ADAPTER})
+        # The adapter is a person's file, so take the copy they last saved.
+        write_tree(new, {ADAPTER: Entry(read_file(live, ADAPTER), False)})
         live.rename(stage / "old")
         new.rename(live)
     except OSError as error:
         raise SyncError(f"could not write the new {PORT_DIR}/: {error}") from error
     finally:
-        remove_stage(live, stage)
+        remove_stage(root, stage)
 
 
 def differences(expected: Tree, actual: Tree) -> list[str]:
@@ -960,6 +1038,9 @@ def main(argv: list[str] | None = None) -> int:
     except SyncError as error:
         print(f"error: {error}", file=sys.stderr)
         return error.exit_code
+    except OSError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 4
     return 4
 
 
