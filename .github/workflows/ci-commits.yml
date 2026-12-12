@@ -1,10 +1,16 @@
 # Fails a PR when one of its commits has an author or committer email that is
 # not a GitHub noreply address. Commits already on the base branch are not
-# checked.
+# checked. A workflow_dispatch run checks the commits of its ref that are not
+# on the default branch; the weekly sync dispatches it on its PR's branch.
+# Every edited event reruns the check, so a PR whose base changed gets a result
+# against the new base. The job has no if, because a job skipped by if reports
+# success.
 name: ci-commits
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +29,19 @@ jobs:
       # that merged the base branch in must not answer for its commits.
       - name: Author and committer emails of this PR's commits
         env:
+          EVENT: ${{ github.event_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: .github/scripts/check-commit-identity.sh "$HEAD_SHA" "$BASE_SHA" "origin/$BASE_REF"
+          SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          case $EVENT in
+            pull_request)
+              .github/scripts/check-commit-identity.sh "$HEAD_SHA" "$BASE_SHA" "origin/$BASE_REF" ;;
+            workflow_dispatch)
+              .github/scripts/check-commit-identity.sh "$SHA" "origin/$DEFAULT_BRANCH" ;;
+            *)
+              echo "FAIL: no rule for event $EVENT"
+              exit 1 ;;
+          esac
