@@ -2,15 +2,15 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   LABELS_CONFLICT,
+  changeText,
   followSaved,
   openDraft,
   parseLabelKeys,
   planLabelsSave,
-  type LabelsDraft,
 } from "../client/labels-draft.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 
-const typed = (draft: LabelsDraft, text: string): LabelsDraft => ({ ...draft, text });
+const typed = changeText;
 const saved: PstackSettings = {
   principles: "on",
   excludeLabels: [],
@@ -43,6 +43,17 @@ describe("the excluded label keys field", () => {
   it("keeps the user's text when another client saves during an edit", () => {
     const draft = typed(openDraft(["initial"]), "mine");
     assert.equal(followSaved(draft, ["from-tab-2"]), draft);
+  });
+
+  it("keeps the user's text after they typed it back to the text it opened with", () => {
+    const draft = typed(typed(openDraft(["initial"]), "initial, mine"), "initial");
+    assert.equal(followSaved(draft, ["from-tab-2"]).text, "initial");
+  });
+
+  it("follows another client's save again after a save or a Reload", () => {
+    // A save opens a new draft from the keys it saved, and Reload from the saved keys.
+    const draft = openDraft(parseLabelKeys(typed(openDraft(["initial"]), "mine").text));
+    assert.equal(followSaved(draft, ["from-tab-2"]).text, "from-tab-2");
   });
 
   it("rejects a stale draft with a conflict instead of saving over newer keys", () => {
