@@ -166,12 +166,12 @@ A seat is one child agent. A fallback is any entry of a seat after its first.
 | Profile | `{"profile"}`, with an optional `thinking` | The ID of an agent profile on the host. Without `thinking`, the profile's own level applies. |
 | Parent | the string `"inherit-parent"` | The coordinator's own provider and model. |
 
-An object takes exactly its keys. Another key is refused. The three ID rules are these.
+An object takes exactly its keys. Another key is refused. The four ID rules are these.
 
 | Key | Rule |
 |---|---|
 | `provider` | Lowercase letters, digits and hyphens |
-| `model` | Starts with a letter or digit, and holds no space or comma |
+| `model` | Starts with a letter or digit, and holds only printable ASCII, with no space or comma |
 | `thinking` | Lowercase letters, digits and hyphens, starting with a letter |
 | `profile` | Letters, digits, hyphens and underscores, starting with a letter or digit |
 
@@ -253,7 +253,7 @@ Seat 2 of 2:
 3. codex/gpt-6.2-sol high; family gpt, vendor gpt; from default list; available
 ```
 
-The warnings follow under `## Warnings`, and the hook also writes them to the plugin log. When the host read fails or takes longer than 2000 ms, the file has no marks and says so, and the plugin log has one line ([server/availability.ts line 21](../server/availability.ts#L21) and [line 68](../server/availability.ts#L68), [server/role-models-file.ts lines 184 to 207](../server/role-models-file.ts#L184-L207)). A failed read never blocks the open. Paseo gives a plugin no data folder, so the file sits under `plugin-data/` in the Paseo home, apart from the installed folder, which `paseo plugin update` replaces, and from Paseo's settings store. The hook writes through a temporary file and a rename, so a reader never sees half a file. It skips the write when the bytes are equal. It handles one agent open at a time, so an open that read the settings before a save cannot write its file after an open that read them after it ([server/role-models-file.ts lines 222 to 236](../server/role-models-file.ts#L222-L236), [index.server.ts lines 76 to 83](../index.server.ts#L76-L83)). A failed write gives no line, and the plugin log says why. A worker gets no file and an unchanged line. Its coordinator's brief names its model.
+The warnings follow under `## Warnings`, and the hook also writes them to the plugin log. When the host read fails or takes longer than 2000 ms, the file has no marks and says so, and the plugin log has one line with a fixed reason, never the text of Paseo's error ([server/availability.ts line 21](../server/availability.ts#L21), [lines 23 to 29](../server/availability.ts#L23-L29) and [line 74](../server/availability.ts#L74), [server/role-models-file.ts lines 184 to 207](../server/role-models-file.ts#L184-L207)). A failed read never blocks the open. Paseo gives a plugin no data folder, so the file sits under `plugin-data/` in the Paseo home, apart from the installed folder, which `paseo plugin update` replaces, and from Paseo's settings store. The hook writes through a temporary file and a rename, so a reader never sees half a file. It creates the temporary file with mode 0600, so only the owner can read the role models file, also after it replaces an older file with a wider mode. It skips the write when the bytes are equal and the file already has mode 0600. It handles one agent open at a time, so an open that read the settings before a save cannot write its file after an open that read them after it ([server/role-models-file.ts lines 209 to 248](../server/role-models-file.ts#L209-L248), [index.server.ts lines 76 to 83](../index.server.ts#L76-L83)). A failed write gives no line, and the plugin log says why. A worker gets no file and an unchanged line. Its coordinator's brief names its model.
 
 #### Marks
 
@@ -271,7 +271,7 @@ The plugin marks each entry from what the host shows at the open ([shared/marks.
 | `not available: profile missing` | The host has no profile with that ID |
 | `available` | None of these. `inherit-parent` is always available. A profile with no model opens on its provider's default model. |
 
-A profile is checked on the provider, model and thinking level it opens with. A thinking level in the entry takes the place of the profile's. The marks come from the provider snapshot, `listModels` for a ready provider whose models the snapshot leaves out, and `config.get()` for the profiles. The plugin keeps only each profile's ID, provider, model and thinking level from the reply, because the same reply holds keys and environment values ([server/availability.ts lines 41 to 66](../server/availability.ts#L41-L66)).
+A profile is checked on the provider, model and thinking level it opens with. A thinking level in the entry takes the place of the profile's. The marks come from the provider snapshot, `listModels` for a ready provider whose models the snapshot leaves out, and `config.get()` for the profiles. The plugin keeps only each profile's ID, provider, model and thinking level from the reply, because the same reply holds keys and environment values ([server/availability.ts lines 47 to 68](../server/availability.ts#L47-L68)).
 
 The marks are a hint taken at the open. A provider can fail after the check. The plugin reads no quota. A usage limit shows only as a child that errors. The coordinator's rules below cover that case.
 
@@ -334,7 +334,7 @@ An account name can sit in a provider ID, such as `claude-alt`, or in a profile 
 
 - **The settings screen.** It shows the provider label and the profile name, as Paseo's picker does. The screen is the user's own, and the label is the text the user wrote. The screen keeps only each profile's ID, name, provider, model and thinking level from the host's reply, and shows no usage text.
 - **The role models file.** It holds IDs, never a label or a profile name. A provider ID with an account name appears in the file when the user picks it, because `create_agent` needs that ID. A profile entry keeps it out. The file then holds only the profile's ID, and the coordinator finds the provider through `list_profiles`. The app makes profile IDs that carry no name, such as `agent_profile_<time>_<random>` ([profile-id.ts](https://github.com/getpaseo/paseo/blob/v0.19.3/packages/app/src/agent-profiles/internal/profile-id.ts#L1-L3)).
-- **The log.** A warning that the plugin builds names the role, the entry and the model ID, and can hold a provider ID or a profile ID. It holds no label or profile name. When the host read fails, the log also holds the text of Paseo's error.
+- **The log.** A warning that the plugin builds names the role, the entry and the model ID, and can hold a provider ID or a profile ID. It holds no label or profile name. When the host read fails, the log gives a fixed reason and none of the text of Paseo's error.
 - **The report lines.** A line holds model IDs and entry numbers, and no provider ID, profile ID or name.
 
 The examples in these docs use only `claude`, `codex`, `antigravity`, `claude-alt` and `fast-worker`.

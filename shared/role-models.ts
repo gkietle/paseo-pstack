@@ -66,7 +66,12 @@ const field = (name: string, pattern: RegExp, rule: string) =>
     .regex(pattern, { error: (issue) => `${name} ${JSON.stringify(issue.input)} ${rule}` });
 
 const providerField = field("provider", /^[a-z0-9][a-z0-9-]*$/, "must be lowercase letters, digits and hyphens").brand<"ProviderId">();
-const modelField = field("model", /^[A-Za-z0-9][^\s,]*$/, "must start with a letter or digit and hold no space or comma").brand<"ModelId">();
+// Every character after the first is printable ASCII, 0x21 to 0x7E, except the comma at 0x2C.
+const modelField = field(
+  "model",
+  /^[A-Za-z0-9][\x21-\x2B\x2D-\x7E]*$/,
+  "must start with a letter or digit and hold only printable ASCII, with no space or comma",
+).brand<"ModelId">();
 const thinkingField = field("thinking", /^[a-z][a-z0-9-]*$/, "must be a lowercase thinking option ID, such as high").brand<"ThinkingId">();
 // The app makes profile IDs like `agent_profile_<time>_<random>`, and a hand-written one is a slug.
 const profileField = field(
@@ -536,11 +541,11 @@ function ownTargets(roles: RoleModels, role: Role): readonly Target[] {
 export function roleModelWarnings(roles: RoleModels): string[] {
   const warnings: string[] = [];
   const unknownModels = (label: string, targets: readonly Target[]) => {
-    for (const target of targets) {
-      if (target.kind !== "model") continue;
-      const lookup = familyOf(target.model);
+    const models = new Set(targets.flatMap((target) => (target.kind === "model" ? [target.model] : [])));
+    for (const model of models) {
+      const lookup = familyOf(model);
       if (lookup.kind === "unknown") {
-        warnings.push(`roleModels "${label}": model "${target.model}" is not in the family table, so its family is "${lookup.family}"`);
+        warnings.push(`roleModels "${label}": model "${model}" is not in the family table, so its family is "${lookup.family}"`);
       }
     }
   };

@@ -140,19 +140,19 @@ describe("readHost", () => {
     if (read.kind === "read") assert.deepEqual(markTarget(opus(), read.host), { kind: "unknown", reason: "no host data" });
   });
 
-  it("returns failed, with the error's message, when a call fails", async () => {
+  it("returns failed, with a fixed reason and none of the error's text, when a call fails", async () => {
     const snapshotFails = fakePaseo({
       snapshot: async () => {
         throw new Error("transport closed");
       },
     });
-    assert.deepEqual(await readHost(snapshotFails, [opus()]), { kind: "failed", why: "transport closed" });
+    assert.deepEqual(await readHost(snapshotFails, [opus()]), { kind: "failed", why: "a Paseo call failed" });
     const configFails = fakePaseo({
       config: async () => {
         throw new Error("config read failed");
       },
     });
-    assert.deepEqual(await readHost(configFails, [opus()]), { kind: "failed", why: "config read failed" });
+    assert.deepEqual(await readHost(configFails, [opus()]), { kind: "failed", why: "a Paseo call failed" });
   });
 
   it("returns failed when a call is slower than the timeout, without waiting for it", async () => {
