@@ -1,9 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { NO_ROLE_MODELS, resolveRolePlans } from "../shared/role-models.ts";
-import { MARKER_RULES, PROFILE_LINE, REASON_SENTENCE, REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile } from "../server/role-models-file.ts";
+import { MARKER_RULES, PROFILE_LINE, REASON_SENTENCE, REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile, roleModelsFilePath, writeRoleModelsFile } from "../server/role-models-file.ts";
 
 const adapter = readFileSync(path.resolve(import.meta.dirname, "..", "pstack", "docs", "harness", "paseo.md"), "utf8");
 const header = renderRoleModelsFile({ plans: resolveRolePlans(NO_ROLE_MODELS, []), host: { kind: "failed", why: "test" }, warnings: [] });
@@ -67,4 +68,37 @@ describe("the profile line", () => {
       assert.equal(text.split(approved).length - 1, 1, `${name} lacks the profile line, or holds it twice`);
     });
   }
+});
+
+// A provider ID in the file can hold an account name, so only the file's owner may read it.
+describe("the written file", () => {
+  const mode = (file: string) => statSync(file).mode & 0o777;
+
+  async function writeOver(existing: string | null) {
+    const paseoHome = mkdtempSync(path.join(tmpdir(), "paseo-pstack-mode-"));
+    try {
+      const target = roleModelsFilePath(paseoHome);
+      if (existing !== null) {
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, existing);
+        chmodSync(target, 0o644);
+      }
+      const written = await writeRoleModelsFile({ paseoHome, text: header });
+      return { mode: mode(written), text: readFileSync(written, "utf8") };
+    } finally {
+      rmSync(paseoHome, { recursive: true, force: true });
+    }
+  }
+
+  it("has mode 0600 when it is new", async () => {
+    assert.deepEqual(await writeOver(null), { mode: 0o600, text: header });
+  });
+
+  it("has mode 0600 when it replaces a file with mode 0644", async () => {
+    assert.deepEqual(await writeOver("an older file"), { mode: 0o600, text: header });
+  });
+
+  it("has mode 0600 when a file with mode 0644 already holds the same text", async () => {
+    assert.deepEqual(await writeOver(header), { mode: 0o600, text: header });
+  });
 });
