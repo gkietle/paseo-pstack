@@ -3,9 +3,11 @@
 #
 #   sync/weekly_sync.sh            move the pin to the newest upstream commit
 #                                  that touches pstack/, commit on a branch,
-#                                  push it, open the PR, dispatch CI on it
+#                                  push it, open the PR, dispatch every
+#                                  .github/workflows/ci-*.yml on it
 #   sync/weekly_sync.sh --dry-run  stop after the commit and print the branch,
-#                                  the commit and the PR body
+#                                  the commit, the PR body and the workflows
+#                                  it would dispatch
 #
 # Needs git, python3 and, without --dry-run, gh with GH_TOKEN.
 set -euo pipefail
@@ -18,6 +20,13 @@ if [[ -n "$(git status --porcelain)" ]]; then
   echo "error: the checkout has local changes" >&2
   exit 4
 fi
+
+# A PR that GITHUB_TOKEN opens starts no pull_request run, so the sync
+# dispatches every CI workflow on its branch. ci-workflows fails a workflow
+# that triggers on pull_request and is left out of this list, and a workflow in
+# this list that has no workflow_dispatch trigger.
+workflows=(.github/workflows/ci-*.yml)
+workflows=("${workflows[@]##*/}")
 
 old=$(cat pstack.pin)
 python3 sync/pstack_sync.py bump latest
@@ -45,7 +54,8 @@ body=$(mktemp)
 {
   echo "The weekly sync moved \`pstack.pin\` from \`$old\` to \`$new\` and rebuilt \`pstack/\` with \`sync/pstack_sync.py\`."
   echo
-  echo "The check that counts is the \`workflow_dispatch\` run of \`ci-port\` on this PR's head commit. The \`pull_request\` run waits for approval and does not count. The review rule is in docs/architecture.md."
+  runs=$(printf '`%s`, ' "${workflows[@]%.yml}")
+  echo "The checks that count are the \`workflow_dispatch\` runs on this PR's head commit, one for each workflow: ${runs%, }. The \`pull_request\` run waits for approval and does not count. The review rule is in docs/architecture.md."
   echo
   python3 sync/pstack_sync.py summary "$old" "$new"
 } > "$body"
@@ -57,6 +67,8 @@ git show --stat --stat-count=15 --format='%an <%ae>%n%s' HEAD
 if $dry_run; then
   echo "--- PR body ---"
   cat "$body"
+  echo "--- would dispatch on $branch ---"
+  printf '%s\n' "${workflows[@]}"
   echo "dry run: nothing pushed, no PR opened, no CI dispatched"
   exit 0
 fi
@@ -64,4 +76,13 @@ fi
 git push --quiet origin "$branch"
 gh pr create --base main --head "$branch" \
   --title "chore(sync): move the pstack pin to ${new:0:12}" --body-file "$body"
-gh workflow run ci-port.yml --ref "$branch"
+# Try every dispatch before failing. A rerun of this script stops at the branch
+# check above and dispatches nothing, so a skipped dispatch would stay skipped.
+failed=0
+for workflow in "${workflows[@]}"; do
+  if ! gh workflow run "$workflow" --ref "$branch"; then
+    echo "error: could not dispatch $workflow on $branch; run: gh workflow run $workflow --ref $branch" >&2
+    failed=1
+  fi
+done
+exit "$failed"

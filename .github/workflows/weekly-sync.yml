@@ -26,11 +26,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: sync/weekly_sync.sh
-      - name: Dispatch the plugin CI on the sync branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          branch=$(git branch --show-current)
-          if [[ "$branch" == sync/pstack-* ]]; then
-            gh workflow run ci-plugin.yml --ref "$branch"
-          fi

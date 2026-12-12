@@ -2,15 +2,16 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   LABELS_CONFLICT,
+  changeText,
   followSaved,
   openDraft,
   parseLabelKeys,
   planLabelsSave,
-  type LabelsDraft,
+  reloadDraft,
 } from "../client/labels-draft.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 
-const typed = (draft: LabelsDraft, text: string): LabelsDraft => ({ ...draft, text });
+const typed = changeText;
 const saved: PstackSettings = {
   principles: "on",
   excludeLabels: [],
@@ -45,6 +46,26 @@ describe("the excluded label keys field", () => {
     assert.equal(followSaved(draft, ["from-tab-2"]), draft);
   });
 
+  it("keeps the user's text after they typed it back to the text it opened with", () => {
+    const draft = typed(typed(openDraft(["initial"]), "initial, mine"), "initial");
+    assert.equal(followSaved(draft, ["from-tab-2"]).text, "initial");
+  });
+
+  it("follows another client's save again after a save", () => {
+    const plan = planLabelsSave("excludeLabels", typed(openDraft(["initial"]), "mine"), { ...saved, excludeLabels: ["initial"] });
+    assert.equal(plan.kind, "save");
+    if (plan.kind !== "save") return;
+    assert.equal(plan.draft.text, "mine");
+    assert.equal(followSaved(plan.draft, ["from-tab-2"]).text, "from-tab-2");
+  });
+
+  it("follows another client's save again after a Reload", () => {
+    // The user typed, another client saved, and the user pressed Reload.
+    const draft = reloadDraft("excludeLabels", { ...saved, excludeLabels: ["from-tab-2"] });
+    assert.equal(draft.text, "from-tab-2");
+    assert.equal(followSaved(draft, ["from-tab-3"]).text, "from-tab-3");
+  });
+
   it("rejects a stale draft with a conflict instead of saving over newer keys", () => {
     // Tab 1 opened at ["initial"] and typed; tab 2 then saved ["from-tab-2"].
     const draft = typed(openDraft(["initial"]), "mine");
@@ -59,6 +80,7 @@ describe("the excluded label keys field", () => {
     assert.deepEqual(planLabelsSave("excludeLabels", draft, { ...saved, excludeLabels: ["initial"] }), {
       kind: "save",
       values: { ...saved, excludeLabels: ["role", "reviewer"] },
+      draft: openDraft(["role", "reviewer"]),
     });
   });
 });
@@ -71,6 +93,7 @@ describe("the coordinator labels field", () => {
     assert.deepEqual(planLabelsSave("coordinatorLabels", draft, stored), {
       kind: "save",
       values: { ...stored, coordinatorLabels: ["role=main", "team=red"] },
+      draft: openDraft(["role=main", "team=red"]),
     });
   });
 
@@ -89,6 +112,7 @@ describe("the coordinator labels field", () => {
     assert.deepEqual(planLabelsSave("coordinatorLabels", draft, stored), {
       kind: "save",
       values: { ...stored, coordinatorLabels: [] },
+      draft: openDraft([]),
     });
   });
 

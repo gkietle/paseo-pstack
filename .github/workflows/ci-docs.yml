@@ -1,7 +1,9 @@
 # Runs the sync tests on Python 3.11, the oldest Python the sync tool
-# supports; ci-port runs them on the runner's newer python3. Then reruns the
-# diagram generators and fails when the committed HTML differs, and fails
-# when an icon or logo has no row in docs/assets/NOTICE.md, and when a
+# supports; ci-port runs them on the runner's newer python3. Then tests the
+# generated HTML check and runs it. The check reruns the diagram generators
+# in a copy of the checkout, and fails when the HTML they write differs from
+# the committed HTML or they add, change or delete any other file. Last, it
+# fails when an icon or logo has no row in docs/assets/NOTICE.md, and when a
 # relative link in the docs points at no tracked file or at lines that file
 # does not have. Python runs
 # with -E -S: no PYTHON* variables and no site-packages, so a module that is
@@ -33,6 +35,8 @@ jobs:
         run: python3 -E -S --version
       - name: Sync tests and the standard library import test, on Python 3.11
         run: python3 -E -S -m unittest discover -s sync -v
+      - name: Generated HTML check tests
+        run: .github/scripts/test-check-generated-html.sh
       - name: Generated HTML matches the generators, and a second run changes nothing
         run: .github/scripts/check-generated-html.sh
       - name: NOTICE row check and doc link check tests
