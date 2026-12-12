@@ -198,9 +198,12 @@ class AssetNotice(unittest.TestCase):
         table = HEADER + "| `icons/` | `bot` | Lucide | 1.0 | ISC |\n"
         status, out = run(files, table)
         self.assertEqual((status, out), (0, "ok   every icon and logo has a row in docs/assets/NOTICE.md\n"))
-        # A .png needs an .html of the same name beside it.
+        # A .png needs an .html of the same name beside it. A name that
+        # starts with a dot gets no pass, except .gitignore.
         status, out = run(
-            files + ["logo.svg", "orphan.png", "notes.md", "README"], table
+            files
+            + ["logo.svg", "orphan.png", "notes.md", "README", ".vendor.svg", ".orphan.png"],
+            table,
         )
         rule = (
             ": not NOTICE.md, a .py or .html file, or a .png beside the .html of"
@@ -209,7 +212,9 @@ class AssetNotice(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertEqual(
             out,
-            "FAIL docs/assets/README" + rule
+            "FAIL docs/assets/.orphan.png" + rule
+            + "FAIL docs/assets/.vendor.svg" + rule
+            + "FAIL docs/assets/README" + rule
             + "FAIL docs/assets/logo.svg" + rule
             + "FAIL docs/assets/notes.md" + rule
             + "FAIL docs/assets/orphan.png" + rule

@@ -13,9 +13,9 @@ is only dashes, only ?, or one of TBD, TODO, n/a, none or unknown in any
 case. A dash is -, – or —.
 
 A file directly in docs/assets/ fails unless it is NOTICE.md, a .py file, an
-.html file, or a .png file beside an .html file of the same name. Files whose
-name starts with a dot are skipped there too. A third-party file goes under
-icons/ or logos/.
+.html file, or a .png file beside an .html file of the same name. The one
+other file allowed there is .gitignore. A third-party file goes under icons/
+or logos/.
 
 Usage: check-asset-notice.py [<repository root>]
 """
@@ -71,9 +71,9 @@ def problems(root: Path) -> list[str]:
     table = rows(notice.read_text(encoding="utf-8"))
     found = []
     for path in sorted(assets.iterdir()):
-        if path.name.startswith(".") or not path.is_file():
+        if not path.is_file():
             continue
-        if path.name == "NOTICE.md" or path.suffix in (".py", ".html"):
+        if path.name in ("NOTICE.md", ".gitignore") or path.suffix in (".py", ".html"):
             continue
         if path.suffix == ".png" and path.with_suffix(".html").is_file():
             continue
