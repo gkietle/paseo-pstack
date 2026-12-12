@@ -31,6 +31,12 @@ folder() {
   echo "$tmp/$1"
 }
 
+form="This check reads the triggers only from a top-level on: block map, with each event as a key on its own line, for example:
+on:
+  pull_request:
+  workflow_dispatch:
+Write on: in that form. The check cannot read a single event, a list or a flow map on the on: line."
+no_form="the top-level on: is not a block map of events"
 no_name="triggers on pull_request, and its name does not match ci-*.yml"
 no_dispatch="has no workflow_dispatch trigger"
 
@@ -46,17 +52,17 @@ expect "an empty folder passes" 0 "OK: no workflow files in $tmp/empty" "$tmp/em
 d=$(folder key ci-a.yml $'on:\n  pull_request:\n  workflow_dispatch:\n    inputs: {}')
 expect "ci-*.yml with both map keys passes" 0 "OK: 1 workflow file(s) checked" "$d"
 
-d=$(folder flow ci-a.yml "on: [pull_request, workflow_dispatch]")
-expect "ci-*.yml with both in a flow list passes" 0 "OK: 1 workflow file(s) checked" "$d"
+d=$(folder block ci-a.yml $'on: # triggers\n  # pull_request: runs on each PR\n  pull_request:\n    types: [opened, edited]\n\n  push: {branches: [main]}\n# workflow_dispatch: by hand\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest')
+expect "comments, blank lines, values and nested keys in the on: block pass" 0 "OK: 1 workflow file(s) checked" "$d"
 
-d=$(folder list ci-a.yml $'on:\n  - pull_request\n  - "workflow_dispatch" # by hand')
-expect "ci-*.yml with both in a block list passes" 0 "OK: 1 workflow file(s) checked" "$d"
-
-d=$(folder manual ci-a.yml "on: workflow_dispatch")
+d=$(folder manual ci-a.yml $'on:\n  workflow_dispatch:')
 expect "a ci-*.yml with workflow_dispatch and no pull_request passes" 0 "OK: 1 workflow file(s) checked" "$d"
 
 d=$(folder other weekly.yml $'# not on pull_request\non:\n  schedule:\n    - cron: "0 0 * * 1"\n  pull_request_target:')
 expect "a file that names pull_request only in a comment or in a longer word passes" 0 "OK: 1 workflow file(s) checked" "$d"
+
+d=$(folder run report.yml $'on:\n  workflow_run:\n    workflows: [ci-port]\n    types: [completed]\njobs:\n  report:\n    if: github.event.workflow_run.event == \'pull_request\'\n    runs-on: ubuntu-latest')
+expect "pull_request in an if: expression of a workflow_run file does not count" 0 "OK: 1 workflow file(s) checked" "$d"
 
 d=$(folder name release.yml $'on:\n  pull_request:\n  workflow_dispatch:')
 expect "a pull_request workflow not named ci-*.yml fails" 1 "FAIL $d/release.yml: $no_name
@@ -74,22 +80,58 @@ d=$(folder push ci-release.yml $'on:\n  push:\n    branches: [main]')
 expect "a ci-*.yml that triggers on push only fails" 1 "FAIL $d/ci-release.yml: $no_dispatch
 $reason" "$d"
 
-d=$(folder single ci-a.yml "on: pull_request")
-expect "a single pull_request event fails" 1 "FAIL $d/ci-a.yml: $no_dispatch
-$reason" "$d"
-
-d=$(folder comment ci-a.yml $'# workflow_dispatch:\non: [pull_request] # not workflow_dispatch')
+d=$(folder comment ci-a.yml $'on:\n  pull_request: # not workflow_dispatch\n  # workflow_dispatch:')
 expect "workflow_dispatch in a comment does not count" 1 "FAIL $d/ci-a.yml: $no_dispatch
 $reason" "$d"
 
-d=$(folder words ci-a.yml $'on: pull_request\njobs:\n  a:\n    if: github.event_name != \'workflow_dispatch\'\n    steps:\n      - run: |\n          case $E in\n            workflow_dispatch) exit 1 ;;\n          esac')
+d=$(folder job ci-a.yml $'on:\n  pull_request:\njobs:\n  workflow_dispatch:\n    runs-on: ubuntu-latest')
+expect "a job named workflow_dispatch does not count" 1 "FAIL $d/ci-a.yml: $no_dispatch
+$reason" "$d"
+
+d=$(folder branches ci-a.yml $'on:\n  pull_request:\n    branches:\n      - workflow_dispatch')
+expect "a branch filter that names workflow_dispatch does not count" 1 "FAIL $d/ci-a.yml: $no_dispatch
+$reason" "$d"
+
+d=$(folder words ci-a.yml $'on:\n  pull_request:\njobs:\n  a:\n    if: github.event_name != \'workflow_dispatch\'\n    steps:\n      - run: |\n          case $E in\n            workflow_dispatch) exit 1 ;;\n          esac')
 expect "workflow_dispatch in an expression or a case label does not count" 1 "FAIL $d/ci-a.yml: $no_dispatch
 $reason" "$d"
 
-d=$(folder both lint.yml "on: [push, pull_request]")
-printf 'on: workflow_dispatch\n' >"$d/manual.yml"
+d=$(folder both lint.yml $'on:\n  push:\n  pull_request:')
+printf 'on:\n  workflow_dispatch:\n' >"$d/manual.yml"
 expect "a file that breaks both rules gets both lines, and a file beside it is not named" 1 "FAIL $d/lint.yml: $no_name
 FAIL $d/lint.yml: $no_dispatch
+$reason" "$d"
+
+# form_case <folder> <name> <content>: a ci-a.yml whose on: cannot be read.
+form_case() {
+  local d
+  d=$(folder "$1" ci-a.yml "$3")
+  expect "$2" 1 "FAIL $d/ci-a.yml: $no_form
+$form" "$d"
+}
+form_case single "a single event on the on: line fails" "on: pull_request"
+form_case flow "a flow list fails" "on: [pull_request, workflow_dispatch]"
+form_case flow2 "a flow list over two lines fails" $'on: [pull_request,\n  workflow_dispatch]'
+form_case list "a block list under on: fails" $'on:\n  - pull_request\n  - workflow_dispatch'
+form_case quoted "a quoted event key fails" $'on:\n  "pull_request":\n  workflow_dispatch:'
+form_case noon "a quoted on key fails" $'"on":\n  pull_request:\n  workflow_dispatch:'
+form_case empty "an on: with no events fails" $'on:\njobs:\n  a:\n    runs-on: ubuntu-latest'
+form_case shallow "a line indented less than the first event fails" $'on:\n    pull_request:\n  workflow_dispatch:'
+form_case twice "a second on: key fails" $'on:\n  pull_request:\non:\n  workflow_dispatch:'
+
+d=$(folder flowmap release.yml 'on: {push: {paths: ["docs/issue #1.md"]}, pull_request: {}}')
+expect "a flow map fails, also when a # inside a string comes before pull_request" 1 "FAIL $d/release.yml: $no_form
+$form" "$d"
+
+d=$(folder flowmap2 release.yml $'on: {pull_request: {},\n  workflow_dispatch: {}}')
+expect "a flow map over two lines fails, so its second line is not read as an event key" 1 "FAIL $d/release.yml: $no_form
+$form" "$d"
+
+d=$(folder mixed ci-a.yml "on: push")
+printf 'on:\n  pull_request:\n  workflow_dispatch:\n' >"$d/release.yml"
+expect "a form failure and a rule failure print both messages" 1 "FAIL $d/ci-a.yml: $no_form
+FAIL $d/release.yml: $no_name
+$form
 $reason" "$d"
 
 exit "$failures"
