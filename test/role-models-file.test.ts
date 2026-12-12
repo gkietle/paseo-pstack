@@ -7,7 +7,7 @@ import { NO_ROLE_MODELS, resolveRolePlans } from "../shared/role-models.ts";
 import { MARKER_RULES, PROFILE_LINE, REASON_SENTENCE, REASON_WORDS, REPORT_LINES, RULES, renderRoleModelsFile, roleModelsFilePath, writeRoleModelsFile } from "../server/role-models-file.ts";
 
 const adapter = readFileSync(path.resolve(import.meta.dirname, "..", "pstack", "docs", "harness", "paseo.md"), "utf8");
-const header = renderRoleModelsFile({ plans: resolveRolePlans(NO_ROLE_MODELS, []), host: { kind: "failed", why: "test" }, warnings: [] });
+const header = renderRoleModelsFile({ plans: resolveRolePlans(NO_ROLE_MODELS, []), host: { kind: "failed", why: "a Paseo call failed" }, warnings: [] });
 
 // The coordinator reads the rules in two places: the role models file's header and the Paseo adapter.
 describe("the report lines and reason words", () => {

@@ -750,18 +750,21 @@ describe("availability marks in the role models file", () => {
 
   it("is still written, with no marks, when a call fails, and the open gets its line", async (t) => {
     const warn = warnings(t);
+    // Paseo's error text can list every provider ID on the host, one of them with an account name.
+    const message = "unknown provider; known providers: claude, codex, antigravity, claude-acct-sentinel";
     const paseo = fakePaseo({
       snapshot: async () => {
-        throw new Error("transport closed");
+        throw new Error(message);
       },
     });
     const text = await openWith({ principles: "on", roleModels: { "swarm workers": [{ profile: "fast-worker" }] } }, paseo);
     assert.ok(text.includes(NO_MARKS), text);
+    assert.ok(!text.includes("acct-sentinel"), text);
     assert.deepEqual(seatLines(text, "bug-fix"), [["1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack"]]);
     // With no profiles read, a profile's family is unknown for that reason, not because the profile is missing.
     assert.deepEqual(seatLines(text, "swarm workers"), [["1. profile:fast-worker; family unknown: profiles not read; from setting"]]);
     assert.deepEqual(warn.mock.calls.map((call) => String(call.arguments[0])), [
-      "[paseo-pstack] agent agent-1: no availability marks: transport closed",
+      "[paseo-pstack] agent agent-1: no availability marks: a Paseo call failed",
     ]);
   });
 
