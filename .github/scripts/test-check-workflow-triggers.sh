@@ -71,4 +71,41 @@ expect "each file and line is named" 1 "FAIL $d/a.yml:1: $t
 FAIL $d/b.yml:2: $t
 $reason" "$d"
 
+d=$(folder hidden .hidden.yml $'on:\n  '"$t"$':')
+expect "a hidden file fails" 1 "FAIL $d/.hidden.yml:2: $t
+$reason" "$d"
+
+d=$(folder upper EVIL.YML $'on:\n  '"$t"$':')
+expect "an upper-case file name fails" 1 "FAIL $d/EVIL.YML:2: $t
+$reason" "$d"
+
+# A folder named like a workflow file holds no workflow, and grep cannot read
+# it. The check skips it and still reads the files beside it.
+for name in .extra.yml extra.yml; do
+  d=$(folder "dir$name" a.yml $'on:\n  '"$t"$':')
+  mkdir "$d/$name"
+  printf '%s\n' "$clean" >"$d/$name/nested.yml"
+  expect "a folder named $name is skipped, and the file beside it fails" 1 "FAIL $d/a.yml:2: $t
+$reason" "$d"
+done
+
+# A NUL byte makes grep take the file as binary. Without -a, grep prints no
+# line for a match and still exits 0.
+d=$(folder binary a.yml "on:")
+printf '  %s:\n# \0\n' "$t" >>"$d/a.yml"
+expect "a match in a file with a NUL byte fails" 1 "FAIL $d/a.yml:2: $t
+$reason" "$d"
+
+# A file that grep cannot read fails the check. Root reads any file, so the
+# case is skipped when it runs as root.
+d=$(folder unreadable a.yml "$clean")
+chmod 000 "$d/a.yml"
+if [[ -r $d/a.yml ]]; then
+  echo "skip a file that grep cannot read fails: the file is readable"
+else
+  expect "a file that grep cannot read fails" 1 "grep: $d/a.yml: Permission denied
+FAIL $d: grep could not read every workflow file" "$d"
+fi
+chmod 600 "$d/a.yml"
+
 exit "$failures"
