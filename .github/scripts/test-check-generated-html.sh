@@ -99,6 +99,10 @@ first = not (here / "ran").exists()
 expect "a generator that writes other HTML on its second run fails" 1 "FAIL docs/assets/a.html: differs from what its generator writes (second run)
 $hint" "$d"
 
+d=$(repo new-html "$gen"$'\n''(here / "b.html").write_text("<p>b</p>\n")')
+expect "an HTML file that a generator writes and that was not there fails" 1 "FAIL docs/assets/b.html: a generator writes it, but it was not there (first run)
+$hint" "$d"
+
 d=$(repo subfolder "$gen" docs/assets/sub/x.html '<p>x</p>')
 expect "an HTML file in a subfolder of docs/assets/ that no generator writes fails" 1 "FAIL docs/assets/sub/x.html: no generator writes it (first run)
 $hint" "$d"
