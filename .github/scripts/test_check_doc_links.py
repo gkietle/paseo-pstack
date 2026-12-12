@@ -191,6 +191,12 @@ class DocLinks(unittest.TestCase):
             ),
         )
 
+    def test_reads_a_reference_destination_on_the_next_line(self) -> None:
+        self.assertEqual(
+            run({"README.md": "See [src].\n\n[src]:\n    gone.md\n[empty]:\n\n[x](a.md)\n", "a.md": ""}),
+            fails("README.md:3: gone.md: no tracked file gone.md"),
+        )
+
     def test_does_not_read_links_to_other_sites(self) -> None:
         status, out = run(
             {

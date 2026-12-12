@@ -39,8 +39,8 @@ INLINE = re.compile(
     r"(?=(?:!|(?<!!))\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*" + TARGET
     + r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\))"""
 )
-# [^note]: is a footnote, not a link.
-REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*" + TARGET, re.M)
+# [^note]: is a footnote, not a link. The target can start on the next line.
+REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*(?:\n[ \t]*)?" + TARGET, re.M)
 SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 LINES = re.compile(r"L(\d+)(?:-L(\d+))?")
 
