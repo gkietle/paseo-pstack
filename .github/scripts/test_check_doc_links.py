@@ -142,13 +142,16 @@ class DocLinks(unittest.TestCase):
                     "````markdown\n[d](gone.md)\n```\nstill [e](gone.md)\n````\n"
                     "  ~~~\n  [f](gone.md)\n  ~~~\n"
                     # A backtick with no partner opens no span.
-                    "` [g](after.md)\n"
+                    "` [g](bad.md)\n"
                     # A blank line ends the paragraph, and with it any span.
                     "\n`a span cannot cross a blank line\n\n[h](after.md#L9)`\n",
                     "after.md": "x\n",
                 }
             ),
-            fails("README.md:15: after.md#L9: line 9 is past the last line of after.md, line 1"),
+            fails(
+                "README.md:11: bad.md: no tracked file bad.md",
+                "README.md:15: after.md#L9: line 9 is past the last line of after.md, line 1",
+            ),
         )
 
     def test_skips_fences_in_list_items_and_quotes(self) -> None:
