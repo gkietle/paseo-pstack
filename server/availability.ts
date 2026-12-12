@@ -20,7 +20,13 @@ export type HostReader = {
 /** How long the hook waits for the host's providers and profiles before it writes the file with no marks. */
 export const HOST_READ_TIMEOUT_MS = 2000;
 
-export type HostRead = { kind: "read"; host: HostView } | { kind: "failed"; why: string };
+/**
+ * Why a host read failed, in fixed words. Never the error's text: Paseo's error text can list every
+ * provider ID on the host, and this reason goes to the plugin log.
+ */
+export type HostReadFailure = `no answer within ${number} ms` | "a Paseo call failed";
+
+export type HostRead = { kind: "read"; host: HostView } | { kind: "failed"; why: HostReadFailure };
 
 const hostModels = (models: readonly ModelEntry[]): HostModel[] =>
   models.map(({ id, aliases, thinkingOptions }) => ({ id, aliases: aliases ?? [], thinking: (thinkingOptions ?? []).map((option) => option.id) }));
@@ -72,7 +78,7 @@ export async function readHost(paseo: HostReader, targets: readonly Target[], ti
   });
   const work = read(paseo, targets).then(
     (host): HostRead => ({ kind: "read", host }),
-    (error: unknown): HostRead => ({ kind: "failed", why: error instanceof Error ? error.message : String(error) }),
+    (): HostRead => ({ kind: "failed", why: "a Paseo call failed" }),
   );
   try {
     return await Promise.race([work, timeout]);
