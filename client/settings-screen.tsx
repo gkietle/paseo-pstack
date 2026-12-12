@@ -11,7 +11,7 @@ import {
   type SettingsInputHandle,
 } from "@getpaseo/plugin/client/ui";
 import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "../shared/settings.ts";
-import { changeText, followSaved, openDraft, planLabelsSave, type LabelField } from "./labels-draft.ts";
+import { changeText, followSaved, openDraft, planLabelsSave, reloadDraft, type LabelField } from "./labels-draft.ts";
 import { RoleModelsSection } from "./role-model-cards.tsx";
 
 type Ready = Extract<SettingsState<typeof pstackSettings.schema>, { status: "ready" }>;
@@ -70,13 +70,13 @@ function LabelList({ settings, field }: { settings: Ready; field: LabelField }) 
       setFailure({ message: plan.message });
       return;
     }
-    if (await settings.save(plan.values, settings.revision)) showDraft(openDraft(plan.values[field]));
+    if (await settings.save(plan.values, settings.revision)) showDraft(plan.draft);
     else setFailure({});
   }, [settings, field, draft, showDraft]);
 
   const reload = useCallback(async () => {
     setFailure(null);
-    showDraft(openDraft(settings.values[field]));
+    showDraft(reloadDraft(field, settings.values));
     await settings.reload();
   }, [settings, field, showDraft]);
 

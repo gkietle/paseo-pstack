@@ -16,7 +16,8 @@ export interface LabelsDraft {
 export type LabelsSave =
   | { kind: "conflict"; message: string }
   | { kind: "invalid"; message: string }
-  | { kind: "save"; values: PstackSettings };
+  /** `draft` is what the field shows once the save succeeds. */
+  | { kind: "save"; values: PstackSettings; draft: LabelsDraft };
 
 export const LABELS_CONFLICT: Readonly<Record<LabelField, string>> = {
   excludeLabels: "The excluded label keys changed on another client. Reload before saving again.",
@@ -66,5 +67,10 @@ export function planLabelsSave(field: LabelField, draft: LabelsDraft, saved: Pst
     const { warnings } = loadCoordinatorLabels(entries);
     if (warnings.length > 0) return { kind: "invalid", message: warnings.join("\n") };
   }
-  return { kind: "save", values: { ...saved, [field]: entries } };
+  return { kind: "save", values: { ...saved, [field]: entries }, draft: openDraft(entries) };
+}
+
+/** Reload drops the user's text and shows the saved entries. */
+export function reloadDraft(field: LabelField, saved: PstackSettings): LabelsDraft {
+  return openDraft(saved[field]);
 }

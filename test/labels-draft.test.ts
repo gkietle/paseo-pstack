@@ -7,6 +7,7 @@ import {
   openDraft,
   parseLabelKeys,
   planLabelsSave,
+  reloadDraft,
 } from "../client/labels-draft.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 
@@ -50,10 +51,19 @@ describe("the excluded label keys field", () => {
     assert.equal(followSaved(draft, ["from-tab-2"]).text, "initial");
   });
 
-  it("follows another client's save again after a save or a Reload", () => {
-    // A save opens a new draft from the keys it saved, and Reload from the saved keys.
-    const draft = openDraft(parseLabelKeys(typed(openDraft(["initial"]), "mine").text));
-    assert.equal(followSaved(draft, ["from-tab-2"]).text, "from-tab-2");
+  it("follows another client's save again after a save", () => {
+    const plan = planLabelsSave("excludeLabels", typed(openDraft(["initial"]), "mine"), { ...saved, excludeLabels: ["initial"] });
+    assert.equal(plan.kind, "save");
+    if (plan.kind !== "save") return;
+    assert.equal(plan.draft.text, "mine");
+    assert.equal(followSaved(plan.draft, ["from-tab-2"]).text, "from-tab-2");
+  });
+
+  it("follows another client's save again after a Reload", () => {
+    // The user typed, another client saved, and the user pressed Reload.
+    const draft = reloadDraft("excludeLabels", { ...saved, excludeLabels: ["from-tab-2"] });
+    assert.equal(draft.text, "from-tab-2");
+    assert.equal(followSaved(draft, ["from-tab-3"]).text, "from-tab-3");
   });
 
   it("rejects a stale draft with a conflict instead of saving over newer keys", () => {
@@ -70,6 +80,7 @@ describe("the excluded label keys field", () => {
     assert.deepEqual(planLabelsSave("excludeLabels", draft, { ...saved, excludeLabels: ["initial"] }), {
       kind: "save",
       values: { ...saved, excludeLabels: ["role", "reviewer"] },
+      draft: openDraft(["role", "reviewer"]),
     });
   });
 });
@@ -82,6 +93,7 @@ describe("the coordinator labels field", () => {
     assert.deepEqual(planLabelsSave("coordinatorLabels", draft, stored), {
       kind: "save",
       values: { ...stored, coordinatorLabels: ["role=main", "team=red"] },
+      draft: openDraft(["role=main", "team=red"]),
     });
   });
 
@@ -100,6 +112,7 @@ describe("the coordinator labels field", () => {
     assert.deepEqual(planLabelsSave("coordinatorLabels", draft, stored), {
       kind: "save",
       values: { ...stored, coordinatorLabels: [] },
+      draft: openDraft([]),
     });
   });
 
