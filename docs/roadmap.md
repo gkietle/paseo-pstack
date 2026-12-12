@@ -1,6 +1,6 @@
 # Roadmap
 
-paseo-pstack is in P3. The port, the sync tool, the plugin, the skill index, `/paseo-pstack`, `roleModels` with ordered fallback lists and its role models file, and CI exist. The feature ships in 0.1.0. The P2 provider checks ran on 2026-12-07 in the web app. P3's runs with Claude Code and Antigravity coordinators ran on 2026-12-07 on a scratch daemon. The desktop app is still to be proven, two Codex checks of P1 wait for a rerun, and P3's Codex runs and a run of the fallback rules are still to come. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
+paseo-pstack is in P3. The port, the sync tool, the plugin, the skill index, `/paseo-pstack`, `roleModels` with ordered fallback lists and its role models file, and CI exist. The feature ships in 0.1.0. The P2 provider checks ran on 2026-12-07 in the web app. P3's runs with Claude Code and Antigravity coordinators ran on 2026-12-07 on a scratch daemon. The `coordinatorLabels` field passed in the web app on 2026-12-08, and the Role models section on 2026-12-09. The desktop app is still to be proven, two Codex checks of P1 wait for a rerun, and P3's Codex runs and a run of the fallback rules are still to come. This page lists the steps, what each one must show before the next starts, and the platform behaviour still to prove.
 
 ## Steps
 
@@ -103,7 +103,7 @@ Later changes replaced parts of what some rows below describe. A broken role is 
 | A settings file from before fallback lists resolves as it did | `test/role-models-0.1.test.ts`: 43 documents, resolved by the code at commit `5f3d777`, give the same targets now. |
 | An entry's mark comes from what the host shows | `test/availability.test.ts`: each mark and its reason for a model and for a profile, the unknown marks, and a host read that fails or runs past 2000 ms and gives a file with no marks. |
 | The file holds the rules, the marker line and the report lines word for word | `test/role-models-file.test.ts`: each of them appears word for word in the file and in the adapter, with the numbers of the six rules. |
-| The screen's rows, picker and save plan | `test/host-catalog.test.ts` and `test/role-models-draft.test.ts`: provider labels and profile names in rows, the picker's entries through the parser that a save uses, struck rows from the same resolution as the file, and a save that keeps what the user did not edit. These test the logic. The screen was typechecked, not rendered. |
+| The screen's rows, picker and save plan | `test/host-catalog.test.ts` and `test/role-models-draft.test.ts`: provider labels and profile names in rows, the picker's entries through the parser that a save uses, struck rows from the same resolution as the file, and a save that keeps what the user did not edit. These test the logic. The [web app run](#proven-in-p3-in-the-web-app) rendered the screen. |
 
 ### Proven in P3 on providers
 
@@ -128,6 +128,14 @@ One stop cut runs short. The scratch daemon stopped when its temporary folder ra
 | Every child carries `paseo.parent-agent-id`, and its kickoff starts with the `worker.md` line | The scratch daemon's agent list showed `paseo.parent-agent-id` on all 12 children and on the grandchild below. Each of the 12 kickoffs started with `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.` Two children, asked for their startup instructions, quoted the hook's worker line with its skill index sentence: an Antigravity swarm worker and a Claude Code `interrogate` child. |
 | A child's own child gets a kickoff that starts with the `worker.md` line | A Claude Code `interrogate` child opened a child whose kickoff started with `Read <abs>/pstack/skills/poteto-mode/worker.md before anything else.`, and that child's report reached its parent. This is the only grandchild that shows it, and only the Claude Code run checked this. |
 | A child's report reaches its coordinator in a run that finished | Both swarms reported both workers' results. Both `interrogate` reruns merged both adversaries' findings. In a first `interrogate` run, a child closed before it reported, and the run stopped there. |
+
+### Proven in P3 in the web app
+
+This ran on 2026-12-09 in the web app, on a scratch daemon of Paseo 0.19.1 with built-in providers only. The plugin was at `e37dc57`, the head of [#17](https://github.com/gkietle/paseo-pstack/pull/17). A reviewer's run on its own daemon passed too. No one checked the desktop app.
+
+| Check | Evidence |
+|---|---|
+| The Role models section renders and saves in the web app, on a wide and a compact window | At 1280x900 and at 400x850, these passed: the cards, the struck rows, the **Add** picker, moving an entry, removing an entry, a save, a reload, the warnings, and the confirm before a save drops a broken default list. |
 
 ### Limits found in P3
 
@@ -159,7 +167,7 @@ The default `roleModels` name no Codex model, so a run on the defaults opens no 
 | A panel's fallback skips a family that another seat holds | Rules 2 and 3 keep a fallback from undoing the two families | In a panel with a failing seat, the seat opens its first entry whose family no other seat holds, and the reply names the skipped entries with `family used`. |
 | The marker line catches a child that finishes without reading its brief | The check is an instruction, and no run has shown a child that ends a turn without error and without the marker | A brief to a child opened from a role ends with the marker line. A reply with no marker gets the follow-up once, and a second miss falls back. A reply with the marker keeps the child. |
 | The cross-judge pool skips the coordinator's vendor on a fallback | Rule 5 | `arena`'s judge opens on the first pool entry of another vendor. With every such entry unavailable, the reply ends with the `Family check` line that says no judge ran. |
-| The Role models section's picker and cards render in the web app and the desktop app | The screen was typechecked and tested as logic, not rendered | In both apps, the picker opens on a wide and a compact window, adds a model, a profile and `inherit-parent`, up and down move an entry, a struck row shows its reason, and a mark shows a warning that does not stop a save. |
+| The Role models section's picker and cards render in the desktop app | The [web app run](#proven-in-p3-in-the-web-app) did not use the desktop app | In the desktop app, the picker opens on a wide and a compact window, adds a model, a profile and `inherit-parent`, up and down move an entry, a struck row shows its reason, and a mark shows a warning that does not stop a save. |
 | The Role models section in the desktop app | P2's checks and the run above used only the web app | In the desktop app, the section saves a change, refuses a one-family panel and shows an unknown-ID warning. |
 
 ### Proven for `coordinatorLabels` on a provider
@@ -171,10 +179,16 @@ The setting came after P3. The hook's tests cover its rules. This ran on 2026-12
 | A listed child gets the coordinator line on a real daemon, at create and at reload | A child opened with a listed label value carried `paseo.parent-agent-id` and got the coordinator line, which it also quoted. After `paseo agent reload` the hook ran with reason `refresh`, saw both labels and gave the coordinator line again. After `paseo agent detach` and another reload it saw the listed label with no parent label and gave the coordinator line. |
 | A child with another value of a listed key gets the worker line | A child opened with another value of the same key carried `paseo.parent-agent-id` and got the worker line, which it quoted. |
 
-### To be proven for `coordinatorLabels`
+### Proven for `coordinatorLabels` in the web app
 
-The settings screen was typechecked, not rendered.
+This ran on 2026-12-08 in the web app, with the plugin at `7a9ef90`.
+
+| Check | Evidence |
+|---|---|
+| The coordinator labels field on the settings screen | A valid entry saved, and a bad entry was refused. A stale draft got the conflict message with **Reload**. `excludeLabels` stayed unchanged. |
+
+### To be proven for `coordinatorLabels`
 
 | Check | Why it matters | Passes when |
 |---|---|---|
-| The coordinator labels field on the settings screen | The tests cover the save plan, not the screen | In the web app, the field saves a change, refuses an entry with no `=`, and shows the warning for a bad entry written by hand. |
+| The warning for a bad entry written by hand | The run on 2026-12-08 did not write one | In the web app, a `coordinatorLabels` entry that is not `key=value`, written in the settings file, shows its warning on the settings screen. |
