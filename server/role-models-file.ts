@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } from "../shared/role-models.ts";
 import { markTarget, type Mark } from "../shared/marks.ts";
@@ -206,26 +206,38 @@ export function renderRoleModelsFile({
   return `${lines.join("\n")}\n`;
 }
 
-async function currentText(file: string): Promise<string | null> {
+/** A provider ID in the file can hold an account name, so only the owner may read it. */
+const FILE_MODE = 0o600;
+
+/** Whether the file holds `text` and has `FILE_MODE`. A file from an older version can have a wider mode. */
+async function isCurrent(file: string, text: string): Promise<boolean> {
+  let handle;
   try {
-    return await readFile(file, "utf8");
+    handle = await open(file, "r");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") return null;
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return false;
     throw error;
+  }
+  try {
+    return ((await handle.stat()).mode & 0o777) === FILE_MODE && (await handle.readFile("utf8")) === text;
+  } finally {
+    await handle.close();
   }
 }
 
 /**
- * Writes the file through a temporary file and a rename, so a reader never sees half of it.
- * Equal bytes are not written again. Callers serialize calls, so the last call's text stays.
+ * Writes the file through a temporary file with `FILE_MODE` and a rename, so a reader never sees
+ * half of it and the file keeps that mode. A file that already holds the text with that mode is not
+ * written again. Callers serialize calls, so the last call's text stays.
  */
 export async function writeRoleModelsFile({ paseoHome, text }: { paseoHome: string; text: string }): Promise<RoleModelsFile> {
   const target = roleModelsFilePath(paseoHome);
-  if ((await currentText(target)) !== text) {
+  if (!(await isCurrent(target, text))) {
     await mkdir(path.dirname(target), { recursive: true });
     const temporary = `${target}.${randomUUID()}.tmp`;
     try {
-      await writeFile(temporary, text);
+      // `wx` creates the file, so the mode applies.
+      await writeFile(temporary, text, { mode: FILE_MODE, flag: "wx" });
       await rename(temporary, target);
     } finally {
       await rm(temporary, { force: true });
