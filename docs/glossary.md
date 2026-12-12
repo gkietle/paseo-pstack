@@ -100,6 +100,8 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **`coordinatorLabels`.** The plugin setting that lists labels, each written `key=value`. An agent that carries one of them gets the coordinator line, even when it is a child.
 
+**`childMode`.** The plugin setting that picks the permission mode that the coordinator line asks for each child agent. `no-wider`, the default, asks for the coordinator's own mode for a child on the coordinator's provider. For a child on another provider, it asks for the highest mode whose `permissionTier` is no higher than the coordinator's own, or the provider's mode with the id `default`, else its first mode, when none fits. `full-access` asks for the mode that Paseo marks `isUnattended`.
+
 **`roleModels`.** The plugin setting that holds the models of the pstack roles the user changed. Each role maps to an ordered list of entries, and a panel maps to a list of seats. An entry is `inherit-parent`, a provider with a model and a thinking level, or a profile. The key `default` holds the default list. A role with no key keeps pstack's default. A role that breaks the rules in a hand-edited settings file is not used, with a warning. The settings screen refuses to save such a role.
 
 **Role models file.** `<paseo home>/plugin-data/paseo-pstack/role-models.md`. The hook writes it from `roleModels` and the host's providers and profiles before each coordinator line, and the line names it. It lists each role's seats, each seat's entries in the order to try them with a mark, the rules for falling back, the marker line and the report lines. It takes the place of the Cursor rule file `pstack-models.mdc`.

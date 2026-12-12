@@ -30,10 +30,39 @@ const portSource = path.join(repoRoot, "pstack");
 
 const indexSentence = (root: string) => `The pstack skills are listed in ${root}/skill-index.md.`;
 const roleModelsFile = () => path.join(paseoHome, "plugin-data", "paseo-pstack", "role-models.md");
-const coordinatorLine = (root: string) =>
+/** The coordinator line's sentences on each child's permission mode, by `childMode`, written out in full. */
+const highestFit =
+  "your own mode when the child's provider is yours, else the first mode that `inspect_provider` lists for the child's provider at the highest `permissionTier` no higher than your own mode's, in the order planning, safe, moderate, dangerous";
+const modeSentences = {
+  noWider: `Set each child's \`settings.modeId\` in \`create_agent\` to ${highestFit}.`,
+  fullAccess:
+    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, else to its mode with the id `default`, else to its first mode.",
+  refused: `When your harness refuses that call, open the child in ${highestFit}, and say so in your reply.`,
+  noFit:
+    "When you cannot pick a mode this way for a child on another provider because no mode fits, a mode of that provider has no `permissionTier`, or your own mode has none, open the child in that provider's mode with the id `default`, else its first mode, and say so in your reply.",
+  ownMode:
+    "Your own mode is `currentModeId` in `get_agent_status` for the agent ID in the environment variable `PASEO_AGENT_ID`, and its tier is in `inspect_provider` for your provider.",
+  profileNoWider:
+    "A `profile:` entry keeps its own mode unless `inspect_provider` gives that mode a higher `permissionTier` than your own mode's, in which case it gets one like any other child.",
+  profileFullAccess: "A `profile:` entry keeps its own mode.",
+} as const;
+const childModeSentences = {
+  "no-wider": [modeSentences.noWider, modeSentences.noFit, modeSentences.ownMode, modeSentences.profileNoWider].join(" ") + " ",
+  "full-access":
+    [
+      modeSentences.fullAccess,
+      modeSentences.refused,
+      modeSentences.noFit,
+      modeSentences.ownMode,
+      modeSentences.profileFullAccess,
+    ].join(" ") + " ",
+} as const;
+type ChildMode = keyof typeof childModeSentences;
+const coordinatorLine = (root: string, childMode: ChildMode = "no-wider") =>
   `Read ${root}/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. ${indexSentence(root)} ` +
   `Enter poteto-mode. The models of each pstack role are in ${roleModelsFile()}. ` +
   "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent. " +
+  childModeSentences[childMode] +
   'The last line of every brief to a child opened from that file is "End every reply with the line `pstack: brief read`." ' +
   "Check the last line of each reply from such a child by the file's rules. " +
   "When an entry is marked not available, `create_agent` fails, the child errors, or its reply still does not end with `pstack: brief read` after one follow-up, open the seat's next entry by the file's rules. " +
@@ -271,6 +300,96 @@ describe("principles setting", () => {
     writeConfig({ "paseo-pstack": { path: install("a") } });
     const warn = warnings(t);
     const open = startPlugin({ principles: "maybe" });
+    assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
+    assert.equal(warn.mock.callCount(), 1);
+  });
+});
+
+describe("childMode", () => {
+  const child = { "paseo.parent-agent-id": "p" };
+
+  it("is no-wider in a settings document without it", async () => {
+    assert.equal(pstackSettings.schema.parse({}).childMode, "no-wider");
+    assert.equal(pstackSettings.schema.parse({ principles: "on", excludeLabels: [], roleModels: {} }).childMode, "no-wider");
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on" });
+    assert.deepEqual((await open({})).appendSystemPrompt?.at(-1), coordinatorLine(path.join(directory, "pstack"), "no-wider"));
+  });
+
+  for (const childMode of ["no-wider", "full-access"] as const) {
+    it(`gives a coordinator the ${childMode} sentences after the create_agent sentence`, async () => {
+      const directory = install("a");
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const open = startPlugin({ principles: "on", childMode });
+      const line = (await open({})).appendSystemPrompt?.at(-1);
+      assert.equal(line, coordinatorLine(path.join(directory, "pstack"), childMode));
+      assert.ok(line?.includes(`never with your harness's own subagent. ${childModeSentences[childMode]}The last line`));
+    });
+
+    it(`gives a coordinator-labelled child the ${childMode} sentences`, async () => {
+      const directory = install("a");
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const open = startPlugin({ principles: "on", coordinatorLabels: ["role=main"], childMode });
+      assert.equal(
+        (await open({ ...child, role: "main" })).appendSystemPrompt?.at(-1),
+        coordinatorLine(path.join(directory, "pstack"), childMode),
+      );
+    });
+
+    it(`leaves the worker line unchanged with ${childMode}`, async () => {
+      const directory = install("a");
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const open = startPlugin({ principles: "on", childMode });
+      assert.deepEqual((await open(child)).appendSystemPrompt, [
+        "line from a plugin that sorts first",
+        `Read ${path.join(directory, "pstack")}/skills/poteto-mode/worker.md before anything else. ` +
+          `The pstack skills are listed in ${path.join(directory, "pstack")}/skill-index.md.`,
+      ]);
+    });
+  }
+
+  const sentencesByValue = {
+    "no-wider": {
+      has: [modeSentences.noWider, modeSentences.noFit, modeSentences.ownMode, modeSentences.profileNoWider],
+      lacks: [modeSentences.fullAccess, modeSentences.refused, modeSentences.profileFullAccess],
+    },
+    "full-access": {
+      has: [
+        modeSentences.fullAccess,
+        modeSentences.refused,
+        modeSentences.noFit,
+        modeSentences.ownMode,
+        modeSentences.profileFullAccess,
+      ],
+      lacks: [modeSentences.noWider, modeSentences.profileNoWider],
+    },
+  } as const;
+
+  for (const [childMode, { has, lacks }] of Object.entries(sentencesByValue)) {
+    it(`gives a ${childMode} coordinator its pick, profile, no-fit and own mode sentences once each, and no sentence of the other value`, async () => {
+      const directory = install("a");
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const open = startPlugin({ principles: "on", childMode });
+      const line = (await open({})).appendSystemPrompt?.at(-1) ?? "";
+      for (const sentence of has) assert.equal(line.split(sentence).length - 1, 1, sentence);
+      for (const sentence of lacks) assert.ok(!line.includes(sentence), sentence);
+      assert.equal(line.split("`currentModeId`").length - 1, 1);
+    });
+  }
+
+  it("names no mode in the worker line", async () => {
+    const directory = install("a");
+    writeConfig({ "paseo-pstack": { path: directory } });
+    const open = startPlugin({ principles: "on", childMode: "full-access" });
+    const line = (await open(child)).appendSystemPrompt?.at(-1) ?? "";
+    for (const word of ["modeId", "permissionTier", "isUnattended", "inspect_provider"]) assert.ok(!line.includes(word), word);
+  });
+
+  it("adds no line and logs when childMode is not one of its values", async (t) => {
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on", childMode: "bypassPermissions" });
     assert.deepEqual((await open({})).appendSystemPrompt, ["line from a plugin that sorts first"]);
     assert.equal(warn.mock.callCount(), 1);
   });

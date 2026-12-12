@@ -12,6 +12,8 @@ export const pstackSettings = defineSettings({
     coordinatorLabels: z.array(z.string()).default([]),
     // Kept as written. `loadRoleModels` judges it role by role, so one broken role cannot fail the document.
     roleModels: z.json().default({}),
+    // The permission mode the coordinator line asks for each child agent.
+    childMode: z.enum(["no-wider", "full-access"]).default("no-wider"),
   }),
 });
 
