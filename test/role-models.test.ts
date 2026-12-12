@@ -172,6 +172,19 @@ describe("the roleModels document: the new shapes", () => {
   });
 });
 
+describe("gpt-6.3-astra, Codex's default model on 2026-12-12", () => {
+  const astra = { provider: "codex", model: "gpt-6.3-astra", thinking: "high" };
+
+  it("is in the family table as gpt", () => {
+    assert.deepEqual(familyOf("gpt-6.3-astra"), { kind: "known", family: "gpt" });
+  });
+
+  it("loads in the judge pool and the reviewers with no warning", () => {
+    const values = { "arena cross-judge pool": [astra, opus], "interrogate reviewers": [astra, opus, gemini] };
+    assert.deepEqual(loadRoleModels(values).warnings, []);
+  });
+});
+
 describe("model IDs missing from the family table", () => {
   it("get the family before the first hyphen, or the whole ID", () => {
     assert.deepEqual(familyOf("claude-opus-5-5"), { kind: "known", family: "claude" });
