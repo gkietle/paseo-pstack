@@ -161,8 +161,9 @@ class DocLinks(unittest.TestCase):
                     "README.md": "1. ```markdown\n   [a](gone.md)\n   ```\n[b](bad.md)\n"
                     "> - ~~~\n>   [c](gone.md)\n>   ~~~\n[d](bad.md)\n"
                     # In a fence outside a quote, a fence line in a quote is
-                    # text, so it does not close the fence.
-                    "````markdown\n> ```\n[e](gone.md)\n````\n[f](bad.md)\n",
+                    # text, so it does not close the fence, even at the
+                    # fence's own length.
+                    "````markdown\n> ````\n[e](gone.md)\n````\n[f](bad.md)\n",
                 }
             ),
             fails(
