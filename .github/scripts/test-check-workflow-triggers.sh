@@ -89,6 +89,13 @@ for name in .extra.yml extra.yml; do
 $reason" "$d"
 done
 
+# A NUL byte makes grep take the file as binary. Without -a, grep prints no
+# line for a match and still exits 0.
+d=$(folder binary a.yml "on:")
+printf '  %s:\n# \0\n' "$t" >>"$d/a.yml"
+expect "a match in a file with a NUL byte fails" 1 "FAIL $d/a.yml:2: $t
+$reason" "$d"
+
 # A file that grep cannot read fails the check. Root reads any file, so the
 # case is skipped when it runs as root.
 d=$(folder unreadable a.yml "$clean")
