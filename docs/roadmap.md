@@ -167,6 +167,7 @@ The default `roleModels` name no Codex model, so a run on the defaults opens no 
 | A panel's fallback skips a family that another seat holds | Rules 2 and 3 keep a fallback from undoing the two families | In a panel with a failing seat, the seat opens its first entry whose family no other seat holds, and the reply names the skipped entries with `family used`. |
 | The marker line catches a child that finishes without reading its brief | The check is an instruction, and no run has shown a child that ends a turn without error and without the marker | A brief to a child opened from a role ends with the marker line. A reply with no marker gets the follow-up once, and a second miss falls back. A reply with the marker keeps the child. |
 | The cross-judge pool skips the coordinator's vendor on a fallback | Rule 5 | `arena`'s judge opens on the first pool entry of another vendor. With every such entry unavailable, the reply ends with the `Family check` line that says no judge ran. |
+| The web app picker adds a model, a profile and `inherit-parent` | The [web app run](#proven-in-p3-in-the-web-app) used the **Add** picker, but its record does not name the three kinds of entry | In the web app, the **Add** picker adds a model, a profile and `inherit-parent` to a role, and a save keeps all three. |
 | The Role models section's picker and cards render in the desktop app | The [web app run](#proven-in-p3-in-the-web-app) did not use the desktop app | In the desktop app, the picker opens on a wide and a compact window, adds a model, a profile and `inherit-parent`, up and down move an entry, a struck row shows its reason, and a mark shows a warning that does not stop a save. |
 | The Role models section in the desktop app | P2's checks and the run above used only the web app | In the desktop app, the section saves a change, refuses a one-family panel and shows an unknown-ID warning. |
 
@@ -191,4 +192,4 @@ This ran on 2026-12-08 in the web app, with the plugin at `7a9ef90`.
 
 | Check | Why it matters | Passes when |
 |---|---|---|
-| The warning for a bad entry written by hand | The run on 2026-12-08 did not write one | In the web app, a `coordinatorLabels` entry that is not `key=value`, written in the settings file, shows its warning on the settings screen. |
+| The warning for a bad entry written by hand | The run on 2026-12-08 did not establish it | In the web app, a `coordinatorLabels` entry that is not `key=value`, written in the settings file, shows its warning on the settings screen. |
