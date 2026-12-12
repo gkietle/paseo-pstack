@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -666,11 +667,11 @@ class SymlinkTest(SyncTest):
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
 
 
-def crash_after(owner: str, method: str, call: int) -> str:
-    """Python that runs the tool and ends the process at once, as a kill
-    would, right after the given call of owner.method, where owner is Path or
-    os. When the tool stops calling it, the process exits on its own and the
-    test fails."""
+def crash_after(owner: str, method: str, call: int, then: str = "os._exit(9)") -> str:
+    """Python that runs the tool and runs then right after the given call of
+    owner.method, where owner is Path or os. By default then ends the process
+    at once, as a kill would. When the tool stops calling owner.method, the
+    process exits on its own and the test fails."""
     return f"""
 import os, sys
 from pathlib import Path
@@ -682,7 +683,7 @@ def stop_after(*args, **kwargs):
     result = real(*args, **kwargs)
     calls.append(args)
     if len(calls) == {call}:
-        os._exit(9)
+        {then}
     return result
 setattr({owner}, {method!r}, stop_after)
 sys.exit(pstack_sync.main(sys.argv[1:]))
@@ -765,7 +766,7 @@ class WriteTest(SyncTest):
                 self.assertEqual(code, 0, out)
                 self.assertEqual(tool.read_pin(self.fx.root), self.newer)
                 self.assertEqual(sorted(os.listdir(self.fx.root)),
-                                 ["pstack", "pstack.pin", "sync"])
+                                 [tool.LOCK_FILE, "pstack", "pstack.pin", "sync"])
                 self.assertEqual(self.fx.port("").stat().st_mode & 0o777, 0o755)
 
     def run_killed_after(self, owner: str, method: str, call: int) -> subprocess.CompletedProcess:
@@ -790,16 +791,51 @@ class WriteTest(SyncTest):
                 if p.read_text().endswith("An edit of the adapter.\n")]
         self.assertNotEqual(kept, [], out)
 
+    def test_a_second_run_fails_while_the_first_one_runs(self) -> None:
+        paused, go = self.base / "paused", self.base / "go"
+        # Run A stops after it moved pstack/ aside, until the test lets it go.
+        wait = (f"Path({str(paused)!r}).touch()\n"
+                f"        while not Path({str(go)!r}).exists(): __import__('time').sleep(0.05)")
+        first = subprocess.Popen(
+            [sys.executable, "-c", crash_after("Path", "rename", 1, wait), "--root",
+             str(self.fx.root), "--upstream", self.fx.url, "bump", self.newer],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.addCleanup(first.kill)
+        while not paused.exists():
+            if first.poll() is not None:
+                self.fail(first.communicate()[1])
+            time.sleep(0.05)
+        for command in (["build"], ["bump", self.fx.first]):
+            self.assertEqual(self.fx.run(*command),
+                             (4, "error: another build or bump is running in this checkout\n"))
+        go.touch()
+        out, err = first.communicate(timeout=60)
+        self.assertEqual(first.returncode, 0, err)
+        self.assertEqual(tool.read_pin(self.fx.root), self.newer)
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
+
     def test_names_the_tool_did_not_make_are_left_alone(self) -> None:
         mine = self.fx.root / ".pstack-sync-backup"
         mine.mkdir()
         (mine / "manual").write_text("mine\n")
+        # A stage whose marker write was cut short: the next run does not
+        # know it, so it leaves it and the ports in it alone.
+        cut = self.fx.root / ".pstack-sync-cut"
+        shutil.copytree(self.fx.port(""), cut / "old")
+        shutil.copytree(self.fx.port(""), cut / "pstack")
+        (cut / tool.STAGE_MARKER).write_bytes(tool.STAGE_MARKER_TEXT[:10])
+        left = tool.read_tree(cut)
         (self.fx.root / ".pstack-sync-note").write_text("mine too\n")
         self.build()
         code, out = self.fx.run("bump", self.newer)
         self.assertEqual(code, 0, out)
         self.assertEqual((mine / "manual").read_text(), "mine\n")
         self.assertEqual((self.fx.root / ".pstack-sync-note").read_text(), "mine too\n")
+        self.assertEqual(tool.read_tree(cut), left)
+        code, out = self.fx.run("check")
+        self.assertEqual(code, 0, out)
 
     def test_an_adapter_edit_made_during_a_build_is_kept(self) -> None:
         adapter = self.fx.port(tool.ADAPTER)

@@ -1,2 +1,5 @@
 node_modules/
 __pycache__/
+# Left by sync/pstack_sync.py: its lock file, and a stage folder of a run that stopped.
+/.pstack-sync.lock
+/.pstack-sync-*

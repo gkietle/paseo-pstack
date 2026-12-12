@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fcntl
 import json
 import os
 import posixpath
@@ -48,6 +49,9 @@ PIN_FILE = "pstack.pin"
 STAGE_PREFIX = ".pstack-sync-"
 STAGE_MARKER = "stage"
 STAGE_MARKER_TEXT = b"a stage folder of sync/pstack_sync.py\n"
+# build and bump hold a lock on this file for their whole run, so a stage
+# folder is never in use by a run while another run removes it.
+LOCK_FILE = ".pstack-sync.lock"
 RULES_FILE = "sync/rules.toml"
 # The Paseo adapter is the one file in pstack/ that a person writes.
 ADAPTER = "docs/harness/paseo.md"
@@ -950,7 +954,26 @@ def built_port(root: Path, upstream_url: str, work: Path, pin: str | None = None
     return build(upstream.tree(pin), rules, adapter)
 
 
+@contextlib.contextmanager
+def one_run(root: Path):
+    """Hold the lock on LOCK_FILE, or fail at once when another run holds it."""
+    fd = os.open(root / LOCK_FILE, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SyncError("another build or bump is running in this checkout") from None
+        yield
+    finally:
+        os.close(fd)
+
+
 def cmd_build(root: Path, url: str) -> int:
+    with one_run(root):
+        return locked_build(root, url)
+
+
+def locked_build(root: Path, url: str) -> int:
     recover(root)
     with tempfile.TemporaryDirectory() as work:
         port = built_port(root, url, Path(work))
@@ -984,6 +1007,11 @@ def cmd_lint(root: Path) -> int:
 
 
 def cmd_bump(root: Path, url: str, target: str) -> int:
+    with one_run(root):
+        return locked_bump(root, url, target)
+
+
+def locked_bump(root: Path, url: str, target: str) -> int:
     # Every check runs before the first write, so a bump that fails leaves
     # pstack/ and the pin file as they were.
     if target != "latest":
