@@ -122,7 +122,8 @@ class StdlibImports(unittest.TestCase):
             for name, text in {
                 "top.py": "import helper\nimport pkg\nimport deep_helper\nimport data\n",
                 "helper.py": "X = 1\n",
-                "pkg/__init__.py": "",
+                # A package initializer is read like any other file.
+                "pkg/__init__.py": "import yaml\n",
                 # A folder without __init__.py is not a package folder.
                 "data/table.json": "{}\n",
                 # A sibling is in the same folder as the importing file.
@@ -135,11 +136,13 @@ class StdlibImports(unittest.TestCase):
             found = foreign_imports(Path(tmp), "lib")
         version = sys.version.split()[0]
         deep, top = Path("lib", "a", "b", "deep.py"), Path("lib", "top.py")
+        init = Path("lib", "pkg", "__init__.py")
         self.assertEqual(
             found,
             [
                 f"{deep}:2: helper is not in the standard library of Python {version}",
                 f"{deep}:3: requests is not in the standard library of Python {version}",
+                f"{init}:1: yaml is not in the standard library of Python {version}",
                 f"{top}:3: deep_helper is not in the standard library of Python {version}",
                 f"{top}:4: data is not in the standard library of Python {version}",
             ],
