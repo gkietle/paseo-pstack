@@ -319,7 +319,7 @@ function RoleCard({ ctx, view, hasDefault }: { ctx: CardContext; view: RoleView;
       : [
           "Then the default list",
           ...(panel ? ["Each seat then tries these, and skips a family that another seat uses."] : []),
-          ...(role === POOL_ROLE ? ["Entries of the coordinator's vendor are skipped."] : []),
+          ...(role === POOL_ROLE ? ["Entries of the coordinator's vendor are skipped. Fable counts as Claude."] : []),
         ];
 
   return (
