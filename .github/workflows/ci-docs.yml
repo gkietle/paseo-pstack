@@ -3,7 +3,9 @@
 # generated HTML check and runs it. The check reruns the diagram generators
 # in a copy of the checkout, and fails when the HTML they write differs from
 # the committed HTML or they add, change or delete any other file. Last, it
-# fails when an icon or logo has no row in docs/assets/NOTICE.md. Python runs
+# fails when an icon or logo has no row in docs/assets/NOTICE.md, and when a
+# relative link in the docs points at no tracked file or at lines that file
+# does not have. Python runs
 # with -E -S: no PYTHON* variables and no site-packages, so a module that is
 # not in the standard library cannot load. Not -I, which also drops the
 # script's folder from sys.path, so the generators could not import
@@ -37,7 +39,9 @@ jobs:
         run: .github/scripts/test-check-generated-html.sh
       - name: Generated HTML matches the generators, and a second run changes nothing
         run: .github/scripts/check-generated-html.sh
-      - name: NOTICE row check tests
+      - name: NOTICE row check and doc link check tests
         run: python3 -E -S -m unittest discover -s .github/scripts -v
       - name: Every icon and logo has a row in docs/assets/NOTICE.md
         run: python3 -E -S .github/scripts/check-asset-notice.py
+      - name: Every relative link in the docs points at a tracked file and at lines it has
+        run: python3 -E -S .github/scripts/check-doc-links.py

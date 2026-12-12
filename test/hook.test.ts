@@ -911,6 +911,46 @@ describe("availability marks in the role models file", () => {
   });
 });
 
+/** The fenced blocks after the first line that starts with `from`, up to the next heading. */
+function blocksAfter(text: string, from: string): { info: string; body: string }[] {
+  const lines = text.split("\n");
+  const start = lines.findIndex((line) => line.startsWith(from));
+  assert.ok(start >= 0, `no line starts with ${from}`);
+  const blocks: { info: string; body: string }[] = [];
+  let block: { info: string; lines: string[] } | undefined;
+  for (const line of lines.slice(start + 1)) {
+    if (block === undefined) {
+      if (line.startsWith("#")) break;
+      if (line.startsWith("```")) block = { info: line.slice(3), lines: [] };
+    } else if (line === "```") {
+      blocks.push({ info: block.info, body: block.lines.join("\n") });
+      block = undefined;
+    } else block.lines.push(line);
+  }
+  return blocks;
+}
+
+describe("the role models example in docs/architecture.md", () => {
+  it("is the interrogate reviewers section that the hook writes for the roleModels example", async () => {
+    const doc = readFileSync(path.join(repoRoot, "docs", "architecture.md"), "utf8");
+    const settings = blocksAfter(doc, "### Setting values").find(({ info, body }) => info === "json" && body.includes('"roleModels"'));
+    const shown = blocksAfter(doc, "**The role models file.**").find(({ info }) => info === "text");
+    assert.ok(settings && shown, "docs/architecture.md lacks the roleModels example or the role models file block");
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    // As in the doc, `claude-alt` is not installed and Antigravity is disabled.
+    const paseo = fakePaseo({ entries: withProvider("antigravity", { enabled: false }) });
+    await startPlugin(JSON.parse(settings.body).values, undefined, paseo)({});
+    // The section runs from its heading to the next heading, without the blank lines before it.
+    const lines = readFileSync(roleModelsFile(), "utf8").split("\n");
+    const start = lines.indexOf("### interrogate reviewers");
+    assert.ok(start >= 0, "the role models file has no interrogate reviewers section");
+    const end = lines.findIndex((line, index) => index > start && line.startsWith("#"));
+    const section = lines.slice(start, end === -1 ? undefined : end);
+    while (section.at(-1) === "") section.pop();
+    assert.equal(section.join("\n"), shown.body);
+  });
+});
+
 // A hand-edited `roleModels` that breaks its contract costs only the broken part.
 describe("a hand-edited roleModels that breaks its contract", () => {
   const readFile = () => readFileSync(roleModelsFile(), "utf8");
