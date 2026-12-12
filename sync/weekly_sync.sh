@@ -21,8 +21,9 @@ if [[ -n "$(git status --porcelain)" ]]; then
   exit 4
 fi
 
-# A PR that GITHUB_TOKEN opens starts no pull_request run, so the sync
-# dispatches every CI workflow on its branch. ci-workflows fails a workflow
+# The pull_request runs of a PR that GITHUB_TOKEN opens wait until someone with
+# write access approves them, so the sync dispatches every CI workflow on its
+# branch. ci-workflows fails a workflow
 # that triggers on pull_request and is left out of this list, and a workflow in
 # this list that has no workflow_dispatch trigger.
 workflows=(.github/workflows/ci-*.yml)
@@ -37,12 +38,23 @@ if [[ "$old" == "$new" ]]; then
 fi
 
 branch="sync/pstack-${new:0:12}"
-if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
-  echo "branch $branch already exists on origin; its PR covers $new"
-  git checkout --quiet -- pstack.pin pstack
-  git clean --quiet -fd pstack
-  exit 0
-fi
+listed=0
+git ls-remote --exit-code --heads origin "$branch" >/dev/null || listed=$?
+case $listed in
+  0)
+    echo "branch $branch already exists on origin; its PR covers $new"
+    git checkout --quiet -- pstack.pin pstack
+    git clean --quiet -fd pstack
+    exit 0
+    ;;
+  2) ;; # no branch of that name on origin
+  *)
+    echo "error: could not list branches on origin (git ls-remote exit $listed)" >&2
+    git checkout --quiet -- pstack.pin pstack
+    git clean --quiet -fd pstack
+    exit 4
+    ;;
+esac
 
 git switch --quiet -c "$branch"
 git add pstack.pin pstack

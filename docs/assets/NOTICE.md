@@ -2,7 +2,7 @@
 
 The diagram generators read these files and inline them into the generated HTML, and so into the PNG files. Each file is unchanged from its package.
 
-A file in a subfolder gets its own row, with the subfolder in the `Folder` cell, such as `icons/vendor/`. A row for `icons/` covers only the files directly in `icons/`.
+A file in a subfolder gets its own row, with the subfolder in the `Folder` cell, such as `icons/vendor/`. A row for `icons/` covers only the files directly in `icons/`. Put a third-party file under `icons/` or `logos/`, since CI accepts only this file, `.gitignore`, and the diagrams' `.py`, `.html` and `.png` files directly in `docs/assets/`.
 
 | Folder | Files | Source | Version | License |
 |---|---|---|---|---|
