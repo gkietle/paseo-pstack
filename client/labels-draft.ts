@@ -3,16 +3,21 @@ import { loadCoordinatorLabels, type PstackSettings } from "../shared/settings.t
 /** The two settings that hold a list of labels, each with its own field on the screen. */
 export type LabelField = "excludeLabels" | "coordinatorLabels";
 
-/** The text in a label list field, and the saved entries it was opened from. */
+/**
+ * The text in a label list field, the saved entries it was opened from, and whether the user typed
+ * in it since then. Text the screen puts in the field is not an edit.
+ */
 export interface LabelsDraft {
   text: string;
   base: readonly string[];
+  edited: boolean;
 }
 
 export type LabelsSave =
   | { kind: "conflict"; message: string }
   | { kind: "invalid"; message: string }
-  | { kind: "save"; values: PstackSettings };
+  /** `draft` is what the field shows once the save succeeds. */
+  | { kind: "save"; values: PstackSettings; draft: LabelsDraft };
 
 export const LABELS_CONFLICT: Readonly<Record<LabelField, string>> = {
   excludeLabels: "The excluded label keys changed on another client. Reload before saving again.",
@@ -29,17 +34,24 @@ export function formatLabelKeys(keys: readonly string[]): string {
 }
 
 export function openDraft(saved: readonly string[]): LabelsDraft {
-  return { text: formatLabelKeys(saved), base: [...saved] };
+  return { text: formatLabelKeys(saved), base: [...saved], edited: false };
+}
+
+/** The user typed `text` in the field. */
+export function changeText(draft: LabelsDraft, text: string): LabelsDraft {
+  return { ...draft, text, edited: true };
 }
 
 function sameKeys(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
-/** An unedited draft follows the saved entries; an edited one keeps the user's text. */
+/**
+ * An unedited draft follows the saved entries. A draft the user typed in keeps its text, also when
+ * the user typed it back to the text it opened with.
+ */
 export function followSaved(draft: LabelsDraft, saved: readonly string[]): LabelsDraft {
-  if (sameKeys(draft.base, saved)) return draft;
-  if (draft.text !== formatLabelKeys(draft.base)) return draft;
+  if (draft.edited || sameKeys(draft.base, saved)) return draft;
   return openDraft(saved);
 }
 
@@ -55,5 +67,10 @@ export function planLabelsSave(field: LabelField, draft: LabelsDraft, saved: Pst
     const { warnings } = loadCoordinatorLabels(entries);
     if (warnings.length > 0) return { kind: "invalid", message: warnings.join("\n") };
   }
-  return { kind: "save", values: { ...saved, [field]: entries } };
+  return { kind: "save", values: { ...saved, [field]: entries }, draft: openDraft(entries) };
+}
+
+/** Reload drops the user's text and shows the saved entries. */
+export function reloadDraft(field: LabelField, saved: PstackSettings): LabelsDraft {
+  return openDraft(saved[field]);
 }
