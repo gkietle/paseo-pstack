@@ -23,7 +23,7 @@ Change the settings in the app under Settings, Plugins, paseo-pstack. On a machi
 | `principles` | `"off"` | `"on"` adds the coordinator or worker line to each agent that opens. |
 | `excludeLabels` | `[]` | An agent with a label whose key is in this list gets no line. |
 | `coordinatorLabels` | `[]` | A child agent with a listed `key=value` label gets the coordinator line, not the worker line. |
-| `childMode` | `"no-wider"` | The permission mode the coordinator line asks for each child agent. `"no-wider"` asks for the highest mode no wider than the coordinator's own, or the provider's lowest mode when none fits. `"full-access"` asks for the mode that runs without permission prompts, where the provider has one. |
+| `childMode` | `"no-wider"` | The permission mode the coordinator line asks for each child agent. `"no-wider"` asks for the coordinator's own mode for a child on its provider, else the highest mode no wider than the coordinator's own, or the provider's default mode when none fits. `"full-access"` asks for the mode that runs without permission prompts, where the provider has one. |
 | `roleModels` | `{}` | The models of the roles you change. Each entry is `<provider>/<model> <thinking>` or `inherit-parent`. A role you leave out keeps pstack's default. A panel role needs at least two entries from two model families. |
 
 ## Limits
