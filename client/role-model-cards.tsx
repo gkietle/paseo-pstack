@@ -256,6 +256,9 @@ function DefaultListCard({ ctx, entries }: { ctx: CardContext; entries: EntryLis
   );
 }
 
+// Rule 5 skips the pool's own entries too, so the card's hint says it, not the tail's caption.
+const POOL_VENDOR_HINT = "Entries of the coordinator's vendor are skipped. Fable counts as Claude.";
+
 /** The hint under a role's name: where its entries come from. */
 function sourceHint(view: RoleView, hasDefault: boolean): string {
   switch (view.source) {
@@ -319,12 +322,11 @@ function RoleCard({ ctx, view, hasDefault }: { ctx: CardContext; view: RoleView;
       : [
           "Then the default list",
           ...(panel ? ["Each seat then tries these, and skips a family that another seat uses."] : []),
-          ...(role === POOL_ROLE ? ["Entries of the coordinator's vendor are skipped."] : []),
         ];
 
   return (
     <SettingsCard>
-      <SettingsRow label={role} hint={sourceHint(view, hasDefault)}>
+      <SettingsRow label={role} hint={role === POOL_ROLE ? `${sourceHint(view, hasDefault)} ${POOL_VENDOR_HINT}` : sourceHint(view, hasDefault)}>
         {headerAction}
       </SettingsRow>
       <View>

@@ -2,7 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { checkRoleModels, loadRoleModels, resolveRolePlans, type HostProfile, type RolePlan } from "../shared/role-models.ts";
 import { pstackSettings } from "../shared/settings.ts";
-import { INHERIT, claude, fable, gemini, gpt, opus, opusXhigh, planOf, roleModelsOf, seatText, seatsOf, sonnet } from "./role-models-helpers.ts";
+import { INHERIT, claude, fable, gemini, gpt, opus, opusXhigh, planOf, roleModelsOf, seatText, seatsOf, sonnet, stepsOf } from "./role-models-helpers.ts";
 
 const POOL = "arena cross-judge pool";
 // `claude-alt` names a profile here, a made-up one with no model.
@@ -179,6 +179,34 @@ describe("W3: inherit-parent stays out of the judge pool's tail", () => {
     const plans = resolve({ default: [INHERIT], "bug-fix": [opus], "arena runners": [INHERIT, gemini] });
     assert.deepEqual(orderOf(plans, "bug-fix"), [[`${OPUS} [setting]`, `${INHERIT} [default list]`]]);
     assert.deepEqual(orderOf(plans, "arena runners")[0], [`${INHERIT} [setting]`]);
+  });
+});
+
+// Rule 5 skips each pool entry of the coordinator's vendor, and Fable counts as vendor `claude`
+// (arena line 30). The coordinator applies the rule; these tests check the vendors it reads.
+describe("rule 5: a coordinator on claude-opus-5-5, with Codex and Antigravity out", () => {
+  const pool = [{ ...gpt, model: "gpt-6.3-astra" }, gemini, fable];
+  const [seat] = seatsOf(planOf(resolve({ [POOL]: pool }), POOL));
+  const steps = seat ? stepsOf(seat) : [];
+
+  it("resolves the pool to its three entries, in order", () => {
+    assert.deepEqual(orderOf(resolve({ [POOL]: pool }), POOL), [["codex/gpt-6.3-astra high [setting]", `${GEMINI} [setting]`, `${FABLE} [setting]`]]);
+  });
+
+  it("gives Fable its own family but the vendor claude", () => {
+    assert.deepEqual(
+      steps.map(({ family }) => family),
+      [
+        { kind: "known", family: "gpt", vendor: "gpt" },
+        { kind: "known", family: "gemini", vendor: "gemini" },
+        { kind: "known", family: "claude-fable", vendor: "claude" },
+      ],
+    );
+  });
+
+  it("leaves the coordinator only the first two entries, so no judge opens once both are out", () => {
+    const judges = steps.filter(({ family }) => family.kind === "known" && family.vendor !== "claude");
+    assert.deepEqual(judges, steps.slice(0, 2));
   });
 });
 
