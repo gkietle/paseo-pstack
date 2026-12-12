@@ -536,11 +536,11 @@ function ownTargets(roles: RoleModels, role: Role): readonly Target[] {
 export function roleModelWarnings(roles: RoleModels): string[] {
   const warnings: string[] = [];
   const unknownModels = (label: string, targets: readonly Target[]) => {
-    for (const target of targets) {
-      if (target.kind !== "model") continue;
-      const lookup = familyOf(target.model);
+    const models = new Set(targets.flatMap((target) => (target.kind === "model" ? [target.model] : [])));
+    for (const model of models) {
+      const lookup = familyOf(model);
       if (lookup.kind === "unknown") {
-        warnings.push(`roleModels "${label}": model "${target.model}" is not in the family table, so its family is "${lookup.family}"`);
+        warnings.push(`roleModels "${label}": model "${model}" is not in the family table, so its family is "${lookup.family}"`);
       }
     }
   };

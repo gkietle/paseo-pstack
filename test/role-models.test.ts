@@ -189,6 +189,13 @@ describe("model IDs missing from the family table", () => {
     ]);
   });
 
+  it("warn once per role and model, even when two seats hold the same model", () => {
+    const values = { "arena runners": [opus, mistral, mistral] };
+    assert.deepEqual(roleModelWarnings(roleModelsOf(values)), [
+      'roleModels "arena runners": model "mistral-large-3" is not in the family table, so its family is "mistral"',
+    ]);
+  });
+
   it("warn in a single-seat role too", () => {
     assert.deepEqual(roleModelWarnings(roleModelsOf({ "bug-fix": [claude("claude-opus-6")] })), [
       'roleModels "bug-fix": model "claude-opus-6" is not in the family table, so its family is "claude"',
