@@ -126,6 +126,13 @@ d=$(repo new-html "$gen"$'\n''(here / "b.html").write_text("<p>b</p>\n")')
 expect "an HTML file that a generator writes and that was not there fails" 1 "FAIL docs/assets/b.html: a generator writes it, but it was not there (first run)
 $hint" "$d"
 
+# Line endings count even where .gitattributes tells git to convert them.
+d=$(repo eol 'from pathlib import Path
+(Path(__file__).resolve().parent / "a.html").write_bytes(b"<p>a</p>\r\n")' \
+  .gitattributes 'docs/assets/*.html text eol=lf')
+expect "HTML that differs only in line endings fails" 1 "FAIL docs/assets/a.html: differs from what its generator writes (first run)
+$hint" "$d"
+
 # The files a generator adds count even where .gitignore ignores them.
 d=$(repo ignored "$gen"$'\n''(here / "b.html").write_text("<p>b</p>\n")'$'\n''(here.parent / "extra.html").write_text("<p>extra</p>\n")' \
   .gitignore $'docs/assets/b.html\ndocs/extra.html')

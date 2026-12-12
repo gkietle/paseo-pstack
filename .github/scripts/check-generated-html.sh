@@ -26,6 +26,10 @@ unset $(git rev-parse --local-env-vars)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 cd "$work/copy"
 git init --quiet --initial-branch=main
+# .git/info/attributes wins over .gitattributes, so git compares the bytes
+# on disk, with no line-ending conversion or filter.
+mkdir -p .git/info
+echo '* -text -eol -crlf -filter -ident -working-tree-encoding' >.git/info/attributes
 git update-index --add -z --stdin <"$work/files"
 base=$(git write-tree)
 
