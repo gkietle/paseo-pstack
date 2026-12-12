@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Fails when the HTML files under docs/assets/ are not what the generators
 # docs/assets/gen_*.py write, when a second run of the generators changes
-# them, or when a run adds, changes or deletes any other file. It never
-# writes the checkout it runs in. It copies the tracked files and the
-# untracked files that .gitignore does not ignore into a scratch folder
-# with its own git index, and works there. Each run deletes every HTML file
-# under docs/assets/ in the copy first, so a file that no generator writes
-# is missing after it.
+# them, or when a run adds, changes or deletes any other file, ignored or
+# not. It never writes the checkout it runs in. It copies the tracked files
+# and the untracked files that .gitignore does not ignore into a scratch
+# folder with its own git index, and works there. Each run deletes every
+# HTML file under docs/assets/ in the copy first, so a file that no
+# generator writes is missing after it.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 work=$(mktemp -d)
@@ -34,10 +34,12 @@ base=$(git write-tree)
 run() {
   find docs/assets -name '*.html' ! -type d -delete
   local g out
+  # With -B, Python writes no __pycache__, so each new file that git add
+  # --force finds came from a generator, even one that .gitignore ignores.
   for g in docs/assets/gen_*.py; do
-    python3 -E -S "$g" || { echo "FAIL $g: exit $? ($1 run)"; exit 1; }
+    python3 -E -S -B "$g" || { echo "FAIL $g: exit $? ($1 run)"; exit 1; }
   done
-  git add --all
+  git add --all --force
   out=$(
     git diff-index -z --cached --name-status --no-renames "$base" |
       while IFS= read -r -d '' status && IFS= read -r -d '' path; do

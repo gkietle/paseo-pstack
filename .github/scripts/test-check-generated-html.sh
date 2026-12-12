@@ -77,6 +77,14 @@ expect() {
 d=$(repo clean "$gen")
 expect "the clean case passes" 0 "$ok" "$d"
 
+# Python must not leave __pycache__ beside the module, as the generators
+# here import diagram_style.
+d=$(repo import 'from pathlib import Path
+from style_a import A
+(Path(__file__).resolve().parent / "a.html").write_text(A)' \
+  docs/assets/style_a.py 'A = "<p>a</p>\n"' .gitignore '__pycache__/')
+expect "a generator that imports a module beside it passes" 0 "$ok" "$d"
+
 d=$(repo edits "$gen")
 printf 'hand edit\n' >"$d/docs/assets/a.html"
 printf '<p>untracked</p>\n' >"$d/docs/assets/b.html"
@@ -101,18 +109,28 @@ d=$(repo failing 'from pathlib import Path
 raise SystemExit(3)')
 expect "a failing generator leaves the tree as it was" 1 "FAIL docs/assets/gen_a.py: exit 3 (first run)" "$d"
 
-# The generator leaves an ignored file on its first run, and writes other
-# HTML when it finds that file.
-d=$(repo second-run 'from pathlib import Path
+# The generator leaves a mark outside the repository on its first run, and
+# writes other HTML when it finds the mark.
+export SECOND_RUN_MARK=$tmp/second-run-mark
+d=$(repo second-run 'import os
+from pathlib import Path
 here = Path(__file__).resolve().parent
-first = not (here / "ran").exists()
-(here / "ran").touch()
-(here / "a.html").write_text("<p>a</p>\n" if first else "<p>again</p>\n")' .gitignore ran)
+mark = Path(os.environ["SECOND_RUN_MARK"])
+first = not mark.exists()
+mark.touch()
+(here / "a.html").write_text("<p>a</p>\n" if first else "<p>again</p>\n")')
 expect "a generator that writes other HTML on its second run fails" 1 "FAIL docs/assets/a.html: differs from what its generator writes (second run)
 $hint" "$d"
 
 d=$(repo new-html "$gen"$'\n''(here / "b.html").write_text("<p>b</p>\n")')
 expect "an HTML file that a generator writes and that was not there fails" 1 "FAIL docs/assets/b.html: a generator writes it, but it was not there (first run)
+$hint" "$d"
+
+# The files a generator adds count even where .gitignore ignores them.
+d=$(repo ignored "$gen"$'\n''(here / "b.html").write_text("<p>b</p>\n")'$'\n''(here.parent / "extra.html").write_text("<p>extra</p>\n")' \
+  .gitignore $'docs/assets/b.html\ndocs/extra.html')
+expect "files that a generator adds and .gitignore ignores fail" 1 "FAIL docs/assets/b.html: a generator writes it, but it was not there (first run)
+FAIL docs/extra.html: a generator added it (first run)
 $hint" "$d"
 
 d=$(repo subfolder "$gen" docs/assets/sub/x.html '<p>x</p>')
