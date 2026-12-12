@@ -1,6 +1,7 @@
 """Fails when a file in docs/assets/icons/ or docs/assets/logos/, at any depth,
 has no row in docs/assets/NOTICE.md with its source, version and license.
-Files whose name starts with a dot are skipped.
+Files whose name starts with a dot are skipped. A symlink to a folder fails,
+since the check does not follow it. A symlink to a file is checked as a file.
 
 A row covers a file when its Folder cell is the file's folder relative to
 docs/assets/, such as icons/ or icons/vendor/, its Files cell names the file
@@ -51,6 +52,12 @@ def problems(root: Path) -> list[str]:
     found = []
     for folder in FOLDERS:
         for path in sorted((assets / folder).rglob("*")):
+            if path.is_symlink() and path.is_dir():
+                found.append(
+                    f"FAIL {path.relative_to(root).as_posix()}: a symlink to a"
+                    " folder; copy its files in instead"
+                )
+                continue
             if path.name.startswith(".") or not path.is_file():
                 continue
             names = {path.name, path.stem}
