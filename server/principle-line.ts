@@ -62,15 +62,34 @@ export type LineInput =
   | { role: "worker"; root: PortRoot }
   | { role: "coordinator"; root: PortRoot; roleModelsFile: RoleModelsFile; childMode: PstackSettings["childMode"] };
 
+/** The highest mode no wider than the coordinator's own, so the child can edit when the coordinator can. */
 const NO_WIDER_MODE =
-  "a mode from `inspect_provider` whose `permissionTier` is no higher than your own mode's, in the order planning, safe, moderate, dangerous";
+  "the first mode that `inspect_provider` lists for the child's provider at the highest `permissionTier` no higher than your own mode's, in the order planning, safe, moderate, dangerous";
 
-/** The coordinator line's sentences on the permission mode of each child, by `childMode`. */
+/** What to do when the tiers cannot rank the modes, so every coordinator still opens the child. */
+const NO_FIT =
+  "When you cannot pick a mode this way because no mode fits, a mode of that provider has no `permissionTier`, or your own mode has none, open the child in the first mode that provider lists at its lowest tier, or in its first mode when none has a tier, and say so in your reply.";
+
+const OWN_MODE =
+  "Your own mode is `currentModeId` in `get_agent_status` for the agent ID in the environment variable `PASEO_AGENT_ID`, and its tier is in `inspect_provider` for your provider.";
+
+/**
+ * The coordinator line's sentences on the permission mode of each child, by `childMode`. A
+ * `profile:` entry's mode was set by a person, so neither value widens it.
+ */
 const CHILD_MODE_TEXT: Record<PstackSettings["childMode"], string> = {
-  "no-wider": `Set each child's \`settings.modeId\` in \`create_agent\` to ${NO_WIDER_MODE}.`,
+  "no-wider": [
+    `Set each child's \`settings.modeId\` in \`create_agent\` to ${NO_WIDER_MODE}.`,
+    NO_FIT,
+    OWN_MODE,
+    "A `profile:` entry keeps its own mode when that mode is no higher than yours, and otherwise gets one like any other child.",
+  ].join(" "),
   "full-access": [
-    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, or to that provider's default mode when no mode has that mark.",
+    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, else to its mode with the id `default`, else to its first mode.",
     `When your harness refuses that call, open the child in ${NO_WIDER_MODE}, and say so in your reply.`,
+    NO_FIT,
+    OWN_MODE,
+    "A `profile:` entry keeps its own mode.",
   ].join(" "),
 };
 

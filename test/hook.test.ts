@@ -30,13 +30,32 @@ const portSource = path.join(repoRoot, "pstack");
 
 const indexSentence = (root: string) => `The pstack skills are listed in ${root}/skill-index.md.`;
 const roleModelsFile = () => path.join(paseoHome, "plugin-data", "paseo-pstack", "role-models.md");
-/** The coordinator line's sentences on each child's permission mode, by `childMode`. */
+/** The coordinator line's sentences on each child's permission mode, by `childMode`, written out in full. */
+const highestFit =
+  "the first mode that `inspect_provider` lists for the child's provider at the highest `permissionTier` no higher than your own mode's, in the order planning, safe, moderate, dangerous";
+const modeSentences = {
+  noWider: `Set each child's \`settings.modeId\` in \`create_agent\` to ${highestFit}.`,
+  fullAccess:
+    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, else to its mode with the id `default`, else to its first mode.",
+  refused: `When your harness refuses that call, open the child in ${highestFit}, and say so in your reply.`,
+  noFit:
+    "When you cannot pick a mode this way because no mode fits, a mode of that provider has no `permissionTier`, or your own mode has none, open the child in the first mode that provider lists at its lowest tier, or in its first mode when none has a tier, and say so in your reply.",
+  ownMode:
+    "Your own mode is `currentModeId` in `get_agent_status` for the agent ID in the environment variable `PASEO_AGENT_ID`, and its tier is in `inspect_provider` for your provider.",
+  profileNoWider:
+    "A `profile:` entry keeps its own mode when that mode is no higher than yours, and otherwise gets one like any other child.",
+  profileFullAccess: "A `profile:` entry keeps its own mode.",
+} as const;
 const childModeSentences = {
-  "no-wider":
-    "Set each child's `settings.modeId` in `create_agent` to a mode from `inspect_provider` whose `permissionTier` is no higher than your own mode's, in the order planning, safe, moderate, dangerous. ",
+  "no-wider": [modeSentences.noWider, modeSentences.noFit, modeSentences.ownMode, modeSentences.profileNoWider].join(" ") + " ",
   "full-access":
-    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, or to that provider's default mode when no mode has that mark. " +
-    "When your harness refuses that call, open the child in a mode from `inspect_provider` whose `permissionTier` is no higher than your own mode's, in the order planning, safe, moderate, dangerous, and say so in your reply. ",
+    [
+      modeSentences.fullAccess,
+      modeSentences.refused,
+      modeSentences.noFit,
+      modeSentences.ownMode,
+      modeSentences.profileFullAccess,
+    ].join(" ") + " ",
 } as const;
 type ChildMode = keyof typeof childModeSentences;
 const coordinatorLine = (root: string, childMode: ChildMode = "no-wider") =>
@@ -327,6 +346,35 @@ describe("childMode", () => {
         `Read ${path.join(directory, "pstack")}/skills/poteto-mode/worker.md before anything else. ` +
           `The pstack skills are listed in ${path.join(directory, "pstack")}/skill-index.md.`,
       ]);
+    });
+  }
+
+  const sentencesByValue = {
+    "no-wider": {
+      has: [modeSentences.noWider, modeSentences.noFit, modeSentences.ownMode, modeSentences.profileNoWider],
+      lacks: [modeSentences.fullAccess, modeSentences.refused, modeSentences.profileFullAccess],
+    },
+    "full-access": {
+      has: [
+        modeSentences.fullAccess,
+        modeSentences.refused,
+        modeSentences.noFit,
+        modeSentences.ownMode,
+        modeSentences.profileFullAccess,
+      ],
+      lacks: [modeSentences.noWider, modeSentences.profileNoWider],
+    },
+  } as const;
+
+  for (const [childMode, { has, lacks }] of Object.entries(sentencesByValue)) {
+    it(`gives a ${childMode} coordinator its pick, profile, no-fit and own mode sentences once each, and no sentence of the other value`, async () => {
+      const directory = install("a");
+      writeConfig({ "paseo-pstack": { path: directory } });
+      const open = startPlugin({ principles: "on", childMode });
+      const line = (await open({})).appendSystemPrompt?.at(-1) ?? "";
+      for (const sentence of has) assert.equal(line.split(sentence).length - 1, 1, sentence);
+      for (const sentence of lacks) assert.ok(!line.includes(sentence), sentence);
+      assert.equal(line.split("`currentModeId`").length - 1, 1);
     });
   }
 
