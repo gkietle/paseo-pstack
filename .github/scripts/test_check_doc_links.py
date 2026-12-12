@@ -176,6 +176,21 @@ class DocLinks(unittest.TestCase):
             fails("README.md:3: bad.md: no tracked file bad.md"),
         )
 
+    def test_reads_an_image_inside_a_link(self) -> None:
+        self.assertEqual(
+            run(
+                {
+                    "README.md": "[![logo](gone.png)](https://example.org)\n"
+                    "[![logo](logo.png)](gone.md)\n",
+                    "logo.png": "",
+                }
+            ),
+            fails(
+                "README.md:1: gone.png: no tracked file gone.png",
+                "README.md:2: gone.md: no tracked file gone.md",
+            ),
+        )
+
     def test_does_not_read_links_to_other_sites(self) -> None:
         status, out = run(
             {

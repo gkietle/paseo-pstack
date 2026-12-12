@@ -33,9 +33,11 @@ CLOSER = re.compile(r"((?:[ \t]*>)*)[ \t]*(`{3,}|~{3,})\s*$")
 # closes, within one paragraph.
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)", re.S)
 TARGET = r"(?:<([^<>\n]*)>|((?:[^\s()]|\([^\s()]*\))+))"
+# In a lookahead, so a match starts at each link, also at an image in the
+# text of another link. A [ after a ! starts only the image.
 INLINE = re.compile(
-    r"!?\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*" + TARGET
-    + r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\)"""
+    r"(?=(?:!|(?<!!))\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*" + TARGET
+    + r"""(?:\s+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\s*\))"""
 )
 # [^note]: is a footnote, not a link.
 REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*" + TARGET, re.M)
