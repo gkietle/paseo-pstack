@@ -51,8 +51,8 @@ LINES = re.compile(r"L(\d+)(?:-L(\d+))?")
 
 
 def without_code(text: str) -> str:
-    """text with fenced code blocks and code spans blanked, so offsets and
-    line numbers stay the same."""
+    """text with fenced code blocks and code spans blanked, so line numbers
+    stay the same. A fenced line becomes an empty line."""
     lines = text.split("\n")
     fence, quotes = "", 0
     for i, line in enumerate(lines):
