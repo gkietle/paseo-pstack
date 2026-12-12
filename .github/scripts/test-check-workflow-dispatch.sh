@@ -7,8 +7,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 check=$here/check-workflow-dispatch.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-reason="The weekly sync opens its PR with GITHUB_TOKEN, and a PR opened with GITHUB_TOKEN starts no pull_request run. So the sync dispatches only .github/workflows/ci-*.yml on the PR's branch, with workflow_dispatch. A pull_request workflow outside that list never runs on a sync PR.
-Name the file ci-<name>.yml and give it the workflow_dispatch trigger."
+reason="The weekly sync opens its PR with GITHUB_TOKEN, and a PR opened with GITHUB_TOKEN starts no pull_request run. So the sync dispatches every .github/workflows/ci-*.yml on the PR's branch with workflow_dispatch, and no other workflow. A pull_request workflow with another name never runs on a sync PR. The dispatch of a ci-*.yml with no workflow_dispatch trigger fails.
+Name each pull_request workflow ci-<name>.yml, and give every ci-*.yml the workflow_dispatch trigger."
 failures=0
 
 # expect <name> <exit status> <exact output> <folder>
@@ -32,7 +32,7 @@ folder() {
 }
 
 no_name="triggers on pull_request, and its name does not match ci-*.yml"
-no_dispatch="triggers on pull_request, and has no workflow_dispatch trigger"
+no_dispatch="has no workflow_dispatch trigger"
 
 repo=$(cd "$here/../workflows" && pwd)
 shopt -s nullglob
@@ -52,6 +52,9 @@ expect "ci-*.yml with both in a flow list passes" 0 "OK: 1 workflow file(s) chec
 d=$(folder list ci-a.yml $'on:\n  - pull_request\n  - "workflow_dispatch" # by hand')
 expect "ci-*.yml with both in a block list passes" 0 "OK: 1 workflow file(s) checked" "$d"
 
+d=$(folder manual ci-a.yml "on: workflow_dispatch")
+expect "a ci-*.yml with workflow_dispatch and no pull_request passes" 0 "OK: 1 workflow file(s) checked" "$d"
+
 d=$(folder other weekly.yml $'# not on pull_request\non:\n  schedule:\n    - cron: "0 0 * * 1"\n  pull_request_target:')
 expect "a file that names pull_request only in a comment or in a longer word passes" 0 "OK: 1 workflow file(s) checked" "$d"
 
@@ -65,6 +68,10 @@ $reason" "$d"
 
 d=$(folder dispatch ci-a.yml $'on:\n  pull_request:\n  push:')
 expect "a ci-*.yml without workflow_dispatch fails" 1 "FAIL $d/ci-a.yml: $no_dispatch
+$reason" "$d"
+
+d=$(folder push ci-release.yml $'on:\n  push:\n    branches: [main]')
+expect "a ci-*.yml that triggers on push only fails" 1 "FAIL $d/ci-release.yml: $no_dispatch
 $reason" "$d"
 
 d=$(folder single ci-a.yml "on: pull_request")

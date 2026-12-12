@@ -23,7 +23,8 @@ fi
 
 # A PR that GITHUB_TOKEN opens starts no pull_request run, so the sync
 # dispatches every CI workflow on its branch. ci-workflows fails a workflow
-# that triggers on pull_request and is left out of this list.
+# that triggers on pull_request and is left out of this list, and a workflow in
+# this list that has no workflow_dispatch trigger.
 workflows=(.github/workflows/ci-*.yml)
 workflows=("${workflows[@]##*/}")
 

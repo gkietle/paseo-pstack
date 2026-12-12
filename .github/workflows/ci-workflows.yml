@@ -1,6 +1,7 @@
 # Checks the workflows themselves: fails when one of them triggers on the
-# event that runs a fork's PR with the base repository's write access, and
-# when a pull_request workflow is one that the weekly sync does not dispatch.
+# event that runs a fork's PR with the base repository's write access, when a
+# pull_request workflow is not one that the weekly sync dispatches, and when a
+# workflow that the weekly sync dispatches has no workflow_dispatch trigger.
 # Each script's failure message names the file and says why.
 name: ci-workflows
 
@@ -26,5 +27,5 @@ jobs:
         run: .github/scripts/check-workflow-triggers.sh
       - name: Dispatch check tests
         run: .github/scripts/test-check-workflow-dispatch.sh
-      - name: Every pull_request workflow is a ci-*.yml with workflow_dispatch, so the weekly sync dispatches it
+      - name: Every pull_request workflow is a ci-*.yml, and every ci-*.yml has workflow_dispatch, so the weekly sync dispatches them all
         run: .github/scripts/check-workflow-dispatch.sh
