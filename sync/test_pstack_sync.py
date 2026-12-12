@@ -886,6 +886,7 @@ PATH_RULES = (
     (2, "See `.cursor/rules here.", (".cursor/rules",)),
     (2, "See ` .cursor/rules ` here.", (".cursor/rules",)),
     (2, "See `.cursor/rules ` here.", (".cursor/rules ",), (".cursor/rules",)),
+    (2, "See ` .cursor/rules  ` here.", (".cursor/rules ",), (".cursor/rules",)),
     (3, "Read .cursor/rules archive/file.md first.", (".cursor/rules",)),
     (3, "Read .cursor/rules\tarchive/file.md first.", (".cursor/rules",)),
     (3, "See [.cursor/rules](../../README.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
