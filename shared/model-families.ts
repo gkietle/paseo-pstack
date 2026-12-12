@@ -1,8 +1,9 @@
 /**
- * The model family of each model ID that `list_models` gave for the `claude`, `codex` and
- * `antigravity` providers on 2026-12-07. The families follow arena Phase A: `claude-fable`,
- * `claude`, `gemini`, and any other ID's text before its first hyphen. The family comes from the
- * model ID, not the provider, because one provider serves models of several families.
+ * The model family of each model ID that `list_models` gave for the `claude` and `codex` providers
+ * on 2026-12-12 and for the `antigravity` provider on 2026-12-07. The families follow arena
+ * Phase A: `claude-fable`, `claude`, `gemini`, and any other ID's text before its first hyphen.
+ * The family comes from the model ID, not the provider, because one provider serves models of
+ * several families.
  */
 export const KNOWN_MODELS: Readonly<Record<string, string>> = {
   "claude-fable-5-2": "claude-fable",
@@ -30,6 +31,7 @@ export const KNOWN_MODELS: Readonly<Record<string, string>> = {
   "gemini-pro-orchestrator": "gemini",
   "gemini-pro-orchestrator-neon": "gemini",
   "gemini-pro-orchestrator-argon": "gemini",
+  "gpt-6.3-astra": "gpt",
   "gpt-6.2-sol": "gpt",
   "gpt-6.2-astra": "gpt",
   "gpt-6.1-terra": "gpt",
