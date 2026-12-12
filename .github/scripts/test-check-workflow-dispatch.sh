@@ -31,19 +31,27 @@ folder() {
   echo "$tmp/$1"
 }
 
-form="This check reads the triggers only from a top-level on: block map, with each event as a key on its own line, for example:
+form="This check has no YAML parser. It reads the events only from a file whose lines it splits and joins the same way YAML does, and it fails any other file. Write each workflow file this way:
+- Use printable ASCII, tabs and LF line ends only. YAML also breaks lines at CR, NEL, U+2028 and U+2029.
+- At the top level, write only GitHub's workflow keys, each as a plain key: name, run-name, on, permissions, env, defaults, concurrency, cache-mode, jobs.
+- Up to the end of on:, close each quote and each [ ] or { } list on the line that opens it. Inside a list, quote only whole items. Write no anchor, tag or ? key there.
+- Write on: alone on its line, with each event as a key of the block map below it, for example:
 on:
   pull_request:
-  workflow_dispatch:
-Write on: in that form. The check cannot read a single event, a list or a flow map on the on: line."
+  workflow_dispatch:"
 no_form="the top-level on: is not a block map of events"
+no_bytes="holds a byte other than printable ASCII, tab and LF"
+no_top="a top-level line that is not a GitHub workflow key written plain"
+no_close="a quote or a [ ] or { } list does not close on this line"
+in_item="a quote or a bracket inside a list item, or a bracket that closes the wrong list"
+no_prop="an anchor, a tag or a ? key"
 no_name="triggers on pull_request, and its name does not match ci-*.yml"
 no_dispatch="has no workflow_dispatch trigger"
 
 repo=$(cd "$here/../workflows" && pwd)
-shopt -s nullglob
+shopt -s nullglob dotglob nocaseglob
 repo_files=("$repo"/*.yml "$repo"/*.yaml)
-shopt -u nullglob
+shopt -u nullglob dotglob nocaseglob
 expect "the repository's workflows pass" 0 "OK: ${#repo_files[@]} workflow file(s) checked" "$repo"
 
 mkdir "$tmp/empty"
@@ -52,8 +60,11 @@ expect "an empty folder passes" 0 "OK: no workflow files in $tmp/empty" "$tmp/em
 d=$(folder key ci-a.yml $'on:\n  pull_request:\n  workflow_dispatch:\n    inputs: {}')
 expect "ci-*.yml with both map keys passes" 0 "OK: 1 workflow file(s) checked" "$d"
 
-d=$(folder block ci-a.yml $'on: # triggers\n  # pull_request: runs on each PR\n  pull_request:\n    types: [opened, edited]\n\n  push: {branches: [main]}\n# workflow_dispatch: by hand\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest')
+d=$(folder block ci-a.yml $'on: # triggers\n  # pull_request: runs on each PR\n  pull_request:\t# note: "x\n    types: [opened, edited]\n\n  push: {branches: [main]}\n# workflow_dispatch: by hand\n  workflow_dispatch:\njobs:\n  a:\n    runs-on: ubuntu-latest')
 expect "comments, blank lines, values and nested keys in the on: block pass" 0 "OK: 1 workflow file(s) checked" "$d"
+
+d=$(folder quotes ci-a.yml $'run-name: ci on ${{ github.ref_name }} (it\'s [x)\non:\n  pull_request:\n    branches: ["[x", "y]", \'it\'\'s\', "a\\"b"]\n    paths: [docs/**, {a: "b"}]\n    tags:\n      - "v1"\n      - \'v2\' # it\'s\n  workflow_dispatch:\n    inputs:\n      note:\n        description: don\'t [stop] {now}')
+expect "quotes and lists that close on their line pass, and quotes and brackets inside plain text outside a list are text" 0 "OK: 1 workflow file(s) checked" "$d"
 
 d=$(folder manual ci-a.yml $'on:\n  workflow_dispatch:')
 expect "a ci-*.yml with workflow_dispatch and no pull_request passes" 0 "OK: 1 workflow file(s) checked" "$d"
@@ -114,7 +125,6 @@ form_case flow "a flow list fails" "on: [pull_request, workflow_dispatch]"
 form_case flow2 "a flow list over two lines fails" $'on: [pull_request,\n  workflow_dispatch]'
 form_case list "a block list under on: fails" $'on:\n  - pull_request\n  - workflow_dispatch'
 form_case quoted "a quoted event key fails" $'on:\n  "pull_request":\n  workflow_dispatch:'
-form_case noon "a quoted on key fails" $'"on":\n  pull_request:\n  workflow_dispatch:'
 form_case empty "an on: with no events fails" $'on:\njobs:\n  a:\n    runs-on: ubuntu-latest'
 form_case shallow "a line indented less than the first event fails" $'on:\n    pull_request:\n  workflow_dispatch:'
 form_case twice "a second on: key fails" $'on:\n  pull_request:\non:\n  workflow_dispatch:'
@@ -133,5 +143,52 @@ expect "a form failure and a rule failure print both messages" 1 "FAIL $d/ci-a.y
 FAIL $d/release.yml: $no_name
 $form
 $reason" "$d"
+
+d=$(folder hidden .ci.yml $'on:\n  pull_request:')
+expect "a hidden file is checked" 1 "FAIL $d/.ci.yml: $no_name
+FAIL $d/.ci.yml: $no_dispatch
+$reason" "$d"
+
+d=$(folder upper CI-A.YML $'on:\n  pull_request:\n  workflow_dispatch:')
+expect "an upper-case file name is checked" 1 "FAIL $d/CI-A.YML: $no_name
+$reason" "$d"
+
+# bytes_case <folder> <name> <file> <content>: a file that holds a byte the
+# check does not read.
+bytes_case() {
+  local d
+  d=$(folder "$1" "$3" "$4")
+  expect "$2" 1 "FAIL $d/$3: $no_bytes
+$form" "$d"
+}
+bytes_case cr "a lone CR fails" release.yml $'on:\n  push:\r  pull_request:'
+bytes_case nel "a NEL fails" release.yml $'on:\n  push:\xc2\x85  pull_request:'
+bytes_case ls "a U+2028 line separator fails" release.yml $'on:\n  push:\xe2\x80\xa8  pull_request:'
+bytes_case bom "a byte order mark fails" ci-a.yml $'\xef\xbb\xbfon:\n  pull_request:\n  workflow_dispatch:'
+
+# line_case <folder> <name> <line> <message> <content>: a ci-a.yml that fails
+# on line <line>.
+line_case() {
+  local d
+  d=$(folder "$1" ci-a.yml "$5")
+  expect "$2" 1 "FAIL $d/ci-a.yml:$3: $4
+$form" "$d"
+}
+line_case noon "a quoted on key fails" 1 "$no_top" $'"on":\n  pull_request:\n  workflow_dispatch:'
+line_case dupq "a second on key in quotes fails" 4 "$no_top" $'on:\n  pull_request:\n  workflow_dispatch:\n"on":\n  pull_request:'
+line_case dupb "a second on key that YAML 1.1 reads as the same key fails" 4 "$no_top" $'on:\n  pull_request:\n  workflow_dispatch:\nOn:\n  pull_request:'
+line_case dq "a double-quoted value that goes on to the events' level fails" 3 "$no_close" $'on:\n  pull_request:\n    branches: "x\n  workflow_dispatch: y"'
+line_case sq "a single-quoted value that goes on to the events' level fails" 3 "$no_close" $'on:\n  pull_request:\n    branches: \'x\n  workflow_dispatch: y\''
+line_case fl "a list that goes on to the events' level fails" 3 "$no_close" $'on:\n  pull_request:\n    branches: [x,\n  workflow_dispatch: y]'
+line_case esc "an escaped double quote does not close the value" 3 "$no_close" $'on:\n  pull_request:\n    branches: "a\\"\n  workflow_dispatch: b"'
+line_case two "two single quotes do not close the value" 3 "$no_close" $'on:\n  pull_request:\n    branches: \'it\'\'\n  workflow_dispatch: b\''
+line_case seq "a quoted list entry that goes on fails" 4 "$no_close" $'on:\n  pull_request:\n    branches:\n      - "x\n  workflow_dispatch: y"'
+line_case hash "a # inside a key does not start a comment" 3 "$no_close" $'on:\n  pull_request:\n    a#b: "x\n  workflow_dispatch: y"'
+line_case before "a quoted value that opens before on: fails" 1 "$no_close" $'name: "x\non:\n  pull_request:\n  workflow_dispatch:\njobs: y"'
+line_case midq "a quote inside a list item fails" 3 "$in_item" $'on:\n  pull_request:\n    branches: [a\'b, [c, d\'e]\n  workflow_dispatch: x]'
+line_case midb "a bracket inside a list item fails" 3 "$in_item" $'on:\n  pull_request:\n    branches: [a[b]\n  workflow_dispatch: x]'
+line_case wrong "a bracket that closes the wrong list fails" 3 "$in_item" $'on:\n  pull_request:\n    branches: {a]\n  workflow_dispatch: x}'
+line_case anchor "an anchor fails" 3 "$no_prop" $'on:\n  pull_request:\n    branches: &b [x,\n  workflow_dispatch: y]'
+line_case qkey "a ? key fails" 3 "$no_prop" $'on:\n  pull_request:\n    ? [x,\n  workflow_dispatch: y]'
 
 exit "$failures"
