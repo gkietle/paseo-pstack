@@ -26,7 +26,9 @@ jobs:
       - name: Check tests
         run: .github/scripts/test-check-commit-identity.sh
       # The base SHA can be older than the base branch, so exclude both. A PR
-      # that merged the base branch in must not answer for its commits.
+      # that merged the base branch in must not answer for its commits. Git
+      # resolves origin/<branch> to a tag of that name before the remote
+      # branch, so pass the branch as a full ref.
       - name: Author and committer emails of this PR's commits
         env:
           EVENT: ${{ github.event_name }}
@@ -38,9 +40,9 @@ jobs:
         run: |
           case $EVENT in
             pull_request)
-              .github/scripts/check-commit-identity.sh "$HEAD_SHA" "$BASE_SHA" "origin/$BASE_REF" ;;
+              .github/scripts/check-commit-identity.sh "$HEAD_SHA" "$BASE_SHA" "refs/remotes/origin/$BASE_REF" ;;
             workflow_dispatch)
-              .github/scripts/check-commit-identity.sh "$SHA" "origin/$DEFAULT_BRANCH" ;;
+              .github/scripts/check-commit-identity.sh "$SHA" "refs/remotes/origin/$DEFAULT_BRANCH" ;;
             *)
               echo "FAIL: no rule for event $EVENT"
               exit 1 ;;
