@@ -47,8 +47,12 @@ repo() {
   echo "$d"
 }
 
-# snapshot <folder>: a checksum of every file in <folder>.
-snapshot() { (cd "$1" && find . -type f -exec cksum {} + | sort); }
+# snapshot <folder>: the type, permissions, modification time and size of
+# every path in <folder>, the target of every symlink, and a checksum of
+# every file.
+snapshot() {
+  (cd "$1" && find . -printf '%y %m %T@ %s %p -> %l\n' && find . -type f -exec cksum {} +) | sort
+}
 
 # expect <name> <exit status> <exact output> <folder>: runs the check in
 # <folder>, and fails the case unless it gives that status and output and
