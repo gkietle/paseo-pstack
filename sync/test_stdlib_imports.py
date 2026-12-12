@@ -4,9 +4,9 @@ standard library. Run: python3 -m unittest discover -s sync
 It reads each .py file in the folders below, at any depth, with ast, without
 running it. It skips __pycache__ folders. An import passes when its top module
 is in sys.stdlib_module_names of the Python that runs the test, or is a
-sibling. A sibling is a .py file, or a package folder with __init__.py, in the
-same folder as the importing file. CI runs it on Python 3.11 as well, so a
-module added to the standard library after 3.11 fails.
+sibling. A sibling is a .py file, or a package folder with an __init__.py
+file, in the same folder as the importing file. CI runs it on Python 3.11 as
+well, so a module added to the standard library after 3.11 fails.
 
 A call to __import__ or import_module, by name or as an attribute such as
 importlib.import_module("yaml"), fails too, since this test cannot see which
@@ -38,7 +38,9 @@ def foreign_imports(root: Path, folder: str) -> list[str]:
     found = []
     for path in files:
         siblings = {p.stem for p in path.parent.glob("*.py") if p.is_file()}
-        siblings |= {p.parent.name for p in path.parent.glob("*/__init__.py")}
+        siblings |= {
+            p.parent.name for p in path.parent.glob("*/__init__.py") if p.is_file()
+        }
         allowed = set(sys.stdlib_module_names) | siblings
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         lines = []
@@ -120,12 +122,16 @@ class StdlibImports(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             lib = Path(tmp, "lib")
             for name, text in {
-                "top.py": "import helper\nimport pkg\nimport deep_helper\nimport data\n",
+                "top.py": (
+                    "import helper\nimport pkg\nimport deep_helper\nimport data\nimport vendor\n"
+                ),
                 "helper.py": "X = 1\n",
                 # A package initializer is read like any other file.
                 "pkg/__init__.py": "import yaml\n",
                 # A folder without __init__.py is not a package folder.
                 "data/table.json": "{}\n",
+                # Nor is a folder that holds a folder named __init__.py.
+                "vendor/__init__.py/data.json": "{}\n",
                 # A sibling is in the same folder as the importing file.
                 "a/b/deep.py": (
                     "import deep_helper\nimport helper\nimport requests\nimport example\n"
@@ -150,6 +156,7 @@ class StdlibImports(unittest.TestCase):
                 f"{init}:1: yaml is not in the standard library of Python {version}",
                 f"{top}:3: deep_helper is not in the standard library of Python {version}",
                 f"{top}:4: data is not in the standard library of Python {version}",
+                f"{top}:5: vendor is not in the standard library of Python {version}",
             ],
         )
 
