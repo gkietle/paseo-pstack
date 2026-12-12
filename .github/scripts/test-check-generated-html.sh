@@ -84,6 +84,18 @@ expect "an untracked HTML file and a hand edit survive a failing run" 1 "FAIL do
 FAIL docs/assets/b.html: no generator writes it (first run)
 $hint" "$d"
 
+# .git/info/exclude and core.excludesFile are not .gitignore, so the check
+# still copies what they list.
+d=$(repo excludes "$gen")
+printf 'docs/assets/b.html\n' >>"$d/.git/info/exclude"
+printf 'docs/assets/c.html\n' >"$tmp/excludes-file"
+git -C "$d" config core.excludesFile "$tmp/excludes-file"
+printf '<p>b</p>\n' >"$d/docs/assets/b.html"
+printf '<p>c</p>\n' >"$d/docs/assets/c.html"
+expect "HTML that only .git/info/exclude or core.excludesFile ignores fails" 1 "FAIL docs/assets/b.html: no generator writes it (first run)
+FAIL docs/assets/c.html: no generator writes it (first run)
+$hint" "$d"
+
 d=$(repo failing 'from pathlib import Path
 (Path(__file__).resolve().parent / "a.html").write_text("partial")
 raise SystemExit(3)')

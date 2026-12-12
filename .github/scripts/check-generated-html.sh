@@ -13,7 +13,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 # A tracked file can be missing from the working tree, so list what exists.
-git ls-files -z --cached --others --exclude-standard |
+git ls-files -z --cached --others --exclude-per-directory=.gitignore |
   while IFS= read -r -d '' f; do
     if [[ -f $f || -L $f ]]; then printf '%s\0' "$f"; fi
   done >"$work/files"
