@@ -2,9 +2,9 @@
 # Fails when a workflow file in <folder> triggers on pull_request and its name
 # does not match ci-*.yml, or when a ci-*.yml file or a pull_request workflow
 # has no workflow_dispatch trigger. The weekly sync opens its PR with
-# GITHUB_TOKEN, and such a PR starts no pull_request run. So the sync
-# dispatches every ci-*.yml on its branch, and the dispatch of a workflow with
-# no workflow_dispatch trigger fails.
+# GITHUB_TOKEN, and the pull_request runs of such a PR wait until someone with
+# write access approves them. So the sync dispatches every ci-*.yml on its
+# branch, and the dispatch of a workflow with no workflow_dispatch trigger fails.
 #
 # With no YAML parser, the script reads the events only from a file whose lines
 # it splits and joins the same way YAML does, and fails any other file. The
@@ -202,7 +202,7 @@ MSG
 fi
 if ((failed)); then
   cat <<'MSG'
-The weekly sync opens its PR with GITHUB_TOKEN, and a PR opened with GITHUB_TOKEN starts no pull_request run. So the sync dispatches every .github/workflows/ci-*.yml on the PR's branch with workflow_dispatch, and no other workflow. A pull_request workflow with another name never runs on a sync PR. The dispatch of a ci-*.yml with no workflow_dispatch trigger fails.
+The weekly sync opens its PR with GITHUB_TOKEN, and the pull_request runs of a PR opened with GITHUB_TOKEN wait until someone with write access approves them. So the sync dispatches every .github/workflows/ci-*.yml on the PR's branch with workflow_dispatch, and no other workflow. A pull_request workflow with another name does not run on a sync PR until someone approves it. The dispatch of a ci-*.yml with no workflow_dispatch trigger fails.
 Name each pull_request workflow ci-<name>.yml, and give every ci-*.yml the workflow_dispatch trigger.
 MSG
 fi

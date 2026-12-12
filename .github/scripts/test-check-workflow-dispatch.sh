@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 check=$here/check-workflow-dispatch.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-reason="The weekly sync opens its PR with GITHUB_TOKEN, and a PR opened with GITHUB_TOKEN starts no pull_request run. So the sync dispatches every .github/workflows/ci-*.yml on the PR's branch with workflow_dispatch, and no other workflow. A pull_request workflow with another name never runs on a sync PR. The dispatch of a ci-*.yml with no workflow_dispatch trigger fails.
+reason="The weekly sync opens its PR with GITHUB_TOKEN, and the pull_request runs of a PR opened with GITHUB_TOKEN wait until someone with write access approves them. So the sync dispatches every .github/workflows/ci-*.yml on the PR's branch with workflow_dispatch, and no other workflow. A pull_request workflow with another name does not run on a sync PR until someone approves it. The dispatch of a ci-*.yml with no workflow_dispatch trigger fails.
 Name each pull_request workflow ci-<name>.yml, and give every ci-*.yml the workflow_dispatch trigger."
 failures=0
 
