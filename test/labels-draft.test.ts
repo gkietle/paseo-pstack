@@ -11,7 +11,14 @@ import {
 import type { PstackSettings } from "../shared/settings.ts";
 
 const typed = (draft: LabelsDraft, text: string): LabelsDraft => ({ ...draft, text });
-const saved: PstackSettings = { principles: "on", excludeLabels: [], coordinatorLabels: [], roleModels: {} };
+const saved: PstackSettings = {
+  principles: "on",
+  excludeLabels: [],
+  coordinatorLabels: [],
+  roleModels: {},
+  // Not the default, so a save that dropped it would fail the tests.
+  childMode: "full-access",
+};
 
 describe("parseLabelKeys", () => {
   it("trims, drops empty keys and duplicates, and keeps the first order", () => {

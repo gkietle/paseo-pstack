@@ -5,7 +5,7 @@ import type {
   PluginSettings,
 } from "@getpaseo/plugin/server";
 import { loadRoleModels, resolveRolePlans, type RolePlan, type Target } from "./shared/role-models.ts";
-import { loadCoordinatorLabels, pstackSettings } from "./shared/settings.ts";
+import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
 import { readHost, type HostReader } from "./server/availability.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
@@ -44,11 +44,13 @@ const targetsOf = (plans: readonly RolePlan[]): Target[] =>
 async function coordinatorLine({
   root,
   roleModels,
+  childMode,
   agentId,
   paseo,
 }: {
   root: PortRoot;
   roleModels: unknown;
+  childMode: PstackSettings["childMode"];
   agentId: string;
   paseo: HostReader;
 }) {
@@ -67,7 +69,7 @@ async function coordinatorLine({
   console.info(
     `${LOG_PREFIX} agent ${agentId}: role models file written in ${Math.round(performance.now() - started)} ms, host read ${Math.round(read)} ms`,
   );
-  return lineText({ role: "coordinator", root, roleModelsFile });
+  return lineText({ role: "coordinator", root, roleModelsFile, childMode });
 }
 
 function contribute(server: PstackServer) {
@@ -121,7 +123,13 @@ function contribute(server: PstackServer) {
           const line =
             decision.role === "worker"
               ? lineText({ role: "worker", root: found.root })
-              : await coordinatorLine({ root: found.root, roleModels: state.values.roleModels, agentId: request.agentId, paseo });
+              : await coordinatorLine({
+                  root: found.root,
+                  roleModels: state.values.roleModels,
+                  childMode: state.values.childMode,
+                  agentId: request.agentId,
+                  paseo,
+                });
           return { ...request, appendSystemPrompt: [...(request.appendSystemPrompt ?? []), line] };
         }
         default: {

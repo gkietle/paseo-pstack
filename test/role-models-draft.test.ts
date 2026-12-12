@@ -44,6 +44,7 @@ const settingsWith = (roleModels: unknown): PstackSettings => ({
   excludeLabels: ["role"],
   coordinatorLabels: [],
   roleModels: z.json().parse(roleModels),
+  childMode: "full-access",
 });
 const savedRoleModels = (draft: RoleModelsDraft, saved: PstackSettings, options?: { dropBrokenDefault?: boolean }) => {
   const plan = planRoleModelsSave(draft, saved, options);

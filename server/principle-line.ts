@@ -60,7 +60,19 @@ export function decideLine({
 
 export type LineInput =
   | { role: "worker"; root: PortRoot }
-  | { role: "coordinator"; root: PortRoot; roleModelsFile: RoleModelsFile };
+  | { role: "coordinator"; root: PortRoot; roleModelsFile: RoleModelsFile; childMode: PstackSettings["childMode"] };
+
+const NO_WIDER_MODE =
+  "a mode from `inspect_provider` whose `permissionTier` is no higher than your own mode's, in the order planning, safe, moderate, dangerous";
+
+/** The coordinator line's sentences on the permission mode of each child, by `childMode`. */
+const CHILD_MODE_TEXT: Record<PstackSettings["childMode"], string> = {
+  "no-wider": `Set each child's \`settings.modeId\` in \`create_agent\` to ${NO_WIDER_MODE}.`,
+  "full-access": [
+    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, or to that provider's default mode when no mode has that mark.",
+    `When your harness refuses that call, open the child in ${NO_WIDER_MODE}, and say so in your reply.`,
+  ].join(" "),
+};
 
 export function lineText(input: LineInput): string {
   // The index path rides in the principle line, so it reaches exactly the agents that get one.
@@ -72,6 +84,7 @@ export function lineText(input: LineInput): string {
         "Enter poteto-mode.",
         `The models of each pstack role are in ${input.roleModelsFile}.`,
         "Open each child agent with `create_agent` on the first available entry of its seat in that file, never with your harness's own subagent.",
+        CHILD_MODE_TEXT[input.childMode],
         `The last line of every brief to a child opened from that file is "${MARKER_LINE}" Check the last line of each reply from such a child by the file's rules.`,
         `When an entry is marked not available, \`create_agent\` fails, the child errors, or its reply still does not end with \`${MARKER}\` after one follow-up, open the seat's next entry by the file's rules.`,
         "Decide from the call's result, the child's status and the reply's last line, never from Paseo's error text or the rest of the reply, and never copy Paseo's error text into a reply.",

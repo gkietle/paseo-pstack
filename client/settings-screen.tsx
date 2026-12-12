@@ -21,6 +21,11 @@ const principleOptions = [
   { label: "On", value: "on" },
 ] as const satisfies readonly { label: string; value: PstackSettings["principles"] }[];
 
+const childModeOptions = [
+  { label: "No wider than the coordinator", value: "no-wider" },
+  { label: "Full access", value: "full-access" },
+] as const satisfies readonly { label: string; value: PstackSettings["childMode"] }[];
+
 const labelFields = {
   excludeLabels: {
     label: "Excluded label keys",
@@ -103,15 +108,30 @@ function LabelList({ settings, field }: { settings: Ready; field: LabelField }) 
   );
 }
 
-function Controls({ settings }: { settings: Ready }) {
+/** One menu whose change saves at once, with its own failure message and Reload. */
+function SelectCard<Value extends string>({
+  settings,
+  label,
+  hint,
+  value,
+  options,
+  withValue,
+}: {
+  settings: Ready;
+  label: string;
+  hint: string;
+  value: Value;
+  options: readonly { label: string; value: Value }[];
+  withValue: (value: Value) => PstackSettings;
+}) {
   const [failed, setFailed] = useState(false);
 
-  const changePrinciples = useCallback(
-    async (principles: PstackSettings["principles"]) => {
+  const change = useCallback(
+    async (next: Value) => {
       setFailed(false);
-      if (!(await settings.save({ ...settings.values, principles }, settings.revision))) setFailed(true);
+      if (!(await settings.save(withValue(next), settings.revision))) setFailed(true);
     },
-    [settings],
+    [settings, withValue],
   );
 
   const reload = useCallback(async () => {
@@ -120,26 +140,47 @@ function Controls({ settings }: { settings: Ready }) {
   }, [settings]);
 
   return (
-    <SettingsSection title="Principles">
-      <SettingsCard>
-        <SettingsSelect
-          label="Principle line"
-          hint="On adds one line to each agent that opens. A top-level agent is told to read poteto-mode/SKILL.md, a child agent poteto-mode/worker.md unless it has a coordinator label."
-          value={settings.values.principles}
-          options={principleOptions}
+    <SettingsCard>
+      <SettingsSelect
+        label={label}
+        hint={hint}
+        value={value}
+        options={options}
+        disabled={settings.saving}
+        error={failed ? settings.saveError : null}
+        onValueChange={(next) => void change(next)}
+      />
+      {failed ? (
+        <SettingsAction
+          label="Show the saved settings"
+          actionLabel="Reload"
           disabled={settings.saving}
-          error={failed ? settings.saveError : null}
-          onValueChange={(principles) => void changePrinciples(principles)}
+          onPress={() => void reload()}
         />
-        {failed ? (
-          <SettingsAction
-            label="Show the saved settings"
-            actionLabel="Reload"
-            disabled={settings.saving}
-            onPress={() => void reload()}
-          />
-        ) : null}
-      </SettingsCard>
+      ) : null}
+    </SettingsCard>
+  );
+}
+
+function Controls({ settings }: { settings: Ready }) {
+  return (
+    <SettingsSection title="Principles">
+      <SelectCard
+        settings={settings}
+        label="Principle line"
+        hint="On adds one line to each agent that opens. A top-level agent is told to read poteto-mode/SKILL.md, a child agent poteto-mode/worker.md unless it has a coordinator label."
+        value={settings.values.principles}
+        options={principleOptions}
+        withValue={(principles) => ({ ...settings.values, principles })}
+      />
+      <SelectCard
+        settings={settings}
+        label="Child agent mode"
+        hint="The permission mode that the coordinator line asks for each child agent. No wider than the coordinator picks a mode whose permission tier is no higher than the coordinator's own. Full access picks the mode that runs without permission prompts, where the child's provider has one."
+        value={settings.values.childMode}
+        options={childModeOptions}
+        withValue={(childMode) => ({ ...settings.values, childMode })}
+      />
       <LabelList settings={settings} field="excludeLabels" />
       <LabelList settings={settings} field="coordinatorLabels" />
     </SettingsSection>
