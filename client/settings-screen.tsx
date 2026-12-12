@@ -176,7 +176,7 @@ function Controls({ settings }: { settings: Ready }) {
       <SelectCard
         settings={settings}
         label="Child agent mode"
-        hint="The permission mode that the coordinator line asks for each child agent. No wider than the coordinator picks the highest mode whose permission tier is no higher than the coordinator's own, or the provider's lowest mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one."
+        hint="The permission mode that the coordinator line asks for each child agent. No wider than the coordinator picks the coordinator's own mode for a child on its provider, else the highest mode whose permission tier is no higher than the coordinator's own, or the provider's default mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one."
         value={settings.values.childMode}
         options={childModeOptions}
         withValue={(childMode) => ({ ...settings.values, childMode })}
