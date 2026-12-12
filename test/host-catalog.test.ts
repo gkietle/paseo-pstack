@@ -116,7 +116,7 @@ describe("the picker", () => {
 
   it("refuses a model the stored form cannot hold, with the parser's reason", () => {
     const spaced: PickerChoice = { kind: "model", provider: "codex", model: { ...opus, id: "gpt 6" } };
-    assert.deepEqual(pickedTarget(spaced, "high"), { kind: "error", message: 'model "gpt 6" must start with a letter or digit and hold no space or comma' });
+    assert.deepEqual(pickedTarget(spaced, "high"), { kind: "error", message: 'model "gpt 6" must start with a letter or digit and hold only printable ASCII, with no space or comma' });
     assert.equal(pickedTarget({ kind: "model", provider: "codex", model: { ...opus, thinking: [] } }, "").kind, "error");
   });
 });

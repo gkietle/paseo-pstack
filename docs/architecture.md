@@ -166,12 +166,12 @@ A seat is one child agent. A fallback is any entry of a seat after its first.
 | Profile | `{"profile"}`, with an optional `thinking` | The ID of an agent profile on the host. Without `thinking`, the profile's own level applies. |
 | Parent | the string `"inherit-parent"` | The coordinator's own provider and model. |
 
-An object takes exactly its keys. Another key is refused. The three ID rules are these.
+An object takes exactly its keys. Another key is refused. The four ID rules are these.
 
 | Key | Rule |
 |---|---|
 | `provider` | Lowercase letters, digits and hyphens |
-| `model` | Starts with a letter or digit, and holds no space or comma |
+| `model` | Starts with a letter or digit, and holds only printable ASCII, with no space or comma |
 | `thinking` | Lowercase letters, digits and hyphens, starting with a letter |
 | `profile` | Letters, digits, hyphens and underscores, starting with a letter or digit |
 

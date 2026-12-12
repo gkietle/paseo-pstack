@@ -1,9 +1,12 @@
-"""Fails when a file in docs/assets/icons/ or docs/assets/logos/ has no row in
-docs/assets/NOTICE.md with its source, version and license.
+"""Fails when a file in docs/assets/icons/ or docs/assets/logos/, at any depth,
+has no row in docs/assets/NOTICE.md with its source, version and license.
+Files whose name starts with a dot are skipped. A symlink to a folder fails,
+since the check does not follow it. A symlink to a file is checked as a file.
 
-A row covers a file when its Folder cell is the file's folder, its Files cell
-names the file with or without .svg, and its Source, Version and License cells
-are not empty. Only tables whose header is Folder | Files | Source | Version |
+A row covers a file when its Folder cell is the file's folder relative to
+docs/assets/, such as icons/ or icons/vendor/, its Files cell names the file
+with or without .svg, and its Source, Version and License cells are not
+empty. Only tables whose header is Folder | Files | Source | Version |
 License count.
 
 Usage: check-asset-notice.py [<repository root>]
@@ -48,14 +51,21 @@ def problems(root: Path) -> list[str]:
     table = rows(notice.read_text(encoding="utf-8"))
     found = []
     for folder in FOLDERS:
-        for path in sorted((assets / folder).iterdir()):
+        for path in sorted((assets / folder).rglob("*")):
+            if path.is_symlink() and path.is_dir():
+                found.append(
+                    f"FAIL {path.relative_to(root).as_posix()}: a symlink to a"
+                    " folder; copy its files in instead"
+                )
+                continue
             if path.name.startswith(".") or not path.is_file():
                 continue
             names = {path.name, path.stem}
+            parent = path.parent.relative_to(assets).as_posix()
             matches = [
                 r
                 for r in table
-                if plain(r["Folder"]).rstrip("/") == folder
+                if plain(r["Folder"]).rstrip("/") == parent
                 and names & {plain(f) for f in r["Files"].split(",")}
             ]
             name = path.relative_to(root).as_posix()

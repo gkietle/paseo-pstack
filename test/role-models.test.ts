@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { familyOf, vendorOf } from "../shared/model-families.ts";
+import { KNOWN_MODELS, familyOf, vendorOf } from "../shared/model-families.ts";
 import {
   DEFAULT_ROLE_MODELS,
   NO_ROLE_MODELS,
@@ -10,6 +10,7 @@ import {
   SINGLE_SEAT_ROLES,
   checkRoleModels,
   loadRoleModels,
+  modelTarget,
   parseRoleModels,
   resolveRoleModels,
   resolveRolePlans,
@@ -111,6 +112,12 @@ describe("the roleModels document: accepted", () => {
     assert.deepEqual(entriesOf(values, "perf-issue"), values["perf-issue"]);
   });
 
+  it("model IDs of printable ASCII that start with a letter or digit, such as every ID in the family table", () => {
+    for (const model of [...Object.keys(KNOWN_MODELS), "mistral-large-3", "claude-fable-6", "o9", "vendor/model:v1.2"]) {
+      assert.equal(modelTarget("claude", model, "high").model, model);
+    }
+  });
+
   it("parsing a stored document twice gives the same roles, as a save and a load both parse", () => {
     const values = { "arena runners": [opus, gemini], "bug-fix": [INHERIT, opus], default: [gpt] };
     assert.deepEqual(roleModelsOf(JSON.parse(JSON.stringify(values))), roleModelsOf(values));
@@ -186,6 +193,13 @@ describe("model IDs missing from the family table", () => {
     assert.deepEqual(roleModelWarnings(roleModelsOf(values)), [
       'roleModels "arena runners": model "claude-fable-6" is not in the family table, so its family is "claude"',
       'roleModels "arena runners": the family table cannot show two model families here, so this panel may run on one family',
+    ]);
+  });
+
+  it("warn once per role and model, even when two seats hold the same model", () => {
+    const values = { "arena runners": [opus, mistral, mistral] };
+    assert.deepEqual(roleModelWarnings(roleModelsOf(values)), [
+      'roleModels "arena runners": model "mistral-large-3" is not in the family table, so its family is "mistral"',
     ]);
   });
 
@@ -339,6 +353,16 @@ describe("the roleModels document: refused by the strict check, which a save run
     );
   });
 
+  it("a model ID with a control character or a character outside ASCII", () => {
+    for (const character of ["\x1b", "\x7f", "é"]) {
+      const model = `claude-opus-5-5${character}`;
+      assertRefused(
+        { "bug-fix": [claude(model)] },
+        `roleModels "bug-fix" entry 1: model ${JSON.stringify(model)} must start with a letter or digit and hold only printable ASCII, with no space or comma`,
+      );
+    }
+  });
+
   it("a provider, model or thinking ID outside its format", () => {
     assertRefused(
       { "bug-fix": [{ ...opus, provider: "Claude" }] },
@@ -346,11 +370,11 @@ describe("the roleModels document: refused by the strict check, which a save run
     );
     assertRefused(
       { "bug-fix": [claude("claude opus")] },
-      'roleModels "bug-fix" entry 1: model "claude opus" must start with a letter or digit and hold no space or comma',
+      'roleModels "bug-fix" entry 1: model "claude opus" must start with a letter or digit and hold only printable ASCII, with no space or comma',
     );
     assertRefused(
       { "bug-fix": [claude("")] },
-      'roleModels "bug-fix" entry 1: model "" must start with a letter or digit and hold no space or comma',
+      'roleModels "bug-fix" entry 1: model "" must start with a letter or digit and hold only printable ASCII, with no space or comma',
     );
     assertRefused(
       { "bug-fix": [claude("claude-opus-5-5", "Extra High")] },
