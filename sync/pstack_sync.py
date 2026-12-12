@@ -76,7 +76,7 @@ TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("`run_in_background: true`", r"run_in_background"),
         ("`resume`", r"`resume`"),
         ("`file_attachments`", r"file_attachments"),
-        ("claude-", r"\bclaude-[a-z]+-\d"),
+        ("claude-", r"\bclaude-(\d|[a-z]+-(\d|\*|(low|medium|high|xhigh|max)\b))"),
         # The adapter writes these two slugs as `grok-*` and `gpt-*`.
         ("grok-", r"\bgrok-[\d*]"),
         ("gpt-", r"\bgpt-[\d*]"),
@@ -90,7 +90,7 @@ TERMS: tuple[tuple[str, re.Pattern[str]], ...] = tuple(
         ("SendToUser", r"SendToUser"),
         ("update_state", r"update_state"),
         ("Bugbot", r"Bugbot"),
-        ("Cursor Automations", r"Cursor [Aa]utomation|cursor\.(sh|com)/automations"),
+        ("Cursor Automations", r"(?i:cursor automation)|cursor\.(sh|com)/automations"),
         ("cloud agents", r"[Cc]loud [Aa]gent"),
         ("built-in PR tool", r"built-in PR tool"),
         ("/pstack:<skill>", r"/pstack:"),
@@ -104,7 +104,7 @@ PATH_START = re.compile(r"(?<![^\W_])(?<!-)(~/)?\.cursor(?![\w-]|\.[\w-])")
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)")
 # Where a segment ends inside a code span, and outside one.
 SEGMENT_END = {True: re.compile(r"/"), False: re.compile(r"/|[ \t]|\]\(")}
-# What the last segment of a path drops at its end.
+# What the last segment of a path outside a code span drops at its end.
 TRAILING = re.compile(r"""[.,;:!?)\]}>"'*_`|]+$""")
 # A skill named in bold or as a slash command, on a line with no link to it.
 ROUTE_KEY = "Run another pstack skill"
@@ -133,7 +133,11 @@ def path_keys(line: str) -> list[str]:
     start = 0
     for span in CODE_SPAN.finditer(line):
         keys += keys_in_text(line[start:span.start()], code=False)
-        keys += keys_in_text(span.group(2), code=True)
+        content = span.group(2)
+        # CommonMark strips one space from each side of a padded span.
+        if content.startswith(" ") and content.endswith(" ") and content.strip(" "):
+            content = content[1:-1]
+        keys += keys_in_text(content, code=True)
         start = span.end()
     return keys + keys_in_text(line[start:], code=False)
 
@@ -150,7 +154,7 @@ def keys_in_text(text: str, code: bool) -> list[str]:
         end = SEGMENT_END[code].search(text, position + 1)
         stop = end.start() if end else len(text)
         segment = text[position + 1:stop]
-        if not end or end.group() != "/":
+        if not code and (not end or end.group() != "/"):
             segment = TRAILING.sub("", segment)
         keys.append(f".cursor/{segment}" if segment else bare)
         position = stop
