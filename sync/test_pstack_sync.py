@@ -528,6 +528,8 @@ REJECTED_FRONT = (
      at(4, "disable-model-invocation is yes" + FLAG_CAUSE)),
     ("block header with a trailing space", skill_text("description: >- \n  Folded here.\n"),
      at(3, f"description {TRAILING_CAUSE}")),
+    ("rejected block header with a trailing space", skill_text("description: > \n  Folded.\n"),
+     at(3, "description block header >; only >- is accepted")),
     ("double quotes with a trailing space", skill_text('description: "Quoted here." \n'),
      at(3, f"description {TRAILING_CAUSE}")),
     ("other value with a trailing space", skill_text("description: Describe it.\nicon: crown \n"),
