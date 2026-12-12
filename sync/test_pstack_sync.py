@@ -884,6 +884,9 @@ PATH_RULES = (
     ),
     (2, "See `[.cursor/rules](x/y)` here.", (".cursor/rules](x",)),
     (2, "See `.cursor/rules here.", (".cursor/rules",)),
+    (2, "See ` .cursor/rules ` here.", (".cursor/rules",)),
+    (2, "See `.cursor/rules ` here.", (".cursor/rules ",), (".cursor/rules",)),
+    (2, "See ` .cursor/rules  ` here.", (".cursor/rules ",), (".cursor/rules",)),
     (3, "Read .cursor/rules archive/file.md first.", (".cursor/rules",)),
     (3, "Read .cursor/rules\tarchive/file.md first.", (".cursor/rules",)),
     (3, "See [.cursor/rules](../../README.md) here.", (".cursor/rules",), (".cursor/rules](..",)),
@@ -908,10 +911,35 @@ PATH_RULES = (
     (4, "See .cursor/rules-", (".cursor/rules-",), (".cursor/rules",)),
     (4, "See .cursor/rules.bak here.", (".cursor/rules.bak",)),
     (4, "See .cursor/rules./file here.", (".cursor/rules.",)),
+    (4, "See `.cursor/rules_` here.", (".cursor/rules_",)),
+    (4, "See `.cursor/rules.` here.", (".cursor/rules.",), (".cursor/rules",)),
+    (4, "See .cursor/rules_ here.", (".cursor/rules",), (".cursor/rules_",)),
     (4, "See .cursor/ here.", (".cursor",)),
     (4, "See ~/.cursor/ here.", ("~/.cursor",)),
     (4, "See ~/.cursor/skills/x here.", (".cursor/skills",)),
     (4, "Keys live in .cursor/.env here.", (".cursor/.env",)),
+)
+
+# Forms on both sides of a term's pattern: the key, text the pattern must
+# find, and text it must not.
+TERM_FORMS = (
+    (
+        "claude-",
+        (
+            "claude-opus-5-5-xhigh-fast", "claude-4-sonnet", "claude-3-5-haiku",
+            "claude-fable-high", "claude-opus-xhigh-fast", "claude-opus-*", "claude-fable-*",
+            "claude-opus-low", "claude-sonnet-medium", "claude-opus-max",
+        ),
+        ("claude-code", "claude-code.md", ".claude-plugin", "claude-plugin", "claude-fable"),
+    ),
+    (
+        "Cursor Automations",
+        (
+            "Cursor Automations", "cursor automation", "CURSOR AUTOMATION",
+            "cursor.sh/automations", "cursor.com/automations",
+        ),
+        (".cursor/automations/",),
+    ),
 )
 
 
@@ -1003,6 +1031,13 @@ class LeftoverTermTest(SyncTest):
             with self.subTest(rule=rule, line=line):
                 hits = tool.terms_in("notes.md", line, frozenset())
                 self.assertEqual({hit.key for hit in hits}, set(keys))
+
+    def test_each_term_finds_its_forms_and_no_other(self) -> None:
+        for key, found, missed in TERM_FORMS:
+            for form in found + missed:
+                with self.subTest(form=form):
+                    hits = tool.terms_in("notes.md", f"See {form} here.", frozenset())
+                    self.assertEqual(key in {hit.key for hit in hits}, form in found)
 
     def test_a_space_in_a_code_span_stays_in_the_path(self) -> None:
         self.add_upstream_file("Read `.cursor/rules archive/file.md` first.")
