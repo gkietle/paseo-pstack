@@ -186,6 +186,92 @@ class AssetNotice(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("FAIL docs/assets/icons/bot.svg: no row", out)
 
+    def test_fails_on_a_file_directly_in_assets_that_no_rule_allows(self) -> None:
+        files = [
+            "gen_view.py",
+            "view.html",
+            "view.png",
+            ".gitignore",
+            "__pycache__/gen_view.cpython-311.pyc",
+            "icons/bot.svg",
+        ]
+        table = HEADER + "| `icons/` | `bot` | Lucide | 1.0 | ISC |\n"
+        status, out = run(files, table)
+        self.assertEqual((status, out), (0, "ok   every icon and logo has a row in docs/assets/NOTICE.md\n"))
+        # A .png needs an .html of the same name beside it.
+        status, out = run(
+            files + ["logo.svg", "orphan.png", "notes.md", "README"], table
+        )
+        rule = (
+            ": not NOTICE.md, a .py or .html file, or a .png beside the .html of"
+            " its name; put a third-party file under icons/ or logos/\n"
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            out,
+            "FAIL docs/assets/README" + rule
+            + "FAIL docs/assets/logo.svg" + rule
+            + "FAIL docs/assets/notes.md" + rule
+            + "FAIL docs/assets/orphan.png" + rule
+            + HINT + "\n",
+        )
+
+    def test_counts_a_placeholder_cell_as_empty(self) -> None:
+        files = ["icons/a.svg", "icons/b.svg", "icons/c.svg", "icons/d.svg"]
+        status, out = run(
+            files,
+            HEADER
+            + "| `icons/` | `a` | Unknown Labs | 1.0-rc | CC0-1.0 |\n"
+            + "| `icons/` | `b` | TBD Icons | 2.0? | n/a-1 |\n"
+            + "| `icons/` | `c, d` | Lucide | 1.0 | ISC |\n",
+        )
+        self.assertEqual((status, out), (0, "ok   every icon and logo has a row in docs/assets/NOTICE.md\n"))
+        status, out = run(
+            files,
+            HEADER
+            + "| `icons/` | `a` | --- | – | `—` |\n"
+            + "| `icons/` | `b` | ? | ?? | TBD |\n"
+            + "| `icons/` | `c` | ` todo ` | N / A | None |\n"
+            + "| `icons/` | `d` | UNKNOWN | 1.0 | ISC |\n",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            out,
+            "".join(
+                f"FAIL docs/assets/icons/{f}.svg: its row in docs/assets/NOTICE.md"
+                f" has no {key}\n"
+                for f, key in [
+                    ("a", "source"), ("a", "version"), ("a", "license"),
+                    ("b", "source"), ("b", "version"), ("b", "license"),
+                    ("c", "source"), ("c", "version"), ("c", "license"),
+                    ("d", "source"),
+                ]
+            )
+            + HINT + "\n",
+        )
+
+    def test_splits_a_row_only_on_a_pipe_with_no_backslash_before_it(self) -> None:
+        # The escaped pipe stays in the Source cell, so the License cell is
+        # the empty one.
+        status, out = run(
+            ["icons/bot.svg"],
+            HEADER + r"| `icons/` | `bot` | Lucide \| npm | 1.0 |  |" + "\n",
+        )
+        self.assertEqual(
+            (status, out),
+            (
+                1,
+                "FAIL docs/assets/icons/bot.svg: its row in docs/assets/NOTICE.md"
+                " has no license\n" + HINT + "\n",
+            ),
+        )
+        # \| reads as | in the Files cell, so the row names a|b.
+        status, out = run(
+            ["icons/bot.svg", "icons/a|b.svg"],
+            HEADER + r"| `icons/` | `bot`, `a\|b` | Lucide \| npm | 1.0 | ISC |" + "\n",
+        )
+        self.assertEqual((status, out), (0, "ok   every icon and logo has a row in docs/assets/NOTICE.md\n"))
+
 
 if __name__ == "__main__":
     unittest.main()
