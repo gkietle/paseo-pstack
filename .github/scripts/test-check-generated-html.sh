@@ -148,6 +148,12 @@ d=$(repo extra "$extra")
 expect "a generator that writes docs/extra.html fails" 1 "FAIL docs/extra.html: a generator added it (first run)
 $hint" "$d"
 
+# The snapshot shows whether a write through the symlink reached source.md.
+d=$(repo symlink "$extra" docs/source.md before)
+ln -s "$d/docs/source.md" "$d/docs/extra.html"
+expect "a generator that writes to an absolute symlink fails and leaves its target as it was" 1 "FAIL docs/extra.html: a generator changed it (first run)
+$hint" "$d"
+
 d=$(repo extra-edit "$extra" docs/extra.html '<p>hand edit</p>')
 expect "a hand edit to docs/extra.html, which a generator writes, fails" 1 "FAIL docs/extra.html: a generator changed it (first run)
 $hint" "$d"

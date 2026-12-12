@@ -4,9 +4,10 @@
 # them, or when a run adds, changes or deletes any other file, ignored or
 # not. It never writes the checkout it runs in. It copies the tracked files
 # and the untracked files that .gitignore does not ignore into a scratch
-# folder with its own git index, and works there. Each run deletes every
-# HTML file under docs/assets/ in the copy first, so a file that no
-# generator writes is missing after it.
+# folder with its own git index, and works there. In the copy, a symlink is
+# a file that holds its target path. Each run deletes every HTML file under
+# docs/assets/ in the copy first, so a file that no generator writes is
+# missing after it.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 work=$(mktemp -d)
@@ -19,6 +20,15 @@ git ls-files -z --cached --others --exclude-per-directory=.gitignore |
   done >"$work/files"
 mkdir "$work/copy"
 tar --null --files-from="$work/files" -cf - | tar -C "$work/copy" -xf -
+# A symlink in the copy could lead a generator back into the checkout, so
+# each one becomes a file that holds its target, as git writes a symlink
+# where core.symlinks is false.
+find "$work/copy" -type l -print0 |
+  while IFS= read -r -d '' l; do
+    t=$(readlink "$l")
+    rm "$l"
+    printf '%s' "$t" >"$l"
+  done
 
 # From here on, git works on the copy only, without the caller's repository
 # or settings.
