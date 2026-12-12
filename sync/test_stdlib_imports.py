@@ -4,9 +4,9 @@ standard library. Run: python3 -m unittest discover -s sync
 It reads each .py file in the folders below, at any depth, with ast, without
 running it. It skips __pycache__ folders. An import passes when its top module
 is in sys.stdlib_module_names of the Python that runs the test, or is a
-sibling: a .py file or a package folder, one with __init__.py, in the same
-folder as the importing file. CI runs it on Python 3.11 as well, so a module
-added to the standard library after 3.11 fails.
+sibling. A sibling is a .py file, or a package folder with __init__.py, in the
+same folder as the importing file. CI runs it on Python 3.11 as well, so a
+module added to the standard library after 3.11 fails.
 
 A call to __import__ or import_module, by name or as an attribute such as
 importlib.import_module("yaml"), fails too, since this test cannot see which
