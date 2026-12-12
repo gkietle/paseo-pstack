@@ -553,6 +553,17 @@ describe("agents that Paseo opens for itself", () => {
     assert.equal(existsSync(path.join(paseoHome, "plugin-data")), false);
   });
 
+  it("does not write the role models file or warn for a helper agent when the installed folder is found", async (t) => {
+    // With config.json in place, an agent that passed the helper rule would get the file written.
+    writeConfig({ "paseo-pstack": { path: install("a") } });
+    t.mock.method(console, "info", () => {});
+    const warn = warnings(t);
+    const open = startPlugin({ principles: "on" });
+    for (const title of helperTitles) await open({}, { title });
+    assert.equal(warn.mock.callCount(), 0);
+    assert.equal(existsSync(roleModelsFile()), false);
+  });
+
   it("gives a child agent the worker line, whatever its title", async () => {
     const directory = install("a");
     writeConfig({ "paseo-pstack": { path: directory } });
