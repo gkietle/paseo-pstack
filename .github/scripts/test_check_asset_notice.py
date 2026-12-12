@@ -25,6 +25,7 @@ def run(files: list[str], table: str) -> tuple[int, str]:
         for folder in ("icons", "logos"):
             (assets / folder).mkdir(parents=True)
         for name in files:
+            (assets / name).parent.mkdir(parents=True, exist_ok=True)
             (assets / name).write_text("<svg/>\n", encoding="utf-8")
         (assets / "NOTICE.md").write_text(
             "# Third-party files\n\nIntro.\n\n" + table + "\nAfter.\n",
@@ -78,6 +79,32 @@ class AssetNotice(unittest.TestCase):
             "FAIL docs/assets/logos/github.svg: its row in docs/assets/NOTICE.md has no license\n"
             + HINT + "\n",
         )
+
+    def test_fails_on_a_file_in_a_subfolder_with_no_row(self) -> None:
+        status, out = run(
+            ["icons/bot.svg", "icons/vendor/review.svg"],
+            # A row for the top folder does not cover a file in a subfolder.
+            HEADER + "| `icons/` | `bot`, `review` | Lucide | 1.0 | ISC |\n",
+        )
+        self.assertEqual(status, 1)
+        self.assertEqual(
+            out,
+            "FAIL docs/assets/icons/vendor/review.svg: no row in"
+            " docs/assets/NOTICE.md with its source, version and license\n"
+            + HINT + "\n",
+        )
+
+    def test_passes_when_a_file_in_a_subfolder_has_a_row(self) -> None:
+        files = ["icons/bot.svg", "icons/vendor/review.svg"]
+        bot = HEADER + "| `icons/` | `bot` | Lucide | 1.0 | ISC |\n"
+        status, out = run(
+            files, bot + "| `icons/vendor/` | `review` | Lucide | 1.0 | ISC |\n"
+        )
+        self.assertEqual((status, out), (0, "ok   every icon and logo has a row in docs/assets/NOTICE.md\n"))
+        # Without that row the same files fail, so the row is what passes.
+        status, out = run(files, bot)
+        self.assertEqual(status, 1)
+        self.assertIn("FAIL docs/assets/icons/vendor/review.svg: no row", out)
 
     def test_ignores_tables_with_another_header(self) -> None:
         status, out = run(

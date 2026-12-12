@@ -2,6 +2,8 @@
 
 The diagram generators read these files and inline them into the generated HTML, and so into the PNG files. Each file is unchanged from its package.
 
+A file in a subfolder gets its own row, with the subfolder in the `Folder` cell, such as `icons/vendor/`. A row for `icons/` covers only the files directly in `icons/`.
+
 | Folder | Files | Source | Version | License |
 |---|---|---|---|---|
 | `icons/` | `bot`, `calendar-clock`, `file-text`, `folder-tree`, `git-pull-request`, `list`, `refresh-cw`, `shield-check`, `sliders-horizontal`, `terminal`, `user-round`, `users`, `webhook` | [Lucide](https://lucide.dev), npm package `lucide-static` | 1.88.0 | ISC. `terminal` is derived from Feather, MIT. |
