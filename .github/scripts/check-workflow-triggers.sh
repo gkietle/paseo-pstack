@@ -2,11 +2,12 @@
 # Fails when a workflow file in <folder> names the pull_request_target trigger.
 # With no YAML parser, a plain word match is the one test that catches every
 # form: a map key, a list item, a single event, quoted. So a comment that names
-# the trigger fails too.
+# the trigger fails too. The script reads every *.yml and *.yaml file, hidden
+# files and upper-case names too, the same files as check-workflow-dispatch.sh.
 #
 # Usage: check-workflow-triggers.sh [<folder>]   (default .github/workflows)
 set -euo pipefail
-shopt -s nullglob
+shopt -s nullglob dotglob nocaseglob
 
 folder=${1:-.github/workflows}
 files=("$folder"/*.yml "$folder"/*.yaml)

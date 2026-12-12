@@ -128,6 +128,8 @@ form_case quoted "a quoted event key fails" $'on:\n  "pull_request":\n  workflow
 form_case empty "an on: with no events fails" $'on:\njobs:\n  a:\n    runs-on: ubuntu-latest'
 form_case shallow "a line indented less than the first event fails" $'on:\n    pull_request:\n  workflow_dispatch:'
 form_case twice "a second on: key fails" $'on:\n  pull_request:\non:\n  workflow_dispatch:'
+form_case uesc "a double-quoted event key with a unicode escape for an underscore fails" $'on:\n  "pull_request\\u005ftarget":\n  workflow_dispatch:'
+form_case xesc "a flow list on the on: line with a hex escape for an underscore fails" $'on: ["pull_request\\x5ftarget"]'
 
 d=$(folder flowmap release.yml 'on: {push: {paths: ["docs/issue #1.md"]}, pull_request: {}}')
 expect "a flow map fails, also when a # inside a string comes before pull_request" 1 "FAIL $d/release.yml: $no_form
@@ -166,6 +168,20 @@ bytes_case nel "a NEL fails" release.yml $'on:\n  push:\xc2\x85  pull_request:'
 bytes_case ls "a U+2028 line separator fails" release.yml $'on:\n  push:\xe2\x80\xa8  pull_request:'
 bytes_case bom "a byte order mark fails" ci-a.yml $'\xef\xbb\xbfon:\n  pull_request:\n  workflow_dispatch:'
 
+# utf16 <text>: prints <text> as UTF-16LE with a byte order mark. A shell
+# variable cannot hold the NUL bytes, so this writes the file itself.
+utf16() {
+  local s=$1 i
+  printf '\xff\xfe'
+  for ((i = 0; i < ${#s}; i++)); do
+    printf '%s\0' "${s:i:1}"
+  done
+}
+mkdir "$tmp/utf16"
+utf16 $'on:\n  pull_request_target:\n' >"$tmp/utf16/release.yml"
+expect "a UTF-16 file with a byte order mark fails" 1 "FAIL $tmp/utf16/release.yml: $no_bytes
+$form" "$tmp/utf16"
+
 # line_case <folder> <name> <line> <message> <content>: a ci-a.yml that fails
 # on line <line>.
 line_case() {
@@ -190,5 +206,6 @@ line_case midb "a bracket inside a list item fails" 3 "$in_item" $'on:\n  pull_r
 line_case wrong "a bracket that closes the wrong list fails" 3 "$in_item" $'on:\n  pull_request:\n    branches: {a]\n  workflow_dispatch: x}'
 line_case anchor "an anchor fails" 3 "$no_prop" $'on:\n  pull_request:\n    branches: &b [x,\n  workflow_dispatch: y]'
 line_case qkey "a ? key fails" 3 "$no_prop" $'on:\n  pull_request:\n    ? [x,\n  workflow_dispatch: y]'
+line_case split "a double-quoted event key split by a backslash at the end of its first line fails" 2 "$no_close" $'on:\n  "pull_request_\\\n  target":\n  workflow_dispatch:'
 
 exit "$failures"

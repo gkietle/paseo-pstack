@@ -71,4 +71,12 @@ expect "each file and line is named" 1 "FAIL $d/a.yml:1: $t
 FAIL $d/b.yml:2: $t
 $reason" "$d"
 
+d=$(folder hidden .hidden.yml $'on:\n  '"$t"$':')
+expect "a hidden file fails" 1 "FAIL $d/.hidden.yml:2: $t
+$reason" "$d"
+
+d=$(folder upper EVIL.YML $'on:\n  '"$t"$':')
+expect "an upper-case file name fails" 1 "FAIL $d/EVIL.YML:2: $t
+$reason" "$d"
+
 exit "$failures"
