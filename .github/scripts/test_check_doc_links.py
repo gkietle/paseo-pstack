@@ -208,6 +208,16 @@ class DocLinks(unittest.TestCase):
             fails("README.md:2: bad\\_name.md: no tracked file bad_name.md"),
         )
 
+    def test_reads_markdown_files_with_any_case_of_md_or_markdown(self) -> None:
+        self.assertEqual(
+            run({"a.MD": "[a](gone.md)\n", "b.markdown": "[b](gone.md)\n", "c.Markdown": "[c](gone.md)\n"}),
+            fails(
+                "a.MD:1: gone.md: no tracked file gone.md",
+                "b.markdown:1: gone.md: no tracked file gone.md",
+                "c.Markdown:1: gone.md: no tracked file gone.md",
+            ),
+        )
+
     def test_does_not_read_links_to_other_sites(self) -> None:
         status, out = run(
             {

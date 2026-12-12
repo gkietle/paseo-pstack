@@ -1,9 +1,10 @@
-r"""Fails when a relative link in a tracked Markdown file outside pstack/
-points at no tracked file, or when its #L<a> or #L<a>-L<b> fragment names
-lines the file does not have: a greater than b, line 0, or a line past the
-file's last line. The check skips links in code spans and fenced code
-blocks. It does not read links to other sites, with a scheme such as https:
-or mailto:. The sync tool's lint checks the links of the port in pstack/.
+r"""Reads each tracked file outside pstack/ whose name ends in .md or
+.markdown, in any case. Fails when a relative link in one points at no
+tracked file, or when its #L<a> or #L<a>-L<b> fragment names lines the file
+does not have: a greater than b, line 0, or a line past the file's last line.
+The check skips links in code spans and fenced code blocks. It does not read
+links to other sites, with a scheme such as https: or mailto:. The sync
+tool's lint checks the links of the port in pstack/.
 
 A link is an inline link or image, [text](target) or ![text](target), or a
 reference definition, [label]: target. The check reads a target that starts
@@ -110,7 +111,7 @@ def main() -> int:
     found = []
     checked = ranges = 0
     for source in sorted(tracked):
-        if not source.endswith(".md") or source.startswith("pstack/"):
+        if not source.lower().endswith((".md", ".markdown")) or source.startswith("pstack/"):
             continue
         text = (root / source).read_text(encoding="utf-8")
         for number, target in links(text):
