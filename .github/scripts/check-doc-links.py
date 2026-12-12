@@ -1,4 +1,4 @@
-"""Fails when a relative link in a tracked Markdown file outside pstack/
+r"""Fails when a relative link in a tracked Markdown file outside pstack/
 points at no tracked file, or when its #L<a> or #L<a>-L<b> fragment names
 lines the file does not have: a greater than b, line 0, or a line past the
 file's last line. The check skips links in code spans and fenced code
@@ -7,7 +7,9 @@ or mailto:. The sync tool's lint checks the links of the port in pstack/.
 
 A link is an inline link or image, [text](target) or ![text](target), or a
 reference definition, [label]: target. The check reads a target that starts
-with / from the repository root, as GitHub does. It does not read HTML tags.
+with / from the repository root, as GitHub does. A backslash before
+punctuation makes that character text, as in Markdown, so \[a](b) is no
+link and [a](b\_c.md) points at b_c.md. It does not read HTML tags.
 A target counts only when git tracks it, so a file that is only in the work
 tree fails. The check lists files with git ls-files and writes no file.
 
@@ -41,6 +43,8 @@ INLINE = re.compile(
 )
 # [^note]: is a footnote, not a link. The target can start on the next line.
 REFERENCE = re.compile(r"^ {0,3}\[(?!\^)[^\]]+\]:[ \t]*(?:\n[ \t]*)?" + TARGET, re.M)
+# A backslash before ASCII punctuation makes that character text.
+ESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
 SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
 LINES = re.compile(r"L(\d+)(?:-L(\d+))?")
 
@@ -74,13 +78,17 @@ def without_code(text: str) -> str:
 
 
 def links(text: str) -> list[tuple[int, str]]:
-    """Each link's line number and target, in the order they appear."""
+    """Each link's line number and target as written, in the order they
+    appear."""
     text = without_code(text)
-    found = [
-        (match.start(), match.group(1) if match.group(1) is not None else match.group(2))
-        for pattern in (INLINE, REFERENCE)
-        for match in pattern.finditer(text)
-    ]
+    # The patterns read the text with each escape blanked, so an escaped
+    # bracket starts or ends no link. The target comes from the text itself.
+    masked = ESCAPE.sub("\0\0", text)
+    found = []
+    for pattern in (INLINE, REFERENCE):
+        for match in pattern.finditer(masked):
+            group = 1 if match.group(1) is not None else 2
+            found.append((match.start(), text[match.start(group) : match.end(group)]))
     return [(text.count("\n", 0, start) + 1, target) for start, target in sorted(found)]
 
 
@@ -109,7 +117,7 @@ def main() -> int:
             if SCHEME.match(target) or target.startswith("//"):
                 continue
             checked += 1
-            path, _, fragment = target.partition("#")
+            path, _, fragment = ESCAPE.sub(r"\1", target).partition("#")
             path = unquote(path.partition("?")[0])
             if path.startswith("/"):
                 name = posixpath.normpath(path.lstrip("/") or ".")

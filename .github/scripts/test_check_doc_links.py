@@ -197,6 +197,17 @@ class DocLinks(unittest.TestCase):
             fails("README.md:3: gone.md: no tracked file gone.md"),
         )
 
+    def test_reads_backslash_escapes_as_text(self) -> None:
+        self.assertEqual(
+            run(
+                {
+                    "README.md": "[a](README\\.md) resolves, and \\[b](gone.md) is no link.\n"
+                    "[c\\]d](bad\\_name.md)\n",
+                }
+            ),
+            fails("README.md:2: bad\\_name.md: no tracked file bad_name.md"),
+        )
+
     def test_does_not_read_links_to_other_sites(self) -> None:
         status, out = run(
             {
