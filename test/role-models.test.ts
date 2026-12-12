@@ -112,6 +112,12 @@ describe("the roleModels document: accepted", () => {
     assert.deepEqual(entriesOf(values, "perf-issue"), values["perf-issue"]);
   });
 
+  it("model IDs of printable ASCII that start with a letter or digit, such as every ID in the family table", () => {
+    for (const model of [...Object.keys(KNOWN_MODELS), "mistral-large-3", "claude-fable-6", "o9", "vendor/model:v1.2"]) {
+      assert.equal(modelTarget("claude", model, "high").model, model);
+    }
+  });
+
   it("parsing a stored document twice gives the same roles, as a save and a load both parse", () => {
     const values = { "arena runners": [opus, gemini], "bug-fix": [INHERIT, opus], default: [gpt] };
     assert.deepEqual(roleModelsOf(JSON.parse(JSON.stringify(values))), roleModelsOf(values));
@@ -347,9 +353,13 @@ describe("the roleModels document: refused by the strict check, which a save run
     );
   });
 
-  it("not a model ID of printable ASCII that starts with a letter or digit", () => {
-    for (const model of [...Object.keys(KNOWN_MODELS), "mistral-large-3", "claude-fable-6", "o9", "vendor/model:v1.2"]) {
-      assert.equal(modelTarget("claude", model, "high").model, model);
+  it("a model ID with a control character or a character outside ASCII", () => {
+    for (const character of ["\x1b", "\x7f", "é"]) {
+      const model = `claude-opus-5-5${character}`;
+      assertRefused(
+        { "bug-fix": [claude(model)] },
+        `roleModels "bug-fix" entry 1: model ${JSON.stringify(model)} must start with a letter or digit and hold only printable ASCII, with no space or comma`,
+      );
     }
   });
 
@@ -366,13 +376,6 @@ describe("the roleModels document: refused by the strict check, which a save run
       { "bug-fix": [claude("")] },
       'roleModels "bug-fix" entry 1: model "" must start with a letter or digit and hold only printable ASCII, with no space or comma',
     );
-    for (const control of ["\x1b", "\x7f"]) {
-      const model = `claude-opus-5-5${control}`;
-      assertRefused(
-        { "bug-fix": [claude(model)] },
-        `roleModels "bug-fix" entry 1: model ${JSON.stringify(model)} must start with a letter or digit and hold only printable ASCII, with no space or comma`,
-      );
-    }
     assertRefused(
       { "bug-fix": [claude("claude-opus-5-5", "Extra High")] },
       'roleModels "bug-fix" entry 1: thinking "Extra High" must be a lowercase thinking option ID, such as high',
