@@ -33,11 +33,11 @@ def foreign_imports(root: Path, folder: str) -> list[str]:
     files = sorted(
         p
         for p in (root / folder).rglob("*.py")
-        if "__pycache__" not in p.relative_to(root / folder).parts
+        if p.is_file() and "__pycache__" not in p.relative_to(root / folder).parts
     )
     found = []
     for path in files:
-        siblings = {p.stem for p in path.parent.glob("*.py")}
+        siblings = {p.stem for p in path.parent.glob("*.py") if p.is_file()}
         siblings |= {p.parent.name for p in path.parent.glob("*/__init__.py")}
         allowed = set(sys.stdlib_module_names) | siblings
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -127,8 +127,12 @@ class StdlibImports(unittest.TestCase):
                 # A folder without __init__.py is not a package folder.
                 "data/table.json": "{}\n",
                 # A sibling is in the same folder as the importing file.
-                "a/b/deep.py": "import deep_helper\nimport helper\nimport requests\n",
+                "a/b/deep.py": (
+                    "import deep_helper\nimport helper\nimport requests\nimport example\n"
+                ),
                 "a/b/deep_helper.py": "X = 1\n",
+                # A folder whose name ends in .py is neither read nor a sibling.
+                "a/b/example.py/data.json": "{}\n",
                 "__pycache__/stale.py": "import requests\n",
             }.items():
                 (lib / name).parent.mkdir(parents=True, exist_ok=True)
@@ -142,6 +146,7 @@ class StdlibImports(unittest.TestCase):
             [
                 f"{deep}:2: helper is not in the standard library of Python {version}",
                 f"{deep}:3: requests is not in the standard library of Python {version}",
+                f"{deep}:4: example is not in the standard library of Python {version}",
                 f"{init}:1: yaml is not in the standard library of Python {version}",
                 f"{top}:3: deep_helper is not in the standard library of Python {version}",
                 f"{top}:4: data is not in the standard library of Python {version}",
