@@ -76,6 +76,13 @@ fi
 git push --quiet origin "$branch"
 gh pr create --base main --head "$branch" \
   --title "chore(sync): move the pstack pin to ${new:0:12}" --body-file "$body"
+# Try every dispatch before failing. A rerun of this script stops at the branch
+# check above and dispatches nothing, so a skipped dispatch would stay skipped.
+failed=0
 for workflow in "${workflows[@]}"; do
-  gh workflow run "$workflow" --ref "$branch"
+  if ! gh workflow run "$workflow" --ref "$branch"; then
+    echo "error: could not dispatch $workflow on $branch; run: gh workflow run $workflow --ref $branch" >&2
+    failed=1
+  fi
 done
+exit "$failed"
