@@ -151,6 +151,31 @@ class DocLinks(unittest.TestCase):
             fails("README.md:15: after.md#L9: line 9 is past the last line of after.md, line 1"),
         )
 
+    def test_skips_fences_in_list_items_and_quotes(self) -> None:
+        self.assertEqual(
+            run(
+                {
+                    "README.md": "1. ```markdown\n   [a](gone.md)\n   ```\n[b](bad.md)\n"
+                    "> - ~~~\n>   [c](gone.md)\n>   ~~~\n[d](bad.md)\n"
+                    # In a fence outside a quote, a fence line in a quote is
+                    # text, so it does not close the fence.
+                    "````markdown\n> ```\n[e](gone.md)\n````\n[f](bad.md)\n",
+                }
+            ),
+            fails(
+                "README.md:4: bad.md: no tracked file bad.md",
+                "README.md:8: bad.md: no tracked file bad.md",
+                "README.md:13: bad.md: no tracked file bad.md",
+            ),
+        )
+
+    def test_a_code_span_of_three_backticks_opens_no_fence(self) -> None:
+        # The info string of a backtick fence holds no backtick.
+        self.assertEqual(
+            run({"README.md": "```sample``` and more.\n\n[a](bad.md)\n"}),
+            fails("README.md:3: bad.md: no tracked file bad.md"),
+        )
+
     def test_does_not_read_links_to_other_sites(self) -> None:
         status, out = run(
             {

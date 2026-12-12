@@ -23,7 +23,12 @@ import sys
 from pathlib import Path, PurePosixPath
 from urllib.parse import unquote
 
-FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})")
+# A fence line, after the quote markers and list markers of the blocks that
+# hold it. A fence closes only at the quote depth where it opened.
+OPENER = re.compile(
+    r"((?:[ \t]*(?:>|(?:[-+*]|\d{1,9}[.)])(?=[ \t])))*)[ \t]*(`{3,}|~{3,})(.*)"
+)
+CLOSER = re.compile(r"((?:[ \t]*>)*)[ \t]*(`{3,}|~{3,})\s*$")
 # A run of backticks opens a code span that the next run of the same length
 # closes, within one paragraph.
 CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)", re.S)
@@ -42,19 +47,22 @@ def without_code(text: str) -> str:
     """text with fenced code blocks and code spans blanked, so offsets and
     line numbers stay the same."""
     lines = text.split("\n")
-    fence = ""
+    fence, quotes = "", 0
     for i, line in enumerate(lines):
-        found = FENCE.match(line)
         if not fence:
-            if found:
-                fence = found.group(1)
+            found = OPENER.match(line)
+            # The info string of a backtick fence holds no backtick, so a
+            # line that starts with ```a``` starts with a code span.
+            if found and not (found.group(2)[0] == "`" and "`" in found.group(3)):
+                fence, quotes = found.group(2), found.group(1).count(">")
                 lines[i] = ""
         else:
+            found = CLOSER.match(line)
             if (
                 found
-                and found.group(1)[0] == fence[0]
-                and len(found.group(1)) >= len(fence)
-                and not line[found.end() :].strip()
+                and found.group(1).count(">") == quotes
+                and found.group(2)[0] == fence[0]
+                and len(found.group(2)) >= len(fence)
             ):
                 fence = ""
             lines[i] = ""
