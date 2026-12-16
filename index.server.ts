@@ -1,4 +1,6 @@
+import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
+import path from "node:path";
 import type {
   PluginHookPayload,
   PluginHookResult,
@@ -15,12 +17,14 @@ import {
   type InstallSkillsResult,
   type InstallStatusResult,
 } from "./shared/install.ts";
+import { checkUpstream, type CheckUpstreamResult } from "./shared/upstream.ts";
 import { applySettings as applyNow, type ApplyPaseo } from "./server/apply-settings.ts";
 import { CODEX, isCodex, withPaseoGrants, type ProviderConfigs } from "./server/codex-tool-policy.ts";
 import * as installer from "./server/install/run.ts";
-import { paseoHomeFromEnv } from "./server/port-root.ts";
+import { findPortRoot, paseoHomeFromEnv, PLUGIN_ID, type PortRoot } from "./server/port-root.ts";
 import type { OwnedSkills } from "./server/profiles.ts";
 import { runSkillCommand, type SkillSender } from "./server/run-skill.ts";
+import { buildAt, upstreamCommits } from "./server/upstream.ts";
 
 export type { ApplyPaseo, OwnedSkills, SkillSender };
 
@@ -28,12 +32,6 @@ const LOG_PREFIX = "[paseo-pstack]";
 
 /** The call the create hook makes. Paseo's `config.get()` returns the host's custom providers in `providers`. */
 export type ConfigReader = { config: { get(): Promise<{ config: { providers?: ProviderConfigs | undefined } }> } };
-
-/** Stands in for the upstream build until it is wired in, so Install fails before it touches anything. */
-const buildNotWired: installer.BuildUpstream = async () => ({
-  kind: "error",
-  message: "paseo-pstack cannot build upstream pstack yet: the upstream build is not wired into the plugin.",
-});
 
 /** The registrations this plugin uses. Paseo's full server context satisfies it. */
 export interface PstackServer {
@@ -47,6 +45,7 @@ export interface PstackServer {
   ): () => void;
   handle(contract: typeof installSkills, handler: (input: InstallSkillsInput) => Promise<InstallSkillsResult>): void;
   handle(contract: typeof installStatus, handler: () => Promise<InstallStatusResult>): void;
+  handle(contract: typeof checkUpstream, handler: () => Promise<CheckUpstreamResult>): void;
   handle(
     contract: typeof applySettings,
     handler: (input: Record<string, never>, context: { paseo: ApplyPaseo }) => Promise<ApplySettingsResult>,
@@ -58,8 +57,14 @@ export interface PstackServer {
   ): void;
 }
 
-/** The plugin, given what it reads and builds outside Paseo's API. */
-export function createPlugin({ ownedSkills, build }: { ownedSkills: OwnedSkills; build: installer.BuildUpstream }) {
+/** What the plugin reads and builds outside Paseo's API. Tests pass stand-ins. */
+export type PluginDeps = {
+  ownedSkills: OwnedSkills;
+  build: installer.BuildUpstream;
+  upstream: () => Promise<CheckUpstreamResult>;
+};
+
+export function createPlugin({ ownedSkills, build, upstream }: PluginDeps) {
   return function contribute(server: PstackServer) {
     const settings = server.registerSettings(pstackSettings);
 
@@ -95,13 +100,35 @@ export function createPlugin({ ownedSkills, build }: { ownedSkills: OwnedSkills;
       installer.installCommit({ commit, build, home: homedir(), paseoHome: paseoHomeFromEnv(process.env) }),
     );
     server.handle(installStatus, () => installer.installStatus({ home: homedir() }));
+    server.handle(checkUpstream, upstream);
     server.handle(runSkill, (input, { paseo }) => runSkillCommand({ input, paseo, home: homedir() }));
 
     return () => {};
   };
 }
 
+/** The installed plugin folder, which holds the sync tool, its rules, the adapter and `pstack.pin`. */
+async function pluginRoot(): Promise<{ kind: "found"; root: PortRoot } | { kind: "error"; message: string }> {
+  const found = await findPortRoot({ paseoHome: paseoHomeFromEnv(process.env) });
+  if (found.kind === "found") return found;
+  // Paseo sends a handler's error text to the page, so the paths in the reason go only to the log.
+  console.warn(`${LOG_PREFIX} ${found.kind === "missing" ? found.reason : "more than one installation of the plugin"}`);
+  return { kind: "error", message: "paseo-pstack cannot find its installed folder, so it cannot build upstream pstack." };
+}
+
 export default createPlugin({
   ownedSkills: () => installer.ownedSkills({ home: homedir() }),
-  build: buildNotWired,
+  async build(commit) {
+    const root = await pluginRoot();
+    if (root.kind === "error") return { kind: "error", message: `${root.message} The installed skills were not changed.` };
+    // Each build gets its own folder here; the installer deletes it after the run.
+    const workDir = path.join(paseoHomeFromEnv(process.env), "plugin-data", PLUGIN_ID, "builds");
+    await mkdir(workDir, { recursive: true });
+    return buildAt({ pluginRoot: root.root, commit, workDir });
+  },
+  async upstream() {
+    const root = await pluginRoot();
+    if (root.kind === "error") throw new Error(root.message);
+    return upstreamCommits({ pluginRoot: root.root });
+  },
 }) satisfies PluginServerContribution;

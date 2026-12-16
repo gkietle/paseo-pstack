@@ -7,8 +7,13 @@ import { markTarget, type Mark } from "../shared/marks.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 import type { HostRead } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
-import { FOLLOW_UP, MARKER, MARKER_LINE } from "./principle-line.ts";
 import { PROFILE_MARK } from "../shared/apply-settings.ts";
+
+/** The line that a child opened from a role ends every reply with. `MARKER_LINE` is the last line of every brief to that child. */
+export const MARKER = "pstack: brief read";
+export const MARKER_LINE = `End every reply with the line \`${MARKER}\`.`;
+/** The one message to a child whose finished turn did not end with the marker. */
+export const FOLLOW_UP = `Your last reply did not end with the line \`${MARKER}\`. Send your reply again and end it with that line.`;
 
 /** The absolute path of a role models file that exists. */
 export type RoleModelsFile = string & { readonly __brand: "RoleModelsFile" };

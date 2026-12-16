@@ -3,7 +3,8 @@ import { Text } from "react-native";
 import { usePaseo, useRpc, useSettings, type PluginSurfaceProps, type SettingsState } from "@getpaseo/plugin/client";
 import { SettingsAction, SettingsCard, SettingsRow, SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
 import { PROFILE_IDS, applySettings, type ApplySettingsResult } from "../shared/apply-settings.ts";
-import { checkUpstream, installSkills, installStatus, type InstallSkillsResult } from "./pending-contracts.ts";
+import { installSkills, installStatus, type InstallSkillsResult } from "../shared/install.ts";
+import { checkUpstream } from "../shared/upstream.ts";
 import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
 import { applyAfterWrite } from "./apply-after-write.ts";
 import { RoleModelsSection } from "./role-model-cards.tsx";
@@ -15,6 +16,8 @@ import {
   shortSha,
   skillGroups,
   upstreamLine,
+  reviewedLine,
+  offersReviewed,
   type Installed,
   type ProfileEntry,
   type Upstream,
@@ -75,7 +78,7 @@ function SkillsSection({ onInstalled }: { onInstalled(): void }) {
   const refresh = useCallback(async () => {
     setUpstream({ kind: "checking" });
     const checked = check({}).then(
-      (result): Upstream => result,
+      (result): Upstream => ({ kind: "checked", result }),
       (error: unknown): Upstream => ({ kind: "error", message: errorText(error) }),
     );
     await Promise.all([checked.then(setUpstream), readInstalled()]);
@@ -102,7 +105,9 @@ function SkillsSection({ onInstalled }: { onInstalled(): void }) {
 
   const busy = upstream.kind === "checking" || installed.kind === "reading" || install.kind === "running";
   const plan = installPlan(upstream, installed, busy);
+  const reviewedPlan = installPlan(upstream, installed, busy, "reviewed");
   const upstreamRow = upstreamLine(upstream);
+  const reviewedRow = reviewedLine(upstream);
   const installedRow = installedLine(installed);
   const installError =
     install.kind === "failed" ? install.message : install.kind === "done" && install.result.kind === "error" ? install.result.message : null;
@@ -112,6 +117,7 @@ function SkillsSection({ onInstalled }: { onInstalled(): void }) {
     <SettingsSection title="pstack skills">
       <SettingsCard>
         <SettingsRow label="Newest upstream commit" hint={upstreamRow.hint} error={upstreamRow.error} />
+        <SettingsRow label="Reviewed commit" hint={reviewedRow.hint} error={reviewedRow.error} />
         <SettingsRow label="Installed commit" hint={installedRow.hint} error={installedRow.error} />
         <SettingsAction
           label="Check upstream and the installed commit again"
@@ -128,13 +134,23 @@ function SkillsSection({ onInstalled }: { onInstalled(): void }) {
             if (plan.commit !== null) void press(plan.commit);
           }}
         />
+        {offersReviewed(upstream) ? (
+          <SettingsAction
+            label={reviewedPlan.hint}
+            actionLabel={`${reviewedPlan.label} reviewed`}
+            disabled={reviewedPlan.commit === null}
+            onPress={() => {
+              if (reviewedPlan.commit !== null) void press(reviewedPlan.commit);
+            }}
+          />
+        ) : null}
         {done ? (
           <>
             {skillGroups(done.skills).map(({ label, names }) => (
               <SettingsRow key={label} label={label} hint={names.join(", ")} />
             ))}
             {done.backup ? <SettingsRow label="Backup" hint={`The files this install replaced are in ${done.backup}`} /> : null}
-            {done.warnings.map((warning) => (
+            {(done.warnings ?? []).map((warning) => (
               <SettingsRow key={warning} label="Warning" hint={warning} />
             ))}
           </>

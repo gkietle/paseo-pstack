@@ -2,7 +2,8 @@ import type { CopyOptions, RmOptions, Stats } from "node:fs";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { COMMIT, type SkillAction } from "../../shared/install.ts";
+import type { SkillAction } from "../../shared/install.ts";
+import { COMMIT } from "../../shared/upstream.ts";
 import { PLUGIN_ID } from "../port-root.ts";
 import { INSTALL_MARKER } from "./hash.ts";
 import {

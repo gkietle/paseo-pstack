@@ -122,9 +122,9 @@ describe("the plugin's handlers", () => {
     return { call, create, names: () => [...handlers.keys()].sort() };
   }
 
-  it("installs nothing on load or agent creation, and Install returns the stand-in build's error", async () => {
+  it("installs nothing on load or agent creation, and Install changes nothing when it cannot build", async () => {
     const plugin = startPlugin();
-    assert.deepEqual(plugin.names(), ["apply-settings", "install-skills", "install-status", "run-skill"]);
+    assert.deepEqual(plugin.names(), ["apply-settings", "check-upstream", "install-skills", "install-status", "run-skill"]);
 
     assert.equal(await plugin.create("claude"), undefined);
     const codex = await plugin.create("codex");
@@ -132,7 +132,8 @@ describe("the plugin's handlers", () => {
     const installed = (await plugin.call("install-skills", { commit: COMMIT.a })) as { kind: string; message?: string };
 
     assert.equal(installed.kind, "error");
-    assert.match(installed.message ?? "", /not wired/);
+    // The sandbox has no installed plugin folder, so the build stops before it runs anything.
+    assert.match(installed.message ?? "", /cannot find its installed folder.*The installed skills were not changed\./);
     assert.deepEqual(await plugin.call("install-status", {}), { installed: null, target: box.target });
     assert.equal(existsSync(box.agents), false);
     assert.equal(existsSync(path.join(box.home, ".local")), false);

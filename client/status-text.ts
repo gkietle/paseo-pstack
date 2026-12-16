@@ -1,6 +1,7 @@
 import { hasProfileMark, type ProfileResult } from "../shared/apply-settings.ts";
 import { SKILL_ACTIONS, type SkillAction } from "../shared/install.ts";
-import type { CheckUpstreamResult, InstallSkillsResult, InstallStatusResult } from "./pending-contracts.ts";
+import type { InstallSkillsResult, InstallStatusResult } from "../shared/install.ts";
+import type { CheckUpstreamResult } from "../shared/upstream.ts";
 
 /** What an install did to a skill, in the words the settings page shows. */
 export const ACTION_WORDS: Record<SkillAction, string> = {
@@ -29,8 +30,8 @@ export function shortTime(time: string): string {
   return match ? `${match[1]} ${match[2]}` : time;
 }
 
-/** The newest upstream commit, while the page checks it and after. */
-export type Upstream = { kind: "checking" } | CheckUpstreamResult;
+/** The two commits Update can install, while the page checks them and after. The check fails only when the plugin cannot find its own folder. */
+export type Upstream = { kind: "checking" } | { kind: "checked"; result: CheckUpstreamResult } | { kind: "error"; message: string };
 /** The installed commit, while the page reads it and after. */
 export type Installed = { kind: "reading" } | { kind: "read"; status: InstallStatusResult } | { kind: "error"; message: string };
 
@@ -40,15 +41,24 @@ export function upstreamLine(upstream: Upstream): Line {
   switch (upstream.kind) {
     case "checking":
       return { hint: "Checking upstream.", error: null };
-    case "found":
-      return { hint: `${shortSha(upstream.commit)}, ${shortTime(upstream.date)}, "${upstream.subject}"`, error: null };
     case "error":
       return { hint: "Could not check upstream.", error: upstream.message };
+    case "checked": {
+      const { latest } = upstream.result;
+      if (latest.kind === "error") return { hint: "Could not check upstream.", error: latest.message };
+      return { hint: `${shortSha(latest.commit)}, ${shortTime(latest.date)}, "${latest.subject}"`, error: null };
+    }
     default: {
       const exhaustive: never = upstream;
       return exhaustive;
     }
   }
+}
+
+/** The commit this plugin version's port was built at and passed CI, so it always builds. */
+export function reviewedLine(upstream: Upstream): Line {
+  if (upstream.kind !== "checked") return { hint: upstream.kind === "checking" ? "Checking upstream." : "Unknown.", error: null };
+  return { hint: `${shortSha(upstream.result.reviewed.commit)}, the commit this version of paseo-pstack was tested at.`, error: null };
 }
 
 export function installedLine(installed: Installed): Line {
@@ -69,25 +79,45 @@ export function installedLine(installed: Installed): Line {
   }
 }
 
-/** The Install or Update button. `commit` is the commit it sends, and null when the button is disabled. */
-export type InstallPlan = { label: "Install" | "Update"; hint: string; commit: string | null };
+/** Which commit a button installs: the newest upstream commit, or the reviewed one. */
+export type InstallTarget = "latest" | "reviewed";
+
+/** An install button. `commit` is the commit it sends, and null when the button is disabled. */
+export type InstallPlan = { label: "Install" | "Update" | "Reinstall"; hint: string; commit: string | null };
 
 /**
- * The button sends the upstream commit the page shows. It is disabled while any call runs, until
- * both commits are known, and when they match.
+ * A button sends the commit the page shows for its target. It is disabled while any call runs and
+ * until both commits are known. When its commit is the installed one it reads Reinstall and stays
+ * enabled, so a plugin release, a resolved clash or a local edit can be put right at the same commit.
  */
-export function installPlan(upstream: Upstream, installed: Installed, busy: boolean): InstallPlan {
-  const label = installed.kind === "read" && installed.status.installed === null ? "Install" : "Update";
-  const plan = (hint: string, commit: string | null): InstallPlan => ({ label, hint, commit: busy ? null : commit });
-  if (upstream.kind === "checking") return plan("Waiting for the upstream check.", null);
-  if (upstream.kind === "error") return plan("There is no upstream commit to install. Press Refresh to check again.", null);
-  if (installed.kind === "reading") return plan("Waiting for the installed commit.", null);
-  if (installed.kind === "error") return plan("The installed commit is unknown. Press Refresh to read it again.", null);
-  const sha = shortSha(upstream.commit);
+export function installPlan(upstream: Upstream, installed: Installed, busy: boolean, target: InstallTarget = "latest"): InstallPlan {
+  const fresh = installed.kind === "read" && installed.status.installed === null;
+  const plan = (label: InstallPlan["label"], hint: string, commit: string | null): InstallPlan => ({ label, hint, commit: busy ? null : commit });
+  const waiting = fresh ? "Install" : "Update";
+  if (upstream.kind === "checking") return plan(waiting, "Waiting for the upstream check.", null);
+  if (upstream.kind === "error") return plan(waiting, "There is no commit to install. Press Refresh to check again.", null);
+  if (installed.kind === "reading") return plan(waiting, "Waiting for the installed commit.", null);
+  if (installed.kind === "error") return plan(waiting, "The installed commit is unknown. Press Refresh to read it again.", null);
+  const { latest, reviewed } = upstream.result;
+  let commit: string;
+  if (target === "reviewed") commit = reviewed.commit;
+  else if (latest.kind === "found") commit = latest.commit;
+  else return plan(waiting, "There is no newest upstream commit to install. Press Refresh, or install the reviewed commit.", null);
+  const which = target === "latest" ? "the newest upstream commit" : "the reviewed commit";
+  const sha = shortSha(commit);
   const current = installed.status.installed;
-  if (current === null) return plan(`Fetches pstack at ${sha}, builds it, and installs the skills.`, upstream.commit);
-  if (current.commit === upstream.commit) return plan(`The installed skills are at ${sha}, the newest upstream commit.`, null);
-  return plan(`Fetches pstack at ${sha}, builds it, and replaces the installed skills.`, upstream.commit);
+  if (current === null) return plan("Install", `Fetches pstack at ${sha}, ${which}, builds it, and installs the skills.`, commit);
+  if (current.commit === commit) {
+    return plan("Reinstall", `The installed skills are at ${sha}, ${which}. Reinstalling builds it again and replaces the pstack skills this plugin installed.`, commit);
+  }
+  return plan("Update", `Fetches pstack at ${sha}, ${which}, builds it, and replaces the installed skills.`, commit);
+}
+
+/** Whether the page offers the reviewed commit as its own button: only when it differs from the newest one, or the newest is unknown. */
+export function offersReviewed(upstream: Upstream): boolean {
+  if (upstream.kind !== "checked") return false;
+  const { latest, reviewed } = upstream.result;
+  return latest.kind === "error" || latest.commit !== reviewed.commit;
 }
 
 /** A profile as `config.get()` gives it in `agentProfiles`, with only the fields the page reads. */

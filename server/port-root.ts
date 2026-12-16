@@ -3,11 +3,13 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { COORDINATOR_FILE, INDEX_FILE, WORKER_FILE } from "./principle-line.ts";
 
 export const PLUGIN_ID = "paseo-pstack";
 
-/** The absolute path of an installed `pstack/` folder that holds every file the lines name. */
+/** The files Update reads from the installed plugin folder: the reviewed pin, the sync tool and the adapter it builds with. */
+export const BUILD_INPUTS = ["pstack.pin", "sync/pstack_sync.py", "sync/rules.toml", "pstack/skills/pstack/docs/harness/paseo.md"] as const;
+
+/** The absolute path of an installed plugin folder that holds every file in `BUILD_INPUTS`. */
 export type PortRoot = string & { readonly __brand: "PortRoot" };
 
 export type PortRootResult =
@@ -18,9 +20,7 @@ export type PortRootResult =
 function isPortRoot(candidate: string): candidate is PortRoot {
   return (
     path.isAbsolute(candidate) &&
-    existsSync(path.join(candidate, COORDINATOR_FILE)) &&
-    existsSync(path.join(candidate, WORKER_FILE)) &&
-    existsSync(path.join(candidate, INDEX_FILE))
+    BUILD_INPUTS.every((file) => existsSync(path.join(candidate, file)))
   );
 }
 
@@ -52,7 +52,7 @@ async function manifestId(directory: string): Promise<string | null> {
 }
 
 /**
- * Finds the `pstack/` folder of this plugin's installation from Paseo's `config.json`.
+ * Finds this plugin's installed folder from Paseo's `config.json`.
  * Paseo gives a plugin no path to its own folder, and this file is not a public contract.
  */
 export async function findPortRoot({ paseoHome }: { paseoHome: string }): Promise<PortRootResult> {
@@ -73,15 +73,14 @@ export async function findPortRoot({ paseoHome }: { paseoHome: string }): Promis
     if (!source.success || source.data.enabled === false) continue;
     const directory = path.resolve(source.data.path);
     if ((await manifestId(directory)) !== PLUGIN_ID) continue;
-    const root = path.join(directory, "pstack");
-    if (isPortRoot(root)) roots.push(root);
+    if (isPortRoot(directory)) roots.push(directory);
   }
 
   const [first, second, ...rest] = roots;
   if (first === undefined) {
     return {
       kind: "missing",
-      reason: `no enabled plugin in ${configFile} has id ${PLUGIN_ID} and ${COORDINATOR_FILE}, ${WORKER_FILE} and ${INDEX_FILE}`,
+      reason: `no enabled plugin in ${configFile} has id ${PLUGIN_ID} and ${BUILD_INPUTS.join(", ")}`,
     };
   }
   if (second === undefined) return { kind: "found", root: first };

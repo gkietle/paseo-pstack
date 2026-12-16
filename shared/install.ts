@@ -1,5 +1,6 @@
 import { defineRpc, type RpcInput, type RpcOutput } from "@getpaseo/plugin";
 import { z } from "zod";
+import { COMMIT } from "./upstream.ts";
 
 /**
  * What one install run did to one pstack skill folder in `~/.agents/skills`.
@@ -14,8 +15,6 @@ import { z } from "zod";
 export const SKILL_ACTIONS = ["added", "updated", "unchanged", "kept-deleted", "clash", "removed"] as const;
 export type SkillAction = (typeof SKILL_ACTIONS)[number];
 
-/** A full upstream commit, 40 lowercase hex characters. */
-export const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
  * Builds upstream pstack at `commit`, the commit the settings page showed, and installs it in

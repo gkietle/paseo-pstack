@@ -98,7 +98,13 @@ function startPlugin(
       if (contract.name === "apply-settings") applyHandler = handler as ApplyHandler;
     },
   };
-  createPlugin({ ownedSkills, build: async () => ({ kind: "error", message: "no build in these tests" }) })(server);
+  createPlugin({
+    ownedSkills,
+    build: async () => ({ kind: "error", message: "no build in these tests" }),
+    upstream: async () => {
+      throw new Error("no upstream in these tests");
+    },
+  })(server);
   /** Calls the plugin's apply-settings RPC the way the settings screen does after a save. */
   return async (): Promise<ApplySettingsResult> => {
     assert.ok(applyHandler, "the plugin registered no apply-settings handler");
