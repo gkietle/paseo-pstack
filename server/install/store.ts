@@ -147,21 +147,38 @@ export async function writeState(file: string, state: InstallState, io: InstallI
   await writeJson(file, { version: 1, commit: state.commit, installedAt: state.installedAt, skills }, io);
 }
 
-/** manifest.json in each backup: enough to undo the run by hand. */
+/**
+ * The steps that undo a run from its backup, in order. Another program can take a skill's path while a
+ * run works, so a restore deletes only the plugin's own folders and copies only onto a free path.
+ */
+export const RESTORE_STEPS = [
+  `Delete each folder in creates only when its ${INSTALL_MARKER} file holds the token listed with it. Leave any other entry at that path as it is.`,
+  "Copy each entry of copies from this backup back to its original path only when nothing is at that path.",
+  "When state is not null, copy its backup file from this backup over its original file.",
+];
+
+/**
+ * manifest.json in each backup: enough to undo the run by hand. The run writes it before its first
+ * write under `~/.agents`, with the plan, and writes it again at the end, with what the run did.
+ */
 export interface BackupManifest {
   version: 1;
   target: string;
   fromCommit: string | null;
   toCommit: string;
   skills: { name: SkillName; action: SkillAction }[];
-  /** Every folder the run puts in place. A restore deletes each one. */
-  creates: string[];
-  /** Each path in this backup, relative to it, and where it was. A restore copies each back. */
+  /** `RESTORE_STEPS`. */
+  restore: string[];
+  /** Every folder the run puts in place, with the token in its marker. */
+  creates: { folder: string; token: InstallToken }[];
+  /** Each folder in this backup, relative to it, and where it was. */
   copies: { backup: string; original: string }[];
+  /** The state file in this backup, relative to it, and where it was, or null when there was none. */
+  state: { backup: string; original: string } | null;
 }
 
 export async function writeManifest(folder: string, manifest: BackupManifest, io: InstallIo): Promise<void> {
-  await io.writeFile(path.join(folder, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+  await writeJson(path.join(folder, "manifest.json"), manifest, io);
 }
 
 export type OwnFolder = { kind: "absent" } | { kind: "empty" } | { kind: "marked"; entries: string[] };

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { installCommit, installStatus, ownedSkills } from "../server/install/run.ts";
@@ -41,7 +41,38 @@ const backupOf = (result: Awaited<ReturnType<typeof install>>) => {
   assert.ok(backup, "the run wrote no backup");
   return backup;
 };
-const manifest = (backup: string) => JSON.parse(readFileSync(path.join(backup, "manifest.json"), "utf8"));
+interface Manifest {
+  skills: { name: string; action: string }[];
+  restore: string[];
+  creates: { folder: string; token: string }[];
+  copies: { backup: string; original: string }[];
+  state: { backup: string; original: string } | null;
+}
+const manifest = (backup: string): Manifest => JSON.parse(readFileSync(path.join(backup, "manifest.json"), "utf8"));
+/** The token in a folder's install marker, or null. */
+const markerToken = (dir: string): string | null => {
+  try {
+    return JSON.parse(readFileSync(path.join(dir, ".paseo-pstack-install"), "utf8")).token;
+  } catch {
+    return null;
+  }
+};
+const isFree = (file: string) => {
+  try {
+    lstatSync(file);
+    return false;
+  } catch {
+    return true;
+  }
+};
+/** Undoes a run by the steps that its manifest's `restore` field gives. */
+const restoreFrom = (backup: string) => {
+  const { restore, creates, copies, state } = manifest(backup);
+  assert.ok(restore.length > 0 && restore.some((step) => step.includes(".paseo-pstack-install")), "the manifest gives the restore steps");
+  for (const { folder: created, token } of creates) if (markerToken(created) === token) rmSync(created, { recursive: true });
+  for (const copy of copies) if (isFree(copy.original)) cpSync(path.join(backup, copy.backup), copy.original, { recursive: true, verbatimSymlinks: true });
+  if (state !== null) cpSync(path.join(backup, state.backup), state.original);
+};
 /** A snapshot of everything a run could write. The state folder's mtime moves with the lock file. */
 const everything = () => {
   const home = tree(box.home, { stamps: true });
@@ -64,8 +95,10 @@ describe("first install", () => {
     for (const name of Object.keys(V1)) assert.deepEqual(content(folder(name)), content(buildFolder(dir, name)));
     const backup = backupOf(result);
     assert.deepEqual(Object.keys(tree(backup)), [".", "manifest.json"]);
-    assert.deepEqual(manifest(backup).creates, ["alpha", "beta", "poteto-mode", "pstack"].map(folder));
+    const created = ["alpha", "beta", "poteto-mode", "pstack"].map((name) => ({ folder: folder(name), token: markerToken(folder(name)) }));
+    assert.deepEqual(manifest(backup).creates, created);
     assert.deepEqual(manifest(backup).copies, []);
+    assert.equal(manifest(backup).state, null);
     const { installed } = await installStatus({ home: box.home });
     assert.equal(installed?.commit, COMMIT.a);
     assert.ok(installed && !Number.isNaN(Date.parse(installed.installedAt)));
@@ -133,10 +166,7 @@ describe("update", () => {
     const before = { target: tree(box.target), state: readFileSync(box.state, "utf8") };
     ship(box, COMMIT.b, build({ pstack: "2", "poteto-mode": "2", beta: "1", gamma: "1" }));
 
-    const backup = backupOf(await install(box));
-    const { creates, copies } = manifest(backup) as { creates: string[]; copies: { backup: string; original: string }[] };
-    for (const created of creates) rmSync(created, { recursive: true, force: true });
-    for (const copy of copies) cpSync(path.join(backup, copy.backup), copy.original, { recursive: true, verbatimSymlinks: true });
+    restoreFrom(backupOf(await install(box)));
 
     assert.deepEqual({ target: tree(box.target), state: readFileSync(box.state, "utf8") }, before);
   });
@@ -579,6 +609,85 @@ describe("another writer or a disk failure during a run", () => {
       assert.deepEqual(tree(folder(name)), made());
     });
   }
+
+  /** The skill files without those of `name`. */
+  const without = (files: Record<string, string>, name: string) =>
+    Object.fromEntries(Object.entries(files).filter(([entry]) => entry !== name && !entry.startsWith(`${name}/`)));
+
+  it("records a folder that took a skill's path right before the run moved it as a clash in the manifest, and a restore keeps it", async () => {
+    await startRun(UPDATE);
+    const before = skillFiles();
+
+    const backup = backupOf(await install(box, onRename(movesBeta, async (rename) => (replaceBeta(), await rename()))));
+
+    assert.equal(manifest(backup).skills.find(({ name }) => name === "beta")?.action, "clash");
+    assert.ok(!manifest(backup).creates.some(({ folder: created }) => created === folder("beta")), "creates lists only folders the run put in place");
+    restoreFrom(backup);
+    assert.deepEqual(tree(folder("beta")), theirs());
+    assert.deepEqual(without(skillFiles(), "beta"), without(before, "beta"));
+  });
+
+  it("keeps such a folder on a restore from the manifest of a run that stopped before it rewrote the manifest", async () => {
+    await startRun(UPDATE);
+    const before = skillFiles();
+    let raced = false;
+    const io: InstallIo = {
+      ...realIo,
+      rename: async (from, to) => {
+        if (!raced && from === folder("beta")) {
+          raced = true;
+          replaceBeta();
+        } else if (raced && to !== folder("beta")) {
+          // The first rename after the run moved the folder back.
+          throw new Error("stopped");
+        }
+        return fs.rename(from, to);
+      },
+    };
+    assert.equal((await install(box, io)).kind, "error");
+    const backup = path.join(box.backups, readdirSync(box.backups).sort().at(-1) ?? "");
+
+    restoreFrom(backup);
+
+    assert.deepEqual(tree(folder("beta")), theirs());
+    assert.deepEqual(without(skillFiles(), "beta"), without(before, "beta"));
+  });
+
+  it("moves no other skill, discards what it staged and keeps the backup when another program takes pstack's path during the run", async () => {
+    ship(box, COMMIT.a, V1);
+    done(await install(box));
+    const before = skillFiles();
+    ship(box, COMMIT.b, build({ pstack: "2", "poteto-mode": "2", alpha: "2", beta: "1", gamma: "1" }));
+    const backups = readdirSync(box.backups).length;
+    const NOT_OURS = { "SKILL.md": "not ours\n" };
+    writeFiles(path.join(box.root, "not-ours"), NOT_OURS);
+    const supportTaken = onRename(
+      (from) => from === folder("pstack"),
+      async (rename) => {
+        rmSync(folder("pstack"), { recursive: true });
+        writeFiles(folder("pstack"), NOT_OURS);
+        await rename();
+      },
+    );
+
+    const result = await install(box, supportTaken);
+
+    assert.ok(result.kind === "error" && result.message.includes(folder("pstack")), JSON.stringify(result));
+    assert.deepEqual(tree(folder("pstack")), tree(path.join(box.root, "not-ours")));
+    assert.deepEqual(without(skillFiles(), "pstack"), without(before, "pstack"));
+    assert.equal(existsSync(box.staging), false);
+    const kept = readdirSync(box.backups).sort();
+    assert.equal(kept.length, backups + 1);
+    const written = manifest(path.join(box.backups, kept.at(-1) ?? ""));
+    assert.deepEqual(written.skills.find(({ name }) => name === "pstack")?.action, "clash");
+    assert.deepEqual(written.creates, []);
+    const rerun = await install(box);
+    assert.ok(rerun.kind === "error" && rerun.message.includes(folder("pstack")), JSON.stringify(rerun));
+    rmSync(folder("pstack"), { recursive: true });
+    const { pstack, ...others } = actions(await install(box));
+    assert.equal(pstack, "kept-deleted");
+    assert.deepEqual(others, { alpha: "updated", beta: "unchanged", gamma: "added", "poteto-mode": "updated" });
+  });
 
   const asRoot = process.getuid?.() === 0;
 
