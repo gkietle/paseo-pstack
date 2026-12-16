@@ -40,9 +40,6 @@ import { INHERIT, fable, gemini, gpt, opus, opusXhigh, planOf, seatsOf, sonnet }
 type Stored = Record<string, unknown>;
 const open = (stored: unknown) => openRoleModelsDraft(loadRoleModels(stored).roles);
 const settingsWith = (roleModels: unknown): PstackSettings => ({
-  principles: "on",
-  excludeLabels: ["role"],
-  coordinatorLabels: [],
   roleModels: z.json().parse(roleModels),
   childMode: "full-access",
 });

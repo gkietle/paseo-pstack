@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writ
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { NO_ROLE_MODELS, resolveRolePlans } from "../shared/role-models.ts";
+import { PROFILE_MARK } from "../shared/apply-settings.ts";
 import {
   AGENT_PROFILES_RULE,
   CHILD_MODE_RULES,
@@ -11,7 +12,6 @@ import {
   MARKER_RULES,
   OPEN_RULE,
   PROFILE_LINE,
-  PROFILE_MARK,
   REASON_SENTENCE,
   REASON_WORDS,
   REPORT_LINES,

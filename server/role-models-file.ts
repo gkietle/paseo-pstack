@@ -8,6 +8,7 @@ import type { PstackSettings } from "../shared/settings.ts";
 import type { HostRead } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
 import { FOLLOW_UP, MARKER, MARKER_LINE } from "./principle-line.ts";
+import { PROFILE_MARK } from "../shared/apply-settings.ts";
 
 /** The absolute path of a role models file that exists. */
 export type RoleModelsFile = string & { readonly __brand: "RoleModelsFile" };
@@ -99,7 +100,6 @@ export const OPEN_RULE =
  * The first line of `notes` in each Agent profile that the plugin's settings page writes. The settings
  * page replaces only a profile with this line, so a profile with the same id and no line is a user's own.
  */
-export const PROFILE_MARK = "Written by the paseo-pstack plugin from its settings page.";
 
 /**
  * When a lead may use the plugin's `poteto-agent` and `comment-sicko` profiles, for that agent type or
