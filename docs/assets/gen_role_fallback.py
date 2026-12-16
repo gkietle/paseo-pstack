@@ -59,12 +59,12 @@ c.card(60, 1042, 460, 110, "Settings files from 0.1", [
     "No migration. Settings version 1.",
 ], VIOLET, icon="file-text")
 
-# The hook writes the role models file.
-c.zone(570, 100, 500, 1090, "Each coordinator open", TEAL, logo="paseo")
-c.card(590, 140, 460, 96, "agent.open.before", [
-    "The hook reads the settings, then the host through",
-    "context.paseo. A coordinator open does both.",
-], TEAL, icon="webhook")
+# apply-settings writes the role models file.
+c.zone(570, 100, 500, 1090, "Each save on the settings page", TEAL, logo="paseo")
+c.card(590, 140, 460, 96, "apply-settings", [
+    "The page runs it after each save, reset and install.",
+    "It reads the settings, then the host through Paseo.",
+], TEAL, icon="refresh-cw")
 c.card(590, 256, 460, 130, "Read the host", [
     "providers.snapshot(), and listModels() for a ready",
     "provider that has none. config.get() for profiles.",

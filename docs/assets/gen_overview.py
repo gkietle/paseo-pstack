@@ -6,9 +6,8 @@ Writes overview.html beside this file. Run: python3 docs/assets/gen_overview.py
 from diagram_style import MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1440, 650, "paseo-pstack: overview",
-           "Lauren Tan's pstack skills, ported into a Paseo plugin. "
-           "Status: P3 in progress. The port, the plugin, the skill index, /paseo-pstack and "
-           "roleModels exist. P3's Claude Code and Antigravity runs passed; the Codex runs are still to be proven.")
+           "Lauren Tan's pstack skills, ported and installed by a Paseo plugin into ~/.agents/skills. "
+           "Status: V2 is built; its run on a real daemon is still to be proven.")
 
 # Upstream
 c.zone(40, 100, 260, 450, "Upstream", SLATE, logo="github")
@@ -33,53 +32,54 @@ c.card(570, 150, 200, 100, "Sync tool", [
     "and the rules file",
 ], TEAL, icon="refresh-cw")
 c.card(350, 290, 200, 100, "Adapter and rules", [
-    "docs/harness/paseo.md",
-    "maps Cursor names;",
+    "the adapter maps",
+    "Cursor names;",
     "a few substitutions",
 ], TEAL, icon="file-text")
 c.card(570, 290, 200, 100, "Port folder", [
-    "pstack/ mirrors",
-    "upstream pstack/, plus",
-    "the adapter and the index",
+    "pstack/skills/: one",
+    "folder per skill, plus",
+    "the support skill pstack",
 ], TEAL, icon="folder-tree")
 c.card(350, 430, 420, 100, "CI", [
     "on every PR: check that the pin is on upstream main,",
     "rebuild pstack/ and compare byte for byte, check every",
     "link and principle path, find leftover Cursor names,",
-    "run the hook tests",
+    "run the plugin tests",
 ], TEAL, icon="shield-check")
 
 # Paseo
 c.zone(860, 100, 540, 450, "Paseo daemon on your machine", VIOLET, logo="paseo")
-c.card(880, 135, 240, 115, "Principle hook", [
-    "agent.open.before",
-    "adds one line when",
-    "principles is on",
-], VIOLET, icon="webhook")
-c.card(1140, 135, 240, 115, "Settings", [
-    "principles: off",
-    "excludeLabels: []",
-    "coordinatorLabels: []",
-    "roleModels: {}",
-    "screen or file",
+c.card(880, 135, 240, 115, "Settings page", [
+    "Install and Update",
+    "roleModels, childMode",
+    "Written by this page",
 ], VIOLET, icon="sliders-horizontal")
-c.card(880, 300, 240, 100, "Coordinator", [
-    "top-level, or a child",
-    "with a listed label;",
-    "reads SKILL.md and",
-    "the role models file",
+c.card(1140, 135, 240, 115, "Installer", [
+    "fetches cursor/plugins,",
+    "builds it with the sync",
+    "tool, backs up, installs",
+], VIOLET, icon="refresh-cw")
+c.card(880, 300, 240, 100, "Profiles, role models", [
+    "poteto-agent and",
+    "comment-sicko profiles;",
+    "role-models.md",
+], VIOLET, icon="user-round")
+c.card(1140, 300, 240, 100, "~/.agents/skills", [
+    "one folder per skill;",
+    "Skillsly links them",
+    "into the providers",
+], VIOLET, icon="folder-tree")
+c.card(880, 440, 240, 90, "Codex grant hook", [
+    "agent.create.before:",
+    "approves Paseo's tools",
+], VIOLET, icon="webhook")
+c.card(1140, 440, 240, 90, "Agents", [
+    "run skills by name or",
+    "with /paseo-pstack",
 ], VIOLET, icon="bot")
-c.card(1140, 300, 240, 100, "Worker", [
-    "any other child agent",
-    "reads poteto-mode/",
-    "worker.md",
-], VIOLET, icon="bot")
-c.card(880, 440, 240, 90, "Skill index", [
-    "and /paseo-pstack,",
-    "which runs one skill",
-], VIOLET, icon="list", chip="P2")
 
-c.text(860, 578, "Providers the hook must reach:", 11, MUTED, 600)
+c.text(860, 578, "Providers that read the skills:", 11, MUTED, 600)
 c.logo_line(1050, 578, [("claude", "Claude Code"), ("codex", "Codex"),
                         ("antigravity", "Antigravity")])
 
@@ -91,13 +91,13 @@ c.arrow([(450, 290), (450, 270), (630, 270), (630, 250)], TEAL)
 c.arrow([(710, 250), (710, 290)], TEAL, label="writes", at=(710, 270))
 c.arrow([(670, 430), (670, 390)], TEAL, label="checks", at=(670, 410))
 c.arrow([(790, 330), (860, 330)], SLATE, label="installs", at=(825, 330))
-c.arrow([(1140, 200), (1120, 200)], VIOLET)
-c.arrow([(990, 250), (990, 300)], VIOLET, label="coordinator line", at=(990, 275))
-c.arrow([(1090, 250), (1090, 270), (1260, 270), (1260, 300)], VIOLET,
-        label="worker line", at=(1260, 270))
-c.arrow([(950, 440), (950, 400)], VIOLET, label="lists skills", at=(950, 420))
+c.arrow([(1120, 190), (1140, 190)], VIOLET)
+c.arrow([(1260, 250), (1260, 300)], VIOLET, label="writes", at=(1260, 275))
+c.arrow([(1000, 250), (1000, 300)], VIOLET, label="apply-settings", at=(1000, 275))
+c.arrow([(1260, 400), (1260, 440)], VIOLET, label="reads", at=(1260, 420))
+c.arrow([(1120, 485), (1140, 485)], VIOLET)
 
 c.legend(40, 620, [("arrow", TEAL, "P1: port and CI"), ("arrow", SLATE, "P1: install from git"),
-                   ("arrow", VIOLET, "P1 to P3: hook, settings, skills")])
+                   ("arrow", VIOLET, "V2: settings page, skills, profiles")])
 
 c.write("overview", "gen_overview.py")
