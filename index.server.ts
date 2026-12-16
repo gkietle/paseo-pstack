@@ -161,7 +161,8 @@ function contribute(server: PstackServer) {
     try {
       const { provider } = request.config;
       const providers = provider === CODEX ? {} : ((await paseo.config.get()).config.providers ?? {});
-      if (!isCodex(provider, providers)) return undefined;
+      // A caller that refuses every unmatched request chose the agent's whole allowlist, so it stays.
+      if (!isCodex(provider, providers) || request.config.toolPolicy?.unmatched === "deny") return undefined;
       return { ...request, config: { ...request.config, toolPolicy: withPaseoGrants(request.config.toolPolicy) } };
     } catch {
       // A throw would fail the agent's creation. Paseo's error text can list every provider ID on the host, so the log gets fixed words.
