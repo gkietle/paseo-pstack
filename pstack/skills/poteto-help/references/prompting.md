@@ -1,6 +1,6 @@
 # Word the prompt
 
-In Paseo, read [the Paseo adapter](../../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+In Paseo, read [the Paseo adapter](../../pstack/docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
 
 A prompt states the intent and the check for done. The playbook supplies the steps, so a few plain sentences beat a spec.
 

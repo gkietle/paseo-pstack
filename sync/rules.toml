@@ -1,9 +1,12 @@
 # The only changes the port makes to upstream text. sync/pstack_sync.py
 # applies them; each must match upstream at the pin, or the run fails.
+# The tool applies them after it moves each upstream file to its place in
+# pstack/ and points its links there, so each file below is a path under
+# pstack/, and a [[replace]] find and replace are that file's text.
 
 # Added to each ported Markdown file that uses a Cursor-only name. The sync
 # tool finds those files with its term table. {adapter} becomes the relative
-# path from the file to docs/harness/paseo.md.
+# path from the file to skills/pstack/docs/harness/paseo.md.
 [adapter_line]
 text = "In Paseo, read [the Paseo adapter]({adapter}) once per session before you follow this file. It maps the Cursor names in pstack to Paseo."
 
@@ -49,11 +52,6 @@ The Principles section of [SKILL.md](SKILL.md) says when each principle applies.
 
 # Files that are not Markdown cannot carry the adapter line. Each [[allow]]
 # accepts one Cursor term in one such file, and says why.
-
-[[allow]]
-file = "automations/benny/templates/configuration.example.yaml"
-term = ".cursor/benny"
-reason = "The template names the files of the Benny automation pack. Paseo has no Cursor Automations, and the pack's Markdown files carry the adapter line."
 
 [[allow]]
 file = "skills/poteto-mode/scripts/watch-pr/github.ts"
