@@ -1,6 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { profileOutcome, profileText, skillGroups } from "../client/status-text.ts";
+import {
+  installPlan,
+  installedLine,
+  profileOutcome,
+  profileText,
+  skillGroups,
+  upstreamLine,
+  type Installed,
+  type Upstream,
+} from "../client/status-text.ts";
 import { SKILL_ACTIONS } from "../shared/install.ts";
 
 describe("the install result on the settings page", () => {
@@ -54,5 +63,45 @@ describe("a profile on the settings page", () => {
       hint: "Already up to date at the last save.",
       error: null,
     });
+  });
+});
+
+describe("the pstack skills section", () => {
+  const newest = "4f2a9c1e0b7d3a5f6e8c9b0a1d2e3f4a5b6c7d8e";
+  const older = "0123456789abcdef0123456789abcdef01234567";
+  const upstream: Upstream = { kind: "found", commit: newest, date: "2026-12-15T09:41:07+07:00", subject: "pstack: tighten the arena brief" };
+  const installedAt = (commit: string | null): Installed => ({
+    kind: "read",
+    status: { installed: commit === null ? null : { commit, installedAt: "2026-12-10T08:00:00Z" }, target: "/home/u/.agents/skills" },
+  });
+
+  it("shows the upstream commit as a short sha with its date and subject, and the installed commit with its time", () => {
+    assert.deepEqual(upstreamLine(upstream), { hint: '4f2a9c1, 2026-12-15 09:41, "pstack: tighten the arena brief"', error: null });
+    assert.deepEqual(installedLine(installedAt(older)), { hint: "0123456, installed 2026-12-10 08:00, in /home/u/.agents/skills", error: null });
+    assert.deepEqual(installedLine(installedAt(null)), { hint: "Not installed. The skills go to /home/u/.agents/skills.", error: null });
+  });
+
+  it("shows a failed check or read as an error, in the words the server sent", () => {
+    const message = "git is not installed on the daemon host.";
+    assert.deepEqual(upstreamLine({ kind: "error", message }), { hint: "Could not check upstream.", error: message });
+    assert.deepEqual(installedLine({ kind: "error", message: "timed out" }), { hint: "Could not read the installed commit.", error: "timed out" });
+  });
+
+  it("sends the upstream commit it shows, labelled Install when nothing is installed and Update otherwise", () => {
+    assert.deepEqual([installPlan(upstream, installedAt(null), false).label, installPlan(upstream, installedAt(null), false).commit], ["Install", newest]);
+    assert.deepEqual([installPlan(upstream, installedAt(older), false).label, installPlan(upstream, installedAt(older), false).commit], ["Update", newest]);
+  });
+
+  it("is disabled while a call runs, when the commits match, and until both commits are known", () => {
+    assert.equal(installPlan(upstream, installedAt(older), true).commit, null);
+    assert.equal(installPlan(upstream, installedAt(null), true).label, "Install");
+    assert.equal(installPlan(upstream, installedAt(newest), false).commit, null);
+    const unknown: [Upstream, Installed][] = [
+      [{ kind: "checking" }, installedAt(older)],
+      [{ kind: "error", message: "network down" }, installedAt(older)],
+      [upstream, { kind: "reading" }],
+      [upstream, { kind: "error", message: "timed out" }],
+    ];
+    for (const [up, inst] of unknown) assert.equal(installPlan(up, inst, false).commit, null, JSON.stringify([up, inst]));
   });
 });

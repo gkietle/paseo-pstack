@@ -3,11 +3,22 @@ import { Text } from "react-native";
 import { usePaseo, useRpc, useSettings, type PluginSurfaceProps, type SettingsState } from "@getpaseo/plugin/client";
 import { SettingsAction, SettingsCard, SettingsRow, SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
 import { PROFILE_IDS, applySettings, type ApplySettingsResult } from "../shared/apply-settings.ts";
-import { installSkills, installStatus, type InstallSkillsResult, type InstallStatusResult } from "../shared/install.ts";
+import { checkUpstream, installSkills, installStatus, type InstallSkillsResult } from "./pending-contracts.ts";
 import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
 import { applyAfterWrite } from "./apply-after-write.ts";
 import { RoleModelsSection } from "./role-model-cards.tsx";
-import { profileOutcome, profileText, shortPin, skillGroups, type ProfileEntry } from "./status-text.ts";
+import {
+  installPlan,
+  installedLine,
+  profileOutcome,
+  profileText,
+  shortSha,
+  skillGroups,
+  upstreamLine,
+  type Installed,
+  type ProfileEntry,
+  type Upstream,
+} from "./status-text.ts";
 
 type Ready = Extract<SettingsState<typeof pstackSettings.schema>, { status: "ready" }>;
 
@@ -34,83 +45,98 @@ function useApply() {
   return { state, apply };
 }
 
-type Install = { kind: "idle" } | { kind: "running" } | { kind: "done"; result: InstallSkillsResult } | { kind: "failed"; message: string };
+type Install =
+  | { kind: "idle" }
+  | { kind: "running"; commit: string }
+  | { kind: "done"; result: InstallSkillsResult }
+  | { kind: "failed"; message: string };
 
-/** The pins, the Install or Update button, and what the last install did. A successful install applies the settings. */
+/**
+ * The newest upstream commit, the installed commit, Refresh, the Install or Update button, and what
+ * the last install did. Opening the section checks upstream. A successful install applies the settings.
+ */
 function SkillsSection({ onInstalled }: { onInstalled(): void }) {
+  const check = useRpc(checkUpstream);
   const readStatus = useRpc(installStatus);
   const runInstall = useRpc(installSkills);
-  const [status, setStatus] = useState<{ kind: "read"; status: InstallStatusResult } | { kind: "failed"; message: string } | null>(null);
+  const [upstream, setUpstream] = useState<Upstream>({ kind: "checking" });
+  const [installed, setInstalled] = useState<Installed>({ kind: "reading" });
   const [install, setInstall] = useState<Install>({ kind: "idle" });
 
-  const refresh = useCallback(async () => {
+  const readInstalled = useCallback(async () => {
+    setInstalled({ kind: "reading" });
     try {
-      setStatus({ kind: "read", status: await readStatus({}) });
+      setInstalled({ kind: "read", status: await readStatus({}) });
     } catch (error) {
-      setStatus({ kind: "failed", message: errorText(error) });
+      setInstalled({ kind: "error", message: errorText(error) });
     }
   }, [readStatus]);
+
+  const refresh = useCallback(async () => {
+    setUpstream({ kind: "checking" });
+    const checked = check({}).then(
+      (result): Upstream => result,
+      (error: unknown): Upstream => ({ kind: "error", message: errorText(error) }),
+    );
+    await Promise.all([checked.then(setUpstream), readInstalled()]);
+  }, [check, readInstalled]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  const press = useCallback(async () => {
-    setInstall({ kind: "running" });
-    try {
-      const result = await runInstall({});
-      setInstall({ kind: "done", result });
-      if (result.kind === "done") onInstalled();
-    } catch (error) {
-      setInstall({ kind: "failed", message: errorText(error) });
-    }
-    await refresh();
-  }, [runInstall, onInstalled, refresh]);
+  const press = useCallback(
+    async (commit: string) => {
+      setInstall({ kind: "running", commit });
+      try {
+        const result = await runInstall({ commit });
+        setInstall({ kind: "done", result });
+        if (result.kind === "done") onInstalled();
+      } catch (error) {
+        setInstall({ kind: "failed", message: errorText(error) });
+      }
+      await readInstalled();
+    },
+    [runInstall, onInstalled, readInstalled],
+  );
 
-  const read = status?.kind === "read" ? status.status : null;
-  const installed = read?.installedPin ?? null;
-  const shipped = read?.shippedPin ?? null;
-  const action =
-    installed === null
-      ? { hint: "Copies the pstack skills that ship with this plugin into your skills folder.", label: "Install" }
-      : installed === shipped
-        ? { hint: "The installed pstack skills match the version in this plugin.", label: "Reinstall" }
-        : { hint: "Replaces the installed pstack skills with the version in this plugin.", label: "Update" };
-  const installError = install.kind === "failed" ? install.message : install.kind === "done" && install.result.kind === "error" ? install.result.message : null;
+  const busy = upstream.kind === "checking" || installed.kind === "reading" || install.kind === "running";
+  const plan = installPlan(upstream, installed, busy);
+  const upstreamRow = upstreamLine(upstream);
+  const installedRow = installedLine(installed);
+  const installError =
+    install.kind === "failed" ? install.message : install.kind === "done" && install.result.kind === "error" ? install.result.message : null;
+  const done = install.kind === "done" && install.result.kind === "done" ? install.result : null;
 
   return (
     <SettingsSection title="pstack skills">
       <SettingsCard>
-        {status === null ? <SettingsRow label="Reading the installed version" /> : null}
-        {status?.kind === "failed" ? <SettingsRow label="Installed version" error={`Could not read it: ${status.message}`} /> : null}
-        {read ? (
-          <>
-            <SettingsRow label="Version in this plugin" hint={shipped === null ? "Unknown" : `pstack at ${shortPin(shipped)}`} />
-            <SettingsRow
-              label="Installed version"
-              hint={
-                installed === null
-                  ? `Not installed in ${read.target}`
-                  : `pstack at ${shortPin(installed)}${read.installedAt ? `, installed ${read.installedAt}` : ""}, in ${read.target}`
-              }
-            />
-          </>
-        ) : null}
+        <SettingsRow label="Newest upstream commit" hint={upstreamRow.hint} error={upstreamRow.error} />
+        <SettingsRow label="Installed commit" hint={installedRow.hint} error={installedRow.error} />
         <SettingsAction
-          label={install.kind === "running" ? "Installing the pstack skills" : action.hint}
-          actionLabel={action.label}
-          disabled={install.kind === "running" || status === null}
-          error={installError}
-          onPress={() => void press()}
+          label="Check upstream and the installed commit again"
+          actionLabel="Refresh"
+          disabled={busy}
+          onPress={() => void refresh()}
         />
-        {install.kind === "done" && install.result.kind === "done" ? (
+        <SettingsAction
+          label={install.kind === "running" ? `Installing pstack at ${shortSha(install.commit)}. This fetches and builds upstream.` : plan.hint}
+          actionLabel={plan.label}
+          disabled={plan.commit === null}
+          error={installError}
+          onPress={() => {
+            if (plan.commit !== null) void press(plan.commit);
+          }}
+        />
+        {done ? (
           <>
-            {skillGroups(install.result.skills).map(({ label, names }) => (
+            {skillGroups(done.skills).map(({ label, names }) => (
               <SettingsRow key={label} label={label} hint={names.join(", ")} />
             ))}
-            {install.result.backup ? (
-              <SettingsRow label="Backup" hint={`The files this install replaced are in ${install.result.backup}`} />
-            ) : null}
+            {done.backup ? <SettingsRow label="Backup" hint={`The files this install replaced are in ${done.backup}`} /> : null}
+            {done.warnings.map((warning) => (
+              <SettingsRow key={warning} label="Warning" hint={warning} />
+            ))}
           </>
         ) : null}
       </SettingsCard>
