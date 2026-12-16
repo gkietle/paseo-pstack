@@ -4,15 +4,18 @@ import type {
   PluginServerContribution,
   PluginSettings,
 } from "@getpaseo/plugin/server";
+import path from "node:path";
 import { loadRoleModels, resolveRolePlans, type RolePlan, type Target } from "./shared/role-models.ts";
 import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
+import { checkUpstream, type CheckUpstreamResult } from "./shared/upstream.ts";
 import { readHost, type HostReader } from "./server/availability.ts";
 import { CODEX, isCodex, withPaseoGrants, type ProviderConfigs } from "./server/codex-tool-policy.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
 import { findPortRoot, paseoHomeFromEnv, type PortRoot } from "./server/port-root.ts";
 import { renderRoleModelsFile, writeRoleModelsFile } from "./server/role-models-file.ts";
 import { runSkillCommand, type SkillSender } from "./server/run-skill.ts";
+import { upstreamCommits } from "./server/upstream.ts";
 
 export type { SkillSender };
 
@@ -38,6 +41,7 @@ export interface PstackServer {
       context: { paseo: HostReader },
     ) => Promise<PluginHookResult<"agent.open.before">>,
   ): () => void;
+  handle(contract: typeof checkUpstream, handler: () => Promise<CheckUpstreamResult>): void;
   handle(
     contract: typeof runSkill,
     handler: (input: RunSkillInput, context: { paseo: SkillSender }) => Promise<RunSkillResult>,
@@ -174,6 +178,17 @@ function contribute(server: PstackServer) {
   server.handle(runSkill, (input, { paseo }) =>
     runSkillCommand({ input, paseo, paseoHome: paseoHomeFromEnv(process.env) }),
   );
+
+  server.handle(checkUpstream, async () => {
+    const found = await findPortRoot({ paseoHome: paseoHomeFromEnv(process.env) });
+    if (found.kind !== "found") {
+      // Paseo sends a handler's error text to the page, so the paths in the reason go only to the log.
+      console.warn(`${LOG_PREFIX} check-upstream: ${found.kind === "missing" ? found.reason : "more than one installation"}`);
+      throw new Error("paseo-pstack cannot find its installed folder, so it cannot check upstream pstack.");
+    }
+    // The plugin's folder holds pstack/, sync/ and pstack.pin.
+    return upstreamCommits({ pluginRoot: path.dirname(found.root) });
+  });
 
   return () => {};
 }
