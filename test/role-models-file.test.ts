@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { NO_ROLE_MODELS, resolveRolePlans } from "../shared/role-models.ts";
 import { PROFILE_MARK } from "../shared/apply-settings.ts";
+import { INSTALL_MARKER } from "../server/install/hash.ts";
 import {
   AGENT_PROFILES_RULE,
   CHILD_MODE_RULES,
@@ -117,6 +118,28 @@ describe("the agent profiles rule", () => {
   });
   it("uses a reason word that the rules define", () => {
     assert.ok(REASON_WORDS.includes("marked <reason>") && AGENT_PROFILES_RULE.includes("`marked profile missing`"));
+  });
+
+  // A folder that someone else put in place of the plugin's has no marker, so the lead checks for it.
+  it("names the install marker file that the installer writes, in the role models file and the Paseo adapter", () => {
+    assert.equal(INSTALL_MARKER, ".paseo-pstack-install");
+    const row = adapter.split("\n").find((line) => line.startsWith("| `poteto-agent`, `comment-sicko` |"));
+    for (const [name, text] of [["the role models file", header], ["the adapter's row", row ?? ""]] as const) {
+      assert.ok(text.includes(`\`${INSTALL_MARKER}\``), `${name} lacks the marker file name`);
+    }
+  });
+
+  it("names each skill folder that a profile's system prompt reads", () => {
+    for (const folder of ["`~/.agents/skills/pstack/` for both agents", "`~/.agents/skills/poteto-mode/` for `poteto-agent`"]) {
+      assert.ok(AGENT_PROFILES_RULE.includes(folder), folder);
+    }
+  });
+
+  it("tells the lead in the Paseo adapter that comment-sicko edits nothing and the skill that opened it applies the deletions", () => {
+    const row = adapter.split("\n").find((line) => line.startsWith("| `poteto-agent`, `comment-sicko` |"));
+    const approved =
+      "A `comment-sicko` child runs read-only in Paseo. Without the profile, open it as the `readonly: true` row says. It reports each deletion it proposes, with the file, the line, the comment and the reason, and edits nothing. The skill that opened it applies the accepted deletions itself.";
+    assert.ok(row?.includes(approved), "the adapter's row lacks the comment-sicko sentences");
   });
 });
 
