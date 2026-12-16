@@ -11,7 +11,7 @@ const repoRoot = path.resolve(import.meta.dirname, "..");
 // The installed tree is this repository's `pstack/`, the port the plugin ships.
 const portSource = path.join(repoRoot, "pstack");
 
-type RunSkillHandler = Parameters<PstackServer["handle"]>[1];
+type RunSkillHandler = (input: RunSkillInput, context: { paseo: SkillSender }) => Promise<RunSkillResult>;
 
 /** A stand-in for Paseo's API that records each message an agent receives. */
 function recordingPaseo() {
@@ -35,8 +35,8 @@ function startPlugin(storedValues: unknown) {
     registerSettings() {
       return { read: async () => ({ status: "ready", revision: "1", values: storedValues as never }) };
     },
-    handle(contract, handler) {
-      if (contract.name === "run-skill") runSkillHandler = handler;
+    handle(contract: { name: string }, handler: unknown) {
+      if (contract.name === "run-skill") runSkillHandler = handler as RunSkillHandler;
     },
   };
   contribute(server);
