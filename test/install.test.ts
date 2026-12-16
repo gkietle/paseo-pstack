@@ -526,28 +526,57 @@ describe("another writer or a disk failure during a run", () => {
     });
   }
 
-  for (const { label, io, made } of [
+  it("changes nothing and names both folders when a stopped run moved a folder aside and its path is taken again", async () => {
+    await startRun(UPDATE);
+    const stop = onRename(movesBeta, async (rename) => {
+      replaceBeta();
+      await rename();
+      throw new Error("stopped");
+    });
+    assert.equal((await install(box, stop)).kind, "error");
+    writeFiles(folder("beta"), { "SKILL.md": "newer\n" });
+    const before = everything();
+
+    const result = await install(box);
+
+    assert.equal(result.kind, "error");
+    assert.ok(result.message.includes(folder("beta")) && result.message.includes(box.staging), result.message);
+    assert.deepEqual(everything(), before);
+    rmSync(folder("beta"), { recursive: true });
+    assert.equal(actions(await install(box)).beta, "clash");
+    assert.deepEqual(tree(folder("beta")), theirs());
+  });
+
+  for (const { label, name, io, made } of [
     {
-      label: "an empty folder made after the backup",
+      label: "an empty folder made after the backup at an added skill's path",
+      name: "gamma",
       io: () => onRename(finishesBackup, async (rename) => (await rename(), mkdirSync(folder("gamma")))),
       made: () => ({ ".": "dir" }),
     },
     {
-      label: "a folder with files made right before the rename into place",
+      label: "a folder with files made at an added skill's path right before the rename into place",
+      name: "gamma",
       io: () => onRename((_from, to) => to === folder("gamma"), async (rename) => (writeFiles(folder("gamma"), THEIRS), await rename())),
       made: theirs,
     },
+    {
+      label: "an empty folder made at an updated skill's path right after the run moves the old folder aside",
+      name: "beta",
+      io: () => onRename(movesBeta, async (rename) => (await rename(), mkdirSync(folder("beta")))),
+      made: () => ({ ".": "dir" }),
+    },
   ]) {
-    it(`never writes over ${label} at an added skill's path`, async () => {
+    it(`never writes over ${label}`, async () => {
       const { next } = await startRun(UPDATE);
 
       const result = await install(box, io());
 
-      assert.equal(actions(result).gamma, "clash");
-      assert.deepEqual(tree(folder("gamma")), made());
-      holdsBuild(next, UPDATE, "gamma");
-      assert.equal(actions(await install(box)).gamma, "clash");
-      assert.deepEqual(tree(folder("gamma")), made());
+      assert.equal(actions(result)[name], "clash");
+      assert.deepEqual(tree(folder(name)), made());
+      holdsBuild(next, UPDATE, name);
+      assert.equal(actions(await install(box))[name], "clash");
+      assert.deepEqual(tree(folder(name)), made());
     });
   }
 
