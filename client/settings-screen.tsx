@@ -5,6 +5,7 @@ import { SettingsAction, SettingsCard, SettingsRow, SettingsSection, SettingsSel
 import { PROFILE_IDS, applySettings, type ApplySettingsResult } from "../shared/apply-settings.ts";
 import { installSkills, installStatus, type InstallSkillsResult, type InstallStatusResult } from "../shared/install.ts";
 import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
+import { applyAfterWrite } from "./apply-after-write.ts";
 import { RoleModelsSection } from "./role-model-cards.tsx";
 import { profileOutcome, profileText, shortPin, skillGroups, type ProfileEntry } from "./status-text.ts";
 
@@ -122,17 +123,16 @@ const childModeOptions = [
   { label: "Full access", value: "full-access" },
 ] as const satisfies readonly { label: string; value: PstackSettings["childMode"] }[];
 
-/** The child mode menu. A change saves at once, then applies the settings. */
-function ChildModeSection({ settings, onSaved }: { settings: Ready; onSaved(): void }) {
+/** The child mode menu. A change saves at once. */
+function ChildModeSection({ settings }: { settings: Ready }) {
   const [failed, setFailed] = useState(false);
 
   const change = useCallback(
     async (childMode: PstackSettings["childMode"]) => {
       setFailed(false);
-      if (await settings.save({ ...settings.values, childMode }, settings.revision)) onSaved();
-      else setFailed(true);
+      if (!(await settings.save({ ...settings.values, childMode }, settings.revision))) setFailed(true);
     },
-    [settings, onSaved],
+    [settings],
   );
 
   const reload = useCallback(async () => {
@@ -233,7 +233,7 @@ function WrittenSection({ apply }: { apply: Apply }) {
   );
 }
 
-function SettingsBody({ settings, theme, compact, onApply }: { settings: SettingsState<typeof pstackSettings.schema> } & Pick<PluginSurfaceProps, "theme"> & { compact: boolean; onApply(): void }) {
+function SettingsBody({ settings, theme, compact }: { settings: SettingsState<typeof pstackSettings.schema> } & Pick<PluginSurfaceProps, "theme"> & { compact: boolean }) {
   const textStyle = useMemo(() => ({ color: theme.colors.foreground }), [theme]);
   switch (settings.status) {
     case "loading":
@@ -241,8 +241,8 @@ function SettingsBody({ settings, theme, compact, onApply }: { settings: Setting
     case "ready":
       return (
         <>
-          <RoleModelsSection settings={settings} theme={theme} compact={compact} onSaved={onApply} />
-          <ChildModeSection settings={settings} onSaved={onApply} />
+          <RoleModelsSection settings={settings} theme={theme} compact={compact} />
+          <ChildModeSection settings={settings} />
         </>
       );
     case "error":
@@ -252,7 +252,7 @@ function SettingsBody({ settings, theme, compact, onApply }: { settings: Setting
           <Text style={textStyle}>{settings.error}</Text>
           <SettingsAction label="Try again" actionLabel="Reload" onPress={settings.reload} />
           {settings.status === "invalid" ? (
-            <SettingsAction label="Restore default settings" actionLabel="Reset" onPress={settings.reset} />
+            <SettingsAction label="Restore default settings" actionLabel="Reset" onPress={() => void settings.reset()} />
           ) : null}
         </SettingsSection>
       );
@@ -263,15 +263,19 @@ function SettingsBody({ settings, theme, compact, onApply }: { settings: Setting
   }
 }
 
-/** The skills install, the settings, and what the page wrote. The install and its results need no settings. */
+/**
+ * The skills install, the settings, and what the page wrote. The install and its results need no
+ * settings. Each write of the settings and each install applies them.
+ */
 export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
-  const settings = useSettings(pstackSettings);
   const { state: apply, apply: runApply } = useApply();
   const onApply = useCallback(() => void runApply(), [runApply]);
+  const stored = useSettings(pstackSettings);
+  const settings = useMemo(() => applyAfterWrite(stored, onApply), [stored, onApply]);
   return (
     <>
       <SkillsSection onInstalled={onApply} />
-      <SettingsBody settings={settings} theme={theme} compact={layout.compact} onApply={onApply} />
+      <SettingsBody settings={settings} theme={theme} compact={layout.compact} />
       <WrittenSection apply={apply} />
     </>
   );
