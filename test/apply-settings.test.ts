@@ -511,6 +511,29 @@ describe("the Agent profiles", () => {
     assert.equal(daemon.patches.length, 3);
   });
 
+  it("remove the profiles they wrote when a save finds no mode that childMode allows, so no wider mode stays", async () => {
+    const mine = { id: "mine", name: "Mine", provider: "codex" };
+    let listModes: ApplyPaseo["providers"]["listModes"] = async () => ({ modes: CLAUDE_MODES });
+    const daemon = fakeDaemon({ profiles: [mine], listModes: (provider) => listModes(provider) });
+    let stored: unknown = { childMode: "full-access" };
+    const apply = startPlugin(undefined, async () => stored, daemon.paseo);
+    await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [mine, potetoAgent("bypassPermissions"), commentSicko()]);
+
+    stored = { childMode: "no-wider" };
+    listModes = async () => ({ error: "provider claude is not ready" });
+    const narrowed = await apply();
+    assert.deepEqual(narrowed.profiles.map((profile) => [profile.kind, profile.kind === "written" ? null : profile.reason]), [
+      ["removed", "no-mode"],
+      ["removed", "no-mode"],
+    ]);
+    assert.deepEqual(daemon.config.agentProfiles, [mine]);
+
+    listModes = async () => ({ modes: CLAUDE_MODES });
+    await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [mine, potetoAgent("acceptEdits"), commentSicko()]);
+  });
+
   it("give poteto-agent the mode with the id default when the provider has no moderate mode that asks for permission", async () => {
     // A moderate mode that runs without prompts does not count.
     const yolo = { id: "yolo", label: "Yolo", colorTier: "moderate", isUnattended: true };

@@ -170,7 +170,11 @@ export async function writeProfiles({
         modes.length === 0
           ? `Paseo listed no modes for the ${PROVIDER} provider. Check that it is installed and enabled.`
           : `The ${PROVIDER} provider ${MODE_KINDS[kind].missing}.`;
-      return { kind: "not-written", id, reason: "no-mode", message };
+      // Under a narrower kind, the stored mode may be wider than `childMode` now allows, so the plugin's own
+      // profile goes. Under `unattended`, any stored mode is allowed, so it stays.
+      if (stored === undefined || kind === "unattended") return { kind: "not-written", id, reason: "no-mode", message };
+      next.splice(index, 1);
+      return { kind: "removed", id, reason: "no-mode", message: `${message} The profile this plugin wrote earlier was removed, so it cannot keep a wider mode.` };
     }
     const wanted: StoredProfile = {
       id,

@@ -38,8 +38,9 @@ const profileResult = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("written"), id: z.enum(PROFILE_IDS), changed: z.boolean() }),
   // The profile was left as it was. `message` says why, for the settings page.
   z.object({ kind: z.literal("not-written"), id: z.enum(PROFILE_IDS), reason: z.enum(NOT_WRITTEN_REASONS), message: z.string() }),
-  // The plugin wrote the profile earlier and deleted it now, because it no longer owns a skill folder that the profile names.
-  z.object({ kind: z.literal("removed"), id: z.enum(PROFILE_IDS), reason: z.enum(SKILL_REASONS), message: z.string() }),
+  // The plugin wrote the profile earlier and deleted it now: it no longer owns a skill folder that the
+  // profile names, or the provider has no mode that `childMode` allows, so the old mode could be wider.
+  z.object({ kind: z.literal("removed"), id: z.enum(PROFILE_IDS), reason: z.enum([...SKILL_REASONS, "no-mode"]), message: z.string() }),
 ]);
 
 /**
