@@ -13,7 +13,7 @@
     "test": "node --test \"test/*.test.ts\""
   },
   "devDependencies": {
-    "@getpaseo/plugin": "0.19.1",
+    "@getpaseo/plugin": "0.21.3",
     "@tanstack/react-query": "^5.90.11",
     "@types/node": "^24.0.0",
     "@types/react": "~19.2.0",

@@ -144,6 +144,7 @@ function startPlugin(
       background: false,
       labels,
       metadata: {},
+      capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true },
       appendSystemPrompt: ["line from a plugin that sorts first"],
       tools: [],
       env: {},
@@ -281,6 +282,7 @@ describe("principles setting", () => {
       title: null,
       background: false,
       labels: { project: "x" },
+      capabilities: { tools: true, disabledTools: [], appendSystemPrompt: true, mcpServers: true },
       tools: [],
       ...fields,
     });
