@@ -172,7 +172,7 @@ The default `roleModels` name no Codex model, so a run on the defaults opens no 
 
 ### Proven in V2 by tests
 
-The plugin's tests cover V2 without a Paseo daemon: the installer in `test/install.test.ts`, with a first install, an update, deleted skills, clashes, the support skill, a run that stops partway and other tools' files; the lock across processes in `test/install-lock.test.ts`; the Codex grants in `test/codex-tool-policy.test.ts`; the profiles and the role models file in `test/apply-settings.test.ts`; and `/paseo-pstack` in `test/run-skill.test.ts`. The sync tool's tests cover the layout, the link rewrite, the `openai.yaml` files and the nested `SKILL.md` and `name` checks.
+The plugin's tests cover V2 without a Paseo daemon: the installer in `test/install.test.ts`, with a first install, an update, deleted skills, clashes, the support skill, a run that stops partway, other tools' files, and another program that changes a skill's path during a run; the lock across processes in `test/install-lock.test.ts`; the upstream check and the build for Update in `test/upstream.test.ts`; the lookup of the installed plugin folder in `test/port-root.test.ts`; the Codex grants in `test/codex-tool-policy.test.ts`; the profiles and the role models file in `test/apply-settings.test.ts`; and `/paseo-pstack` in `test/run-skill.test.ts`. The sync tool's tests cover the layout, the link rewrite, the `openai.yaml` files and the nested `SKILL.md` and `name` checks.
 
 ### To be proven in V2
 

@@ -86,7 +86,7 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **`/paseo-pstack`.** The plugin's slash command in the Paseo apps. `/paseo-pstack <skill> [args]` tells the current agent to read and follow that skill's `SKILL.md` in `~/.agents/skills`, for a skill that the plugin installed.
 
-**Install, Update.** The button on the settings page that builds upstream pstack at one commit with the sync tool and installs the build in `~/.agents/skills`. It reads **Install** before the first run and **Update** after it.
+**Install, Update.** The buttons on the settings page that build upstream pstack at one commit with the sync tool and install the build in `~/.agents/skills`. The main button installs the newest upstream commit. It reads **Install** before the first run, **Reinstall** when that commit is the installed one, and **Update** otherwise. When the reviewed commit differs, or the newest one could not be read, a second button with the same word and `reviewed` installs it.
 
 **Installed commit.** The upstream commit of the last run that installed skills, kept in the install state.
 
@@ -98,7 +98,7 @@ Paseo terms come first, then pstack's terms, then the terms of this project.
 
 **Clash.** A skill name that the plugin leaves alone: a folder that it did not install, a folder whose marker holds another token, or a name that `~/.agents/.skill-lock.json`, the lock file of the `skills` command line tool, lists.
 
-**Backup.** The folder that a run writes under `<paseo home>/plugin-data/paseo-pstack/backups/` before it writes under `~/.agents`. It holds a copy of each folder that the run replaces or removes, the install state it started from, and `manifest.json`.
+**Backup.** The folder that a run writes under `<paseo home>/plugin-data/paseo-pstack/backups/` before it writes under `~/.agents`. It holds a copy of each folder that the run replaces or removes, the install state it started from, and `manifest.json`. The manifest's `restore` field lists the steps that undo the run by hand.
 
 **Skillsly.** A Paseo plugin that links each folder in `~/.agents/skills` into each provider's skill folder and turns a single skill on or off. Without it, Claude Code does not see pstack.
 
