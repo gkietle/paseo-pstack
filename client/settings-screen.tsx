@@ -197,10 +197,10 @@ function WrittenSection({ apply }: { apply: Apply }) {
   const result = apply.kind === "done" ? apply.result : null;
   const file = result?.roleModelsFile;
 
-  let fileHint = "Written at each save on this page and after each install.";
+  let fileHint = "This page writes it at each save and after each install.";
   let fileError: string | null = null;
   if (apply.kind === "running") fileHint = "Writing the role models file and the profiles.";
-  if (apply.kind === "failed") fileError = `The settings were saved, but the plugin could not apply them: ${apply.message}`;
+  if (apply.kind === "failed") fileError = `Paseo saved the settings, but the plugin could not apply them. ${apply.message}`;
   if (file?.kind === "written") {
     fileHint = file.noMarks === null ? `Written to ${file.path}` : `Written to ${file.path}, with no availability marks: ${file.noMarks}`;
   }

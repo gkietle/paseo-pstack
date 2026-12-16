@@ -112,7 +112,7 @@ export async function writeProfiles({
     const index = next.findIndex((profile) => profile.id === id);
     const stored = next[index];
     if (stored !== undefined && !hasProfileMark(stored.notes)) {
-      const message = `Paseo already has a profile with the id ${id} that this plugin did not write, so it was left as it is.`;
+      const message = `Paseo already has a profile with the id ${id} that this plugin did not write, so the plugin left it as it is.`;
       return { kind: "not-written", id, reason: "clash", message };
     }
     const missing = skills.filter((skill) => !owned.has(skill));
