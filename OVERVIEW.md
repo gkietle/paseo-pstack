@@ -40,7 +40,7 @@ Open the settings page in the app under Settings, Plugins, paseo-pstack. On a ma
 
 Like every Paseo plugin, its server code runs with the access of the user who runs the Paseo daemon. It collects no telemetry.
 
-- **Install** and **Update** fetch `cursor/plugins` from GitHub and run `git` and Python on the daemon's host to build it. The page reads the newest upstream commit from GitHub when it opens.
+- **Install** and **Update** fetch `cursor/plugins` from GitHub and run `git` and Python on the daemon's host to build it. The page reads the newest upstream commit from GitHub when it opens. To find the sync tool and `pstack.pin`, it reads the plugin entries in Paseo's `config.json`.
 - It writes skill folders in `~/.agents/skills`, and staging folders in `~/.agents/.paseo-pstack-staging/`. It reads `~/.agents/.skill-lock.json` and never writes it. It writes its install state and lock in `~/.local/state/paseo-pstack/`, and its backups in `<paseo home>/plugin-data/paseo-pstack/backups/`.
 - It writes `<paseo home>/plugin-data/paseo-pstack/role-models.md`, with the role models and any warnings about the settings.
 - It reads Paseo's providers, models and profiles through Paseo's API, and writes the two Agent profiles into Paseo's `config.json` through it. Paseo's `config.patch` replaces the whole profile list, so the plugin writes every other profile back as it was. For the role models file, it keeps only each profile's ID, provider, model and thinking level.

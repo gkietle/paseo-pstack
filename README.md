@@ -49,8 +49,8 @@ The plugin needs Paseo 0.21.3 or newer, on the daemon and in the app. Plugins mu
 Adding the plugin writes no skill. To install pstack:
 
 1. Open Settings, Plugins, then the paseo-pstack row.
-2. In the pstack skills section, check the newest upstream commit, or pick the reviewed commit from `pstack.pin`.
-3. Press **Install**. The plugin fetches upstream `pstack/` at that commit, builds it, and installs one folder per skill in `~/.agents/skills`. The section lists what it did, the backup path and any warnings.
+2. In the pstack skills section, check the newest upstream commit and the reviewed commit, the one in `pstack.pin`.
+3. Press **Install** for the newest upstream commit, or **Install reviewed** for the reviewed commit. The page shows **Install reviewed** only when the two commits differ or the newest one could not be read. The plugin fetches upstream `pstack/` at that commit, builds it, and installs one folder per skill in `~/.agents/skills`. The section lists what it did, the backup path and any warnings.
 
 The build needs Python 3.11 or newer, `git` and network access to GitHub on the daemon's host. A failed build changes nothing.
 
@@ -60,14 +60,14 @@ The plugin is trusted code. Its server code runs with your user's access, like e
 
 ## Update
 
-Open the same section. When upstream has a newer commit that touches `pstack/`, press **Update**. Update builds that commit and installs it the way Install does. It does not follow `pstack.pin`, which moves only when this repository has reviewed a new commit. To stay on the reviewed port, install the commit in `pstack.pin` instead. You can also run the installed commit again.
+Open the same section. When upstream has a newer commit that touches `pstack/`, press **Update**. Update builds that commit and installs it the way Install does. It does not follow `pstack.pin`, which moves only when this repository has reviewed a new commit. To stay on the reviewed port, press **Update reviewed**, which installs the commit in `pstack.pin`. **Reinstall** runs the installed commit again.
 
 An update follows these rules:
 
-- Before it writes under `~/.agents`, it backs up each folder it will replace or remove to `<paseo home>/plugin-data/paseo-pstack/backups/`, with a `manifest.json` that lists where each copy came from.
+- Before it writes under `~/.agents`, it backs up each folder it will replace or remove to `<paseo home>/plugin-data/paseo-pstack/backups/`, with a `manifest.json` that lists where each copy came from and the steps that undo the run.
 - It overwrites your edits in a folder it installed. The backup keeps them.
 - It never puts back a skill folder you deleted.
-- It leaves alone a folder it did not install, and a name that `~/.agents/.skill-lock.json` lists. The section shows each as a clash.
+- It leaves alone a folder it did not install, and a name that `~/.agents/.skill-lock.json` lists. The section shows each as a clash. A folder that another program puts at a skill's path during the run is a clash too.
 - It removes a folder it installed when the new build no longer has that skill.
 
 The Paseo home is `$PASEO_HOME`, or `~/.paseo` by default.
@@ -109,7 +109,7 @@ The file changes the role models file and the profiles only at the next save, re
 | `poteto-agent` | `claude/claude-opus-5-5`, thinking `xhigh` | `acceptEdits` with `no-wider`, the unattended mode with `full-access` | `~/.agents/skills/pstack/agents/poteto-agent.md`, then `poteto-mode/SKILL.md` |
 | `comment-sicko` | `claude/claude-opus-5-5`, thinking `high` | `plan`, always | `~/.agents/skills/pstack/agents/comment-sicko.md` |
 
-The page writes a profile only when the plugin installed the skills it reads. The first line of each profile's `notes` is `Written by the paseo-pstack plugin from its settings page.` If you already have a profile with one of these ids and no such line, the plugin keeps yours and says so. Delete the line to keep the plugin from changing a profile. A lead uses one of these profiles only when that line is there and the agent file exists. Otherwise it opens the child with `create_agent` and a brief that names the agent file.
+The page writes a profile only when the plugin installed the skills it reads. When it no longer owns one of those skill folders, or Claude Code lacks the profile's mode, it removes the profile it wrote earlier. Under `full-access`, a missing mode leaves `poteto-agent` as it was. The first line of each profile's `notes` is `Written by the paseo-pstack plugin from its settings page.` If you already have a profile with one of these ids and no such line, the plugin keeps yours and says so. Delete the line to keep the plugin from changing a profile. A lead uses one of these profiles only when that line is there, the agent file exists, and each skill folder that the agent reads holds the plugin's install marker. Otherwise it opens the child with `create_agent` and a brief that names the agent file. When a folder lacks the marker, the brief names no agent file.
 
 ## Limits
 
