@@ -142,6 +142,12 @@ export function actions(result: InstallSkillsResult): Record<string, SkillAction
   return Object.fromEntries(done(result).skills.map(({ name, action }) => [name, action]));
 }
 
+/** The real file operations. A test spreads it and replaces a call to change the disk at that call. */
+export const realIo: InstallIo = fs;
+
+/** A file system failure as Node reports one, with its code. */
+export const diskFailure = (call: string) => Object.assign(new Error(`EIO: i/o error, ${call}`), { code: "EIO" });
+
 /**
  * The real file operations, stopped at the `at`th call: before it runs, or after it succeeds. `reached`
  * says whether the run got that far.

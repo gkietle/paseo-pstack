@@ -1,17 +1,21 @@
 import { afterEach, beforeEach, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import path from "node:path";
 import { installCommit, installStatus, ownedSkills } from "../server/install/run.ts";
+import type { InstallIo } from "../server/install/store.ts";
 import {
   COMMIT,
   actions,
   build,
   buildFolder,
   content,
+  diskFailure,
   done,
   guardedIo,
   install,
+  realIo,
   sandbox,
   ship,
   stoppingIo,
@@ -393,6 +397,241 @@ describe("a run that stops partway", () => {
       }
     });
   }
+});
+
+describe("another writer or a disk failure during a run", () => {
+  const THEIRS = { "SKILL.md": "---\nname: beta\n---\nsomeone else's skill\n", "data.txt": "theirs\n" };
+  /** Updates alpha, beta and poteto-mode and adds gamma. */
+  const UPDATE = build({ pstack: "1", "poteto-mode": "2", alpha: "2", beta: "2", gamma: "1" });
+  /** Like UPDATE, but drops beta. */
+  const REMOVE = build({ pstack: "1", "poteto-mode": "2", alpha: "2", gamma: "1" });
+
+  const startRun = async (next: typeof UPDATE) => {
+    const v1 = ship(box, COMMIT.a, V1);
+    done(await install(box));
+    return { v1, next: ship(box, COMMIT.b, next) };
+  };
+  /** Real file operations whose first rename that `when` picks runs `around`, which gets the real rename. */
+  const onRename = (when: (from: string, to: string) => boolean, around: (rename: () => Promise<void>) => Promise<void>): InstallIo => {
+    let fired = false;
+    return {
+      ...realIo,
+      rename: (from, to) => {
+        if (fired || !when(from, to)) return fs.rename(from, to);
+        fired = true;
+        return around(() => fs.rename(from, to));
+      },
+    };
+  };
+  /** The rename that finishes the backup. Every write under ~/.agents comes after it. */
+  const finishesBackup = (_from: string, to: string) => path.dirname(to) === box.backups;
+  const movesBeta = (from: string) => from === folder("beta");
+  const replaceBeta = () => {
+    rmSync(folder("beta"), { recursive: true });
+    writeFiles(folder("beta"), THEIRS);
+  };
+  const theirs = () => {
+    const dir = path.join(box.root, "theirs");
+    if (!existsSync(dir)) writeFiles(dir, THEIRS);
+    return tree(dir);
+  };
+  /** Each skill of the build other than `except` holds the build's files. */
+  const holdsBuild = (dir: string, skills: typeof UPDATE, except: string) => {
+    for (const name of Object.keys(skills).filter((name) => name !== except)) {
+      assert.deepEqual(content(folder(name)), content(buildFolder(dir, name)), name);
+    }
+  };
+
+  type Beta = "theirs" | "absent" | "as installed";
+  const changes: { label: string; skills: typeof UPDATE; io: () => InstallIo; action: "clash" | "kept-deleted"; beta: Beta }[] = [
+    {
+      label: "replaced after the backup",
+      skills: UPDATE,
+      io: () => onRename(finishesBackup, async (rename) => (await rename(), replaceBeta())),
+      action: "clash",
+      beta: "theirs",
+    },
+    {
+      label: "replaced right before the run moves it to update it",
+      skills: UPDATE,
+      io: () => onRename(movesBeta, async (rename) => (replaceBeta(), await rename())),
+      action: "clash",
+      beta: "theirs",
+    },
+    {
+      label: "replaced right before the run moves it to remove it",
+      skills: REMOVE,
+      io: () => onRename(movesBeta, async (rename) => (replaceBeta(), await rename())),
+      action: "clash",
+      beta: "theirs",
+    },
+    {
+      label: "deleted after the backup",
+      skills: UPDATE,
+      io: () => onRename(finishesBackup, async (rename) => (await rename(), rmSync(folder("beta"), { recursive: true }))),
+      action: "kept-deleted",
+      beta: "absent",
+    },
+    {
+      label: "deleted right before the run moves it",
+      skills: UPDATE,
+      io: () => onRename(movesBeta, async (rename) => (rmSync(folder("beta"), { recursive: true }), await rename())),
+      action: "kept-deleted",
+      beta: "absent",
+    },
+    {
+      label: "listed in .skill-lock.json after the backup",
+      skills: UPDATE,
+      io: () => onRename(finishesBackup, async (rename) => (await rename(), writeFileSync(box.skillLock, JSON.stringify({ skills: { beta: {} } })))),
+      action: "clash",
+      beta: "as installed",
+    },
+  ];
+
+  for (const { label, skills, io, action, beta } of changes) {
+    it(`leaves a skill folder ${label}, reports ${action}, and installs the rest`, async () => {
+      const { v1, next } = await startRun(skills);
+      const expectBeta = (when: string) => {
+        if (beta === "theirs") assert.deepEqual(tree(folder("beta")), theirs(), when);
+        else if (beta === "absent") assert.equal(existsSync(folder("beta")), false, when);
+        else assert.deepEqual(content(folder("beta")), content(buildFolder(v1, "beta")), when);
+      };
+
+      const result = await install(box, io());
+
+      assert.equal(actions(result).beta, action);
+      expectBeta("after the run");
+      holdsBuild(next, skills, "beta");
+      assert.equal(actions(await install(box)).beta, action);
+      expectBeta("after a rerun");
+    });
+  }
+
+  for (const [label, skills] of [
+    ["update", UPDATE],
+    ["remove", REMOVE],
+  ] as const) {
+    it(`puts back a folder that replaced a skill when a run to ${label} it stopped right after moving it aside`, async () => {
+      const { next } = await startRun(skills);
+      const stop = onRename(movesBeta, async (rename) => {
+        replaceBeta();
+        await rename();
+        throw new Error("stopped");
+      });
+      assert.equal((await install(box, stop)).kind, "error");
+
+      assert.equal(actions(await install(box)).beta, "clash");
+      assert.deepEqual(tree(folder("beta")), theirs());
+      holdsBuild(next, skills, "beta");
+    });
+  }
+
+  for (const { label, io, made } of [
+    {
+      label: "an empty folder made after the backup",
+      io: () => onRename(finishesBackup, async (rename) => (await rename(), mkdirSync(folder("gamma")))),
+      made: () => ({ ".": "dir" }),
+    },
+    {
+      label: "a folder with files made right before the rename into place",
+      io: () => onRename((_from, to) => to === folder("gamma"), async (rename) => (writeFiles(folder("gamma"), THEIRS), await rename())),
+      made: theirs,
+    },
+  ]) {
+    it(`never writes over ${label} at an added skill's path`, async () => {
+      const { next } = await startRun(UPDATE);
+
+      const result = await install(box, io());
+
+      assert.equal(actions(result).gamma, "clash");
+      assert.deepEqual(tree(folder("gamma")), made());
+      holdsBuild(next, UPDATE, "gamma");
+      assert.equal(actions(await install(box)).gamma, "clash");
+      assert.deepEqual(tree(folder("gamma")), made());
+    });
+  }
+
+  const asRoot = process.getuid?.() === 0;
+
+  it("reports a folder it cannot read and did not install as a clash, and installs the rest", { skip: asRoot && "root reads every folder" }, async () => {
+    ship(box, COMMIT.a, V1);
+    done(await install(box));
+    writeFiles(folder("gamma"), THEIRS);
+    const next = ship(box, COMMIT.b, UPDATE);
+    chmodSync(folder("gamma"), 0);
+    let result;
+    try {
+      result = await install(box);
+    } finally {
+      chmodSync(folder("gamma"), 0o755);
+    }
+
+    assert.equal(actions(result).gamma, "clash");
+    assert.deepEqual(tree(folder("gamma")), theirs());
+    holdsBuild(next, UPDATE, "gamma");
+  });
+
+  it("fails with a disk error that names a folder it installed and cannot read, and changes nothing", { skip: asRoot && "root reads every folder" }, async () => {
+    ship(box, COMMIT.a, V1);
+    done(await install(box));
+    ship(box, COMMIT.b, UPDATE);
+    const before = everything();
+    const unreadable = path.join(folder("alpha"), "references");
+    chmodSync(unreadable, 0);
+    let result;
+    try {
+      result = await install(box);
+    } finally {
+      chmodSync(unreadable, 0o755);
+    }
+
+    assert.equal(result.kind, "error");
+    assert.ok(result.message.includes(folder("alpha")) && /disk error/.test(result.message), result.message);
+    assert.deepEqual(everything(), before);
+  });
+
+  it("changes no skill when staging a skill of the build fails, and the next run installs the build", async () => {
+    const { next } = await startRun(UPDATE);
+    const before = skillFiles();
+    const io: InstallIo = {
+      ...realIo,
+      cp: (source, destination, options) => (source === buildFolder(next, "beta") ? Promise.reject(diskFailure("cp")) : fs.cp(source, destination, options)),
+    };
+
+    const result = await install(box, io);
+
+    assert.equal(result.kind, "error");
+    assert.ok(result.message.includes(folder("beta")) && /disk error/.test(result.message), result.message);
+    assert.deepEqual(skillFiles(), before);
+    done(await install(box));
+    holdsBuild(next, UPDATE, "");
+  });
+
+  it("puts the old folder back in the same run when moving the new one into place fails", async () => {
+    const { v1, next } = await startRun(UPDATE);
+    let failed = false;
+    const io: InstallIo = {
+      ...realIo,
+      rename: (from, to) => {
+        if (failed || to !== folder("beta")) return fs.rename(from, to);
+        failed = true;
+        return Promise.reject(diskFailure("rename"));
+      },
+    };
+
+    const result = await install(box, io);
+
+    assert.equal(result.kind, "error");
+    assert.ok(result.message.includes(folder("beta")) && /disk error/.test(result.message), result.message);
+    assert.deepEqual(content(folder("beta")), content(buildFolder(v1, "beta")));
+    for (const name of Object.keys(UPDATE)) {
+      const now = existsSync(folder(name)) ? JSON.stringify(content(folder(name))) : null;
+      const was = name in V1 ? JSON.stringify(content(buildFolder(v1, name))) : null;
+      assert.ok(now === was || now === JSON.stringify(content(buildFolder(next, name))), `${name} is neither as it was nor as the build has it`);
+    }
+    done(await install(box));
+    holdsBuild(next, UPDATE, "");
+  });
 });
 
 describe("the plugin's own folders", () => {
