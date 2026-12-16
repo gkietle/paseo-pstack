@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import json
 import os
 import resource
 import shutil
@@ -138,6 +139,13 @@ class Fixture:
             code = tool.main(["--root", str(self.root), "--upstream", self.url, *args])
         return code, out.getvalue()
 
+    def run_split(self, *args: str) -> tuple[int, str, str]:
+        """The exit code, stdout and stderr."""
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = tool.main(["--root", str(self.root), "--upstream", self.url, *args])
+        return code, out.getvalue(), err.getvalue()
+
     def port(self, rel: str) -> Path:
         return self.root / "pstack" / rel
 
@@ -240,15 +248,17 @@ class BuildTest(SyncTest):
                 runs = ((["build"], newer), (["check"], newer), (["bump", newer], fx.first))
                 for command, pin in runs:
                     tool.write_pin(fx.root, pin)
-                    self.assertEqual(fx.run(*command), (4, expected), command)
+                    self.assertEqual(fx.run(*command), (2, expected), command)
                 self.assertEqual(fx.snapshot(), before)
                 self.assertEqual(tool.read_pin(fx.root), fx.first)
 
-    def test_git_output_that_is_not_utf8_gives_an_error_line(self) -> None:
+    def test_git_output_that_is_not_utf8_goes_above_the_error_line(self) -> None:
         code, out = self.fx.run("summary", os.fsdecode(b"\xff"), self.fx.first)
-        self.assertEqual(code, 4, out)
-        self.assertTrue(out.startswith("error: git log "), out)
-        self.assertIn("\\xff", out)
+        self.assertEqual(code, 3, out)
+        *detail, last = out.splitlines()
+        self.assertTrue(detail[0].startswith("git log "), out)
+        self.assertIn("\\xff", detail[0])
+        self.assertEqual(last, "error: git log failed with exit code 128")
 
 
 def commit_raw_path(fx: Fixture, raw: bytes) -> str:
@@ -338,7 +348,7 @@ class IndexTest(SyncTest):
         for command in ("build", "check"):
             with self.subTest(command):
                 code, out = self.fx.run(command)
-                self.assertEqual(code, 4, out)
+                self.assertEqual(code, 2, out)
                 self.assertIn(
                     "skills/fresh/SKILL.md:1: front matter: the file starts with a byte order mark",
                     out,
@@ -1058,7 +1068,7 @@ class PinTest(SyncTest):
         for command in (["check"], ["build"], ["bump", fork_only]):
             tool.write_pin(self.fx.root, fork_only)
             code, out = self.fx.run(*command)
-            self.assertEqual(code, 3, (command, out))
+            self.assertEqual(code, 5, (command, out))
             self.assertIn("not reachable from upstream main: compare gave 'ahead'", out)
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
 
@@ -1069,7 +1079,7 @@ class PinTest(SyncTest):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = tool.main(["--root", str(self.fx.root), "--upstream", url or self.fx.url,
                               "bump", target])
-        self.assertEqual(code, 3, out.getvalue())
+        self.assertEqual(code, 5, out.getvalue())
         self.assertEqual(tool.differences(before, self.fx.snapshot()), [])
         self.assertEqual(tool.read_pin(self.fx.root), self.fx.first)
         return out.getvalue()
@@ -1092,7 +1102,7 @@ class PinTest(SyncTest):
     def test_malformed_pin_file_fails(self) -> None:
         (self.fx.root / "pstack.pin").write_text(self.fx.first)
         code, out = self.fx.run("build")
-        self.assertEqual(code, 3, out)
+        self.assertEqual(code, 5, out)
 
     def test_summary_lists_upstream_commits_and_files(self) -> None:
         newer = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, "add notes")
@@ -1682,6 +1692,141 @@ class LinkTest(SyncTest):
             f"FAIL {SUPPORT}/docs/guide/intro.md links ../../skills/gone/SKILL.md, which is not "
             "in the port", out,
         )
+
+
+class LatestTest(SyncTest):
+    def test_json_names_the_newest_commit_that_touches_pstack(self) -> None:
+        touching = self.fx.commit({"pstack/skills/plain/notes.md": "notes\n"}, 'Add "notes" \u2713')
+        self.fx.commit({"other/README.md": "other\n"}, "outside pstack")
+        code, out, err = self.fx.run_split("latest", "--json")
+        self.assertEqual(code, 0, err)
+        self.assertEqual(json.loads(out), {
+            "commit": touching,
+            "date": git(self.fx.upstream, "log", "-1", "--format=%cI", touching),
+            "subject": 'Add "notes" \u2713',
+        })
+
+    def test_an_upstream_git_cannot_read_exits_3_with_a_last_line_of_its_own(self) -> None:
+        self.fx.url = (self.base / "no-such-upstream").as_uri()
+        code, out, err = self.fx.run_split("latest", "--json")
+        self.assertEqual((code, out), (3, ""), err)
+        *detail, last = err.splitlines()
+        self.assertIn("no-such-upstream", "\n".join(detail))
+        self.assertEqual(last, "error: git clone failed with exit code 128")
+
+
+class ExportTest(SyncTest):
+    """export writes the port at a commit into a new folder, or nothing, and
+    never changes pstack/ or the pin."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.build()
+        self.newer = self.fx.commit({
+            "pstack/README.md": "# pstack\n\nChanged upstream.\n",
+            "pstack/skills/plain/notes.md": "notes\n",
+        }, "newer")
+        self.parent = self.base / "exports"
+        self.parent.mkdir()
+        self.out = self.parent / "port"
+
+    def repository(self) -> tuple[tool.Tree, bytes, list[str]]:
+        root = self.fx.root
+        return self.fx.snapshot(), (root / tool.PIN_FILE).read_bytes(), sorted(os.listdir(root))
+
+    def export(self, commit: str) -> tuple[int, str, str]:
+        return self.fx.run_split("export", commit, str(self.out))
+
+    def assert_refused(self, commit: str, code: int) -> str:
+        """Run an export that must fail with code; return its last stderr line."""
+        before = self.repository()
+        result, _, err = self.export(commit)
+        self.assertEqual(result, code, err)
+        self.assertEqual(os.listdir(self.parent), [])
+        self.assertEqual(self.repository(), before)
+        return err.splitlines()[-1]
+
+    def test_export_writes_what_bump_builds_and_leaves_the_repository_alone(self) -> None:
+        before = self.repository()
+        code, _, err = self.export(self.newer)
+        self.assertEqual(code, 0, err)
+        self.assertEqual(os.listdir(self.parent), ["port"])
+        self.assertEqual(self.out.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(self.repository(), before)
+        code, out = self.fx.run("bump", self.newer)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(tool.differences(self.fx.snapshot(), tool.read_tree(self.out)), [])
+
+    def test_an_existing_out_dir_is_refused_and_kept(self) -> None:
+        self.out.mkdir()
+        (self.out / "mine.txt").write_text("mine\n")
+        code, _, err = self.export(self.newer)
+        self.assertEqual(code, 4, err)
+        self.assertEqual(os.listdir(self.parent), ["port"])
+        self.assertEqual(os.listdir(self.out), ["mine.txt"])
+
+    def test_upstream_the_rules_do_not_cover_exits_2(self) -> None:
+        dropped = self.fx.commit(
+            {"pstack/skills/poteto-mode/worker.md": "You are a worker.\n"}, "drop the found line"
+        )
+        self.assertEqual(
+            self.assert_refused(dropped, 2),
+            "error: [[replace]] in skills/poteto-mode/worker.md: find occurs 0 times, not once",
+        )
+
+    def test_a_build_that_fails_the_lint_exits_2_with_each_problem_above(self) -> None:
+        unmapped = self.fx.commit({
+            "pstack/skills/plain/ask.md": "# Ask\n\nCall AskQuestion.\n",
+            "pstack/skills/plain/ask-again.md": "# Ask again\n\nCall AskQuestion.\n",
+        }, "a term the adapter has no row for")
+        before = self.repository()
+        code, _, err = self.export(unmapped)
+        self.assertEqual(code, 2, err)
+        problem = f"skills/plain/ask-again.md:5: `AskQuestion`: {tool.ADAPTER} has no row for it"
+        *detail, last = err.splitlines()
+        self.assertIn(f"FAIL {problem}", detail)
+        self.assertIn(f"FAIL {problem.replace('ask-again', 'ask')}", detail)
+        self.assertEqual(
+            last, f"error: the build at {unmapped} fails the lint: {problem} (problem 1 of 2)",
+        )
+        self.assertEqual(os.listdir(self.parent), [])
+        self.assertEqual(self.repository(), before)
+
+    def test_an_upstream_git_cannot_read_exits_3(self) -> None:
+        self.fx.url = (self.base / "no-such-upstream").as_uri()
+        self.assertEqual(self.assert_refused(self.newer, 3),
+                         "error: git clone failed with exit code 128")
+
+    def test_a_commit_off_upstream_main_exits_5(self) -> None:
+        git(self.fx.upstream, "checkout", "--quiet", "-b", "fork")
+        fork_only = self.fx.commit({"pstack/README.md": "# pstack\n\nForked.\n"}, "fork")
+        git(self.fx.upstream, "checkout", "--quiet", "main")
+        self.assertEqual(
+            self.assert_refused(fork_only, 5),
+            f"error: pin {fork_only} is not reachable from upstream main: compare gave 'ahead'",
+        )
+
+    def test_a_short_commit_exits_5(self) -> None:
+        self.assertEqual(self.assert_refused(self.newer[:12], 5),
+                         f"error: not a 40-character commit: {self.newer[:12]}")
+
+    def test_a_usage_error_exits_4(self) -> None:
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+            self.fx.run("export", self.newer)
+        self.assertEqual(caught.exception.code, 4)
+
+    def test_a_killed_export_writes_no_out_dir_and_the_next_one_succeeds(self) -> None:
+        # Killed after the first file of the port is written.
+        killed = subprocess.run(
+            [sys.executable, "-c", crash_after("os", "fchmod", 1), "--root", str(self.fx.root),
+             "--upstream", self.fx.url, "export", self.newer, str(self.out)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(killed.returncode, 9, killed.stderr)
+        self.assertFalse(self.out.exists())
+        code, _, err = self.export(self.newer)
+        self.assertEqual(code, 0, err)
+        self.assertTrue((self.out / tool.INDEX).is_file())
 
 
 @unittest.skipUnless(os.environ.get("PSTACK_SYNC_NETWORK") == "1", "set PSTACK_SYNC_NETWORK=1")

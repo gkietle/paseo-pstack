@@ -15,10 +15,19 @@ Python 3.11 or newer, standard library only. git must be on PATH.
   bump <sha|latest> write a new pin, then build
   summary <old> <new>
                     print the upstream change to pstack/ between two commits
+  latest [--json]   print the newest upstream commit on main that touches
+                    pstack/, with its committer date and subject
+  export <sha> <out-dir>
+                    build the port at <sha> into <out-dir>, a new folder,
+                    after the checks bump runs and the lint; pstack/ and the
+                    pin stay as they are
 
 Every command that reads upstream first checks that the pin is reachable
-from upstream main. Exit codes: 0 ok, 1 drift or lint failure, 2 rule error,
-3 pin error, 4 any other error.
+from upstream main. Exit codes: 0 ok, 1 drift or lint failure of pstack/,
+2 upstream content that the rules or the reader do not cover, or an export
+whose build fails the lint, 3 git or network failure, 4 any other error,
+5 pin error. The last line on stderr says what failed in one sentence, and
+holds no text from git and no local path when the code is 2, 3 or 5.
 """
 
 from __future__ import annotations
@@ -39,7 +48,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Literal
+from typing import Callable, Literal, NoReturn
 
 UPSTREAM_URL = "https://github.com/cursor/plugins"
 UPSTREAM_SLUG = "cursor/plugins"
@@ -235,18 +244,36 @@ class Rules:
 
 
 class SyncError(Exception):
+    """message is the last line on stderr; detail, when given, goes above it."""
     exit_code = 4
+
+    def __init__(self, message: str, detail: str = "") -> None:
+        super().__init__(message)
+        self.detail = detail
 
 
 class RuleError(SyncError):
+    """Upstream content that the rules, the reader or the lint do not cover."""
     exit_code = 2
 
 
-class PinError(SyncError):
+class FetchError(SyncError):
     exit_code = 3
 
 
+class PinError(SyncError):
+    exit_code = 5
+
+
 CompareStatus = Literal["identical", "behind", "ahead", "diverged"]
+
+
+@dataclass(frozen=True)
+class Latest:
+    """An upstream commit, its committer date in ISO 8601, and its subject."""
+    commit: str
+    date: str
+    subject: str
 
 
 # ---------------------------------------------------------------- inputs
@@ -344,7 +371,12 @@ def git_bytes(*args: str, cwd: Path | None = None) -> bytes:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=False)
     if result.returncode != 0:
         stderr = result.stderr.decode("utf-8", "backslashreplace").strip()
-        raise SyncError(f"git {' '.join(args)} failed: {stderr}")
+        subcommand = list(args)
+        while subcommand[0] == "-c":
+            subcommand = subcommand[2:]
+        # git's text and the arguments can hold local paths, so they go above the last line.
+        raise FetchError(f"git {subcommand[0]} failed with exit code {result.returncode}",
+                         detail=f"git {' '.join(args)}: {stderr}")
     return result.stdout
 
 
@@ -359,7 +391,7 @@ def upstream_path(raw: bytes) -> str:
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:
-        raise SyncError(
+        raise RuleError(
             f"upstream path {shown(raw)} is not UTF-8; the port takes UTF-8 paths only"
         ) from None
 
@@ -375,10 +407,12 @@ class Upstream:
             url, str(self.repo))
         git("sparse-checkout", "set", UPSTREAM_DIR, cwd=self.repo)
 
-    def latest(self) -> str:
+    def latest(self) -> Latest:
         """The newest commit on main that touches pstack/."""
-        return git("log", "-1", "--format=%H", "origin/main", "--", UPSTREAM_DIR,
+        line = git("log", "-1", "--format=%H%x00%cI%x00%s", "origin/main", "--", UPSTREAM_DIR,
                    cwd=self.repo).strip()
+        commit, date, subject = line.split("\0") if line else ("", "", "")
+        return Latest(require_pin(commit), date, subject)
 
     def compare(self, pin: str) -> CompareStatus:
         """Status of main...pin in GitHub's compare terms, from local history."""
@@ -407,7 +441,7 @@ class Upstream:
             path = upstream_path(raw)
             mode, kind, _ = meta.decode("ascii").split()
             if kind != "blob" or mode not in ("100644", "100755"):
-                raise SyncError(f"upstream {shown(raw)} is a {kind} with mode {mode}")
+                raise RuleError(f"upstream {shown(raw)} is a {kind} with mode {mode}")
             modes[path.removeprefix(UPSTREAM_DIR + "/")] = mode == "100755"
         git("-c", "advice.detachedHead=false", "checkout", "--quiet", commit, cwd=self.repo)
         tree = {
@@ -443,9 +477,15 @@ def github_compare(pin: str) -> CompareStatus:
         with urllib.request.urlopen(request, timeout=60) as response:
             status = json.load(response).get("status")
     except urllib.error.HTTPError as error:
-        raise PinError(f"GitHub compare main...{pin} answered {error.code}") from error
+        # 404 is a commit GitHub does not have; any other code says nothing about the pin.
+        if error.code == 404:
+            raise PinError(f"upstream has no commit {pin}") from error
+        raise FetchError(f"GitHub's compare endpoint answered HTTP {error.code}") from error
+    except (OSError, ValueError) as error:
+        # The connection failed or timed out, or the answer was not JSON.
+        raise FetchError("GitHub's compare endpoint gave no answer", detail=str(error)) from error
     if status not in ("identical", "behind", "ahead", "diverged"):
-        raise PinError(f"GitHub compare main...{pin} gave no status")
+        raise FetchError(f"GitHub compare main...{pin} gave no status")
     return status
 
 
@@ -584,7 +624,7 @@ def decode(path: str, data: bytes) -> str:
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError as error:
-        raise SyncError(f"{path} is not UTF-8") from error
+        raise RuleError(f"{path} is not UTF-8") from error
 
 
 # The reader accepts the front matter forms that the 60 skills at the pin use,
@@ -608,8 +648,8 @@ INDICATORS = "-?:,[]{}#&*!%@`"
 OTHER_VALUE = re.compile(r'[A-Za-z][\w-]*|\[("(?:[^"\\]|\\")*"(, "(?:[^"\\]|\\")*")*)?\]')
 
 
-def front_matter_error(path: str, number: int, cause: str) -> SyncError:
-    return SyncError(f"{path}:{number}: front matter: {cause}")
+def front_matter_error(path: str, number: int, cause: str) -> RuleError:
+    return RuleError(f"{path}:{number}: front matter: {cause}")
 
 
 def description_text(path: str, number: int, value: str) -> str:
@@ -1144,7 +1184,7 @@ def locked_bump(root: Path, url: str, target: str) -> int:
     old = read_pin(root)
     with tempfile.TemporaryDirectory() as work:
         upstream = Upstream(url, Path(work))
-        pin = require_pin(upstream.latest()) if target == "latest" else target
+        pin = upstream.latest().commit if target == "latest" else target
         check_pin(pin, pin_compare(upstream))
         port = build(upstream.tree(pin), read_rules(root), read_adapter(root), pin)
     write_port(root, port)
@@ -1159,8 +1199,58 @@ def cmd_summary(url: str, old: str, new: str) -> int:
     return 0
 
 
+def cmd_latest(url: str, as_json: bool) -> int:
+    with tempfile.TemporaryDirectory() as work:
+        latest = Upstream(url, Path(work)).latest()
+    if as_json:
+        print(json.dumps({"commit": latest.commit, "date": latest.date, "subject": latest.subject}))
+    else:
+        print(f"{latest.commit} {latest.date} {latest.subject}")
+    return 0
+
+
+def cmd_export(root: Path, url: str, commit: str, out: Path) -> int:
+    """Build the port at commit into out, a new folder, with root's rules and
+    adapter. out appears whole, once every check has passed, or not at all.
+    Everything else the run makes is in one stage folder next to out, which
+    a run that stops leaves behind."""
+    require_pin(commit)
+    if out.exists() or out.is_symlink():
+        raise SyncError(f"{out} exists; export writes a new folder")
+    rules, adapter = read_rules(root), read_adapter(root)
+    stage = Path(tempfile.mkdtemp(prefix=STAGE_PREFIX, dir=out.parent))
+    try:
+        upstream = Upstream(url, stage)
+        check_pin(commit, pin_compare(upstream))
+        port = build(upstream.tree(commit), rules, adapter, commit)
+        problems = lint(port, rules)
+        if problems:
+            count = f" (problem 1 of {len(problems)})" if len(problems) > 1 else ""
+            raise RuleError(
+                f"the build at {commit} fails the lint: {problems[0]}{count}",
+                detail="\n".join(f"FAIL {problem}" for problem in problems),
+            )
+        new = stage / PORT_DIR
+        new.mkdir()
+        new.chmod(0o755)
+        write_tree(new, port)
+        new.rename(out)
+    finally:
+        shutil.rmtree(stage)
+    print(f"exported {len(port)} files at {commit}")
+    return 0
+
+
+class Parser(argparse.ArgumentParser):
+    """Exits 4 on a usage error, since 2 means upstream content."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        self.exit(4, f"error: {message}\n")
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = Parser(description=__doc__.split("\n")[0])
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent,
                         help=argparse.SUPPRESS)
     parser.add_argument("--upstream", default=UPSTREAM_URL, help=argparse.SUPPRESS)
@@ -1173,6 +1263,11 @@ def main(argv: list[str] | None = None) -> int:
     summary = sub.add_parser("summary")
     summary.add_argument("old")
     summary.add_argument("new")
+    latest = sub.add_parser("latest")
+    latest.add_argument("--json", action="store_true")
+    export = sub.add_parser("export")
+    export.add_argument("commit", help="a 40-character upstream commit")
+    export.add_argument("out_dir", type=Path, help="a folder that does not exist yet")
     args = parser.parse_args(argv)
     try:
         match args.command:
@@ -1186,7 +1281,13 @@ def main(argv: list[str] | None = None) -> int:
                 return cmd_bump(args.root, args.upstream, args.target)
             case "summary":
                 return cmd_summary(args.upstream, args.old, args.new)
+            case "latest":
+                return cmd_latest(args.upstream, args.json)
+            case "export":
+                return cmd_export(args.root, args.upstream, args.commit, args.out_dir)
     except SyncError as error:
+        if error.detail:
+            print(error.detail, file=sys.stderr)
         print(f"error: {error}", file=sys.stderr)
         return error.exit_code
     except OSError as error:
