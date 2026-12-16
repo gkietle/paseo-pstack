@@ -40,7 +40,7 @@ describe("a profile on the settings page", () => {
   const notes = "Written by the paseo-pstack plugin from its settings page.\nEach save there replaces this profile, unless you delete the line above.";
 
   it("says what config.json holds now", () => {
-    assert.equal(profileText(undefined), "Not written yet.");
+    assert.equal(profileText(undefined), "Paseo has no profile with this id.");
     assert.equal(
       profileText({ id: "poteto-agent", provider: "claude", model: "claude-opus-5-5", thinkingOptionId: "xhigh", modeId: "bypassPermissions", notes }),
       "claude/claude-opus-5-5, thinking xhigh, mode bypassPermissions.",
@@ -63,6 +63,18 @@ describe("a profile on the settings page", () => {
     });
     assert.deepEqual(profileOutcome({ kind: "written", id: "comment-sicko", changed: false }), {
       hint: "Already up to date at the last save.",
+      error: null,
+    });
+  });
+
+  it("says that the last save removed a profile, and why, as a hint", () => {
+    const message = "It reads the `poteto-mode` skill, but this plugin does not own the folder of that name in /home/u/.agents/skills.";
+    assert.deepEqual(profileOutcome({ kind: "removed", id: "poteto-agent", reason: "skills-clash", message }), {
+      hint: `Removed at the last save. ${message}`,
+      error: null,
+    });
+    assert.deepEqual(profileOutcome({ kind: "not-written", id: "poteto-agent", reason: "skills-clash", message }), {
+      hint: `Not written at the last save. ${message}`,
       error: null,
     });
   });

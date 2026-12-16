@@ -6,6 +6,7 @@ import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } fro
 import { markTarget, type Mark } from "../shared/marks.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 import type { HostRead } from "./availability.ts";
+import { INSTALL_MARKER } from "./install/hash.ts";
 import { PLUGIN_ID } from "./port-root.ts";
 import { PROFILE_MARK } from "../shared/apply-settings.ts";
 
@@ -108,14 +109,19 @@ export const OPEN_RULE =
 
 /**
  * When a lead may use the plugin's `poteto-agent` and `comment-sicko` profiles, for that agent type or
- * as a `profile:` entry. The Paseo adapter's row for the two agent types holds the same paragraph.
+ * as a `profile:` entry, and when it may point a child at an agent file instead. A skill folder that
+ * someone else put in place of the plugin's has no install marker. The Paseo adapter's row for the
+ * two agent types holds the same paragraph.
  */
 export const AGENT_PROFILES_RULE = [
   "The plugin's settings page writes the Agent profiles `poteto-agent` and `comment-sicko`.",
-  `Use a profile with either id only when the first line of its \`notes\` in \`list_profiles\` is \`${PROFILE_MARK}\` and the agent file that its \`systemPrompt\` names exists. Read that file to check.`,
+  `The plugin puts its install marker file, \`${INSTALL_MARKER}\`, in each skill folder that it installs. A folder without the marker file is not one that the plugin installed.`,
+  "The folders that an agent reads are `~/.agents/skills/pstack/` for both agents, plus `~/.agents/skills/poteto-mode/` for `poteto-agent`.",
+  `Use a profile with either id only when the first line of its \`notes\` in \`list_profiles\` is \`${PROFILE_MARK}\`, the agent file that its \`systemPrompt\` names exists, and each folder that the agent reads holds the marker file. Read those files to check.`,
   "In every other case, say in your reply that you did not use the profile.",
-  "A child that a skill opens as `poteto-agent` or `comment-sicko` then starts its brief with `Read ~/.agents/skills/pstack/agents/<name>.md and follow it as your instructions.`",
   "A `profile:` entry with either id then counts as marked `not available`, whatever its mark says, with the reason word `marked profile missing`.",
+  "When no profile passes the check and each folder that the agent reads holds the marker file, a child that a skill opens as `poteto-agent` or `comment-sicko` starts its brief with `Read ~/.agents/skills/pstack/agents/<name>.md and follow it as your instructions.`",
+  "When a folder lacks the marker file, open the child with the skill's brief alone, with no agent file, and say so in your reply.",
 ].join(" ");
 
 export type ChildMode = PstackSettings["childMode"];

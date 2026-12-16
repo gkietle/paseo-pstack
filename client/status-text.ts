@@ -132,7 +132,7 @@ export type ProfileEntry = {
 
 /** One line on a profile as `config.json` holds it now. */
 export function profileText(entry: ProfileEntry | undefined): string {
-  if (entry === undefined) return "Not written yet.";
+  if (entry === undefined) return "Paseo has no profile with this id.";
   if (!hasProfileMark(entry.notes)) return "A profile of yours has this id, so this plugin does not write it.";
   const model = entry.model === undefined ? entry.provider : `${entry.provider}/${entry.model}`;
   const parts = [model, entry.thinkingOptionId && `thinking ${entry.thinkingOptionId}`, entry.modeId && `mode ${entry.modeId}`];
@@ -144,15 +144,18 @@ export function profileOutcome(result: ProfileResult): { hint: string; error: st
   if (result.kind === "written") {
     return { hint: result.changed ? "Written at the last save." : "Already up to date at the last save.", error: null };
   }
-  switch (result.reason) {
+  if (result.kind === "removed") return { hint: `Removed at the last save. ${result.message}`, error: null };
+  const { reason } = result;
+  switch (reason) {
     case "clash":
     case "skills-missing":
+    case "skills-clash":
       return { hint: `Not written at the last save. ${result.message}`, error: null };
     case "no-mode":
     case "failed":
       return { hint: "Not written at the last save.", error: result.message };
     default: {
-      const exhaustive: never = result.reason;
+      const exhaustive: never = reason;
       return exhaustive;
     }
   }

@@ -12,13 +12,20 @@ export const PROFILE_MARK = "Written by the paseo-pstack plugin from its setting
 export const hasProfileMark = (notes: unknown): boolean => typeof notes === "string" && notes.split("\n")[0] === PROFILE_MARK;
 
 /**
+ * Why the plugin does not own a skill folder that a profile's system prompt names.
+ * - `skills-missing`: the folder is not in `~/.agents/skills`.
+ * - `skills-clash`: the folder is there, but the plugin did not install it, or the skills CLI lists it.
+ */
+export const SKILL_REASONS = ["skills-missing", "skills-clash"] as const;
+
+/**
  * Why a profile was not written.
  * - `clash`: Paseo has a profile with that id that the plugin did not write.
- * - `skills-missing`: a skill that its system prompt names is not one the plugin installed.
+ * - `skills-missing`, `skills-clash`: as in `SKILL_REASONS`.
  * - `no-mode`: the provider has no mode of the kind the profile runs in.
  * - `failed`: a Paseo call, or the read of the installed skills, failed.
  */
-export const NOT_WRITTEN_REASONS = ["clash", "skills-missing", "no-mode", "failed"] as const;
+export const NOT_WRITTEN_REASONS = ["clash", ...SKILL_REASONS, "no-mode", "failed"] as const;
 
 const roleModelsFileResult = z.discriminatedUnion("kind", [
   // `noMarks` says why the file has no availability marks, when the host could not be read.
@@ -31,6 +38,8 @@ const profileResult = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("written"), id: z.enum(PROFILE_IDS), changed: z.boolean() }),
   // The profile was left as it was. `message` says why, for the settings page.
   z.object({ kind: z.literal("not-written"), id: z.enum(PROFILE_IDS), reason: z.enum(NOT_WRITTEN_REASONS), message: z.string() }),
+  // The plugin wrote the profile earlier and deleted it now, because it no longer owns a skill folder that the profile names.
+  z.object({ kind: z.literal("removed"), id: z.enum(PROFILE_IDS), reason: z.enum(SKILL_REASONS), message: z.string() }),
 ]);
 
 /**
