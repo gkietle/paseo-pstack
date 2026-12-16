@@ -103,11 +103,6 @@ export const OPEN_RULE =
   "Open each child of a pstack role with Paseo's `create_agent` tool, on the first available entry of its seat in the role models file, never with your provider's own subagent tool. The child then runs in Paseo on its entry's provider, whatever your own provider is: a Claude Code agent can open a Codex child, and a Codex agent a Claude Code child.";
 
 /**
- * The first line of `notes` in each Agent profile that the plugin's settings page writes. The settings
- * page replaces only a profile with this line, so a profile with the same id and no line is a user's own.
- */
-
-/**
  * When a lead may use the plugin's `poteto-agent` and `comment-sicko` profiles, for that agent type or
  * as a `profile:` entry, and when it may point a child at an agent file instead. A skill folder that
  * someone else put in place of the plugin's has no install marker. The Paseo adapter's row for the
