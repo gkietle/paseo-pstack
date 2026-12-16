@@ -9,26 +9,33 @@ import { acquireLock } from "./lock.ts";
 import {
   parseSkillName,
   plan,
+  recheck,
   settle,
   SKILL_NAME,
   SUPPORT_SKILL,
   type Build,
   type ContentHash,
   type DiskEntry,
+  type Holder,
   type InstallState,
   type InstallToken,
   type Moving,
+  type Outcome,
+  type Ownership,
   type Settled,
   type SkillName,
+  type Step,
 } from "./plan.ts";
 import {
   checkOwnFolder,
   ensureOwnFolder,
+  errorCode,
   installPaths,
   lstatOrNull,
   readMarker,
   readSkillLock,
   readState,
+  RESTORE_STEPS,
   targetPaths,
   writeManifest,
   writeMarker,
@@ -46,9 +53,33 @@ const STAGED = /^([a-z0-9][a-z0-9-]*)\.(new|old)$/;
 const mint = () => randomUUID() as InstallToken;
 const isPresent = async (file: string): Promise<boolean> => (await lstatOrNull(file)) !== null;
 
-async function diskEntry(folder: string): Promise<DiskEntry> {
-  if (!(await isPresent(folder))) return { kind: "absent" };
-  return { kind: "present", hash: await hashTree(folder), token: await readMarker(folder) };
+/**
+ * A failed file operation, worded so that nobody takes it for a git or network error. The build is
+ * finished before the run reads or writes any skill folder.
+ */
+function diskError(what: string, error: unknown): Error {
+  return new Error(`${what} This is a disk error, not a git or network error: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+/** Who holds `folder`: nothing, the plugin with `token` in the marker, or anyone else. Reads no further than the marker. */
+async function holder(folder: string, token: InstallToken | undefined): Promise<Holder> {
+  if (!(await isPresent(folder))) return "absent";
+  return token !== undefined && (await readMarker(folder)) === token ? "owned" : "other";
+}
+
+/**
+ * What is at `folder` for a name whose folder carries `token`. Ownership comes first, so a folder that
+ * the plugin does not own is a clash however unreadable it is. A read failure inside a folder the
+ * plugin owns fails the run, which has written nothing yet.
+ */
+async function diskEntry(folder: string, token: InstallToken | undefined): Promise<DiskEntry> {
+  const kind = await holder(folder, token);
+  if (kind !== "owned") return { kind };
+  try {
+    return { kind, hash: await hashTree(folder) };
+  } catch (error) {
+    throw diskError(`Install could not read ${folder}, a skill folder it installed, so it changed nothing.`, error);
+  }
 }
 
 /**
@@ -76,6 +107,40 @@ const staged = (paths: InstallPaths, name: SkillName) => ({
   old: path.join(paths.staging, `${name}.old`),
 });
 
+/** The codes `rename` gives when its destination is taken by a folder with entries or by a file. */
+const TAKEN = new Set(["EEXIST", "ENOTEMPTY", "ENOTDIR"]);
+
+/**
+ * Renames `from` to `to` when nothing is at `to`, and returns false when something is. Node has no
+ * RENAME_NOREPLACE, so one window remains between the lstat and the rename: an empty folder made at
+ * `to` in that window is replaced, because rename replaces an empty folder on Linux. A folder with
+ * entries or a file made there makes the rename fail, and the run reports that as taken too.
+ */
+async function renameIntoEmpty(from: string, to: string, io: InstallIo): Promise<boolean> {
+  if (await isPresent(to)) return false;
+  try {
+    await io.rename(from, to);
+    return true;
+  } catch (error) {
+    if (TAKEN.has(errorCode(error) as string)) return false;
+    throw error;
+  }
+}
+
+/** A folder the run moved aside that it cannot move back, because something now holds its path. */
+const movedAsideError = (old: string, target: string): Error =>
+  new Error(`${old} holds the folder that a run moved aside from ${target}, and ${target} exists again. Move one of them away, then run Install again.`);
+
+/** `base` with the outcome of each name in `outcomes` applied. */
+function withOutcomes(base: ReadonlyMap<SkillName, Settled>, outcomes: ReadonlyMap<SkillName, Outcome>): Map<SkillName, Settled> {
+  const result = new Map(base);
+  for (const [name, { next }] of outcomes) {
+    if (next === null) result.delete(name);
+    else result.set(name, next);
+  }
+  return result;
+}
+
 const sameSettled = (a: Settled, b: Settled | undefined): boolean =>
   b !== undefined && a.status === b.status && a.token === b.token && (a.status === "deleted" || (b.status === "installed" && a.hash === b.hash));
 
@@ -86,15 +151,15 @@ const sameSkills = (a: ReadonlyMap<SkillName, Settled>, b: ReadonlyMap<SkillName
 interface Recovery {
   /** The state with every recorded move settled. */
   settled: ReadonlyMap<SkillName, Settled>;
-  /** Names whose `<name>.old` moves back into place. */
-  restores: SkillName[];
+  /** Names whose `<name>.old` moves back into place, with the token of the folder the stopped run moved aside. */
+  restores: Map<SkillName, InstallToken | null>;
   /** Whether the state holds a recorded move. */
   moved: boolean;
 }
 
 async function planRecovery(state: InstallState, paths: InstallPaths): Promise<Recovery> {
   const settled = new Map<SkillName, Settled>();
-  const restores: SkillName[] = [];
+  const restores = new Map<SkillName, InstallToken | null>();
   let moved = false;
   for (const [name, ownership] of state.skills) {
     if (ownership.status !== "moving") {
@@ -103,8 +168,10 @@ async function planRecovery(state: InstallState, paths: InstallPaths): Promise<R
     }
     moved = true;
     const { target, fresh, old } = staged(paths, name);
-    const settlement = settle(ownership, { present: await isPresent(target), fresh: await isPresent(fresh), old: await isPresent(old) });
-    if (settlement.restoreOld) restores.push(name);
+    const present = await isPresent(target);
+    const settlement = settle(ownership, { present, fresh: await isPresent(fresh), old: await holder(old, ownership.from?.token) });
+    if (settlement.restoreOld && present) throw movedAsideError(old, target);
+    if (settlement.restoreOld) restores.set(name, ownership.from?.token ?? null);
     if (settlement.next !== null) settled.set(name, settlement.next);
   }
   return { settled, restores, moved };
@@ -135,24 +202,14 @@ async function removePartialBackups(paths: InstallPaths, io: InstallIo): Promise
  * Copies everything the run will replace or remove under `~/.agents`, and the state it started from,
  * then writes the manifest, into a `.partial` folder that it renames when whole.
  */
-async function backUp({
-  copies,
-  creates,
-  manifest,
-  paths,
-  io,
-}: {
-  copies: BackupManifest["copies"];
-  creates: string[];
-  manifest: Pick<BackupManifest, "fromCommit" | "toCommit" | "skills">;
-  paths: InstallPaths;
-  io: InstallIo;
-}): Promise<string> {
+async function backUp(manifest: BackupManifest, paths: InstallPaths, io: InstallIo): Promise<string> {
   const backup = path.join(paths.backups, new Date().toISOString().replaceAll(":", "-"));
   const partial = `${backup}.partial`;
   await io.mkdir(partial, { recursive: true });
-  for (const { backup: relative, original } of copies) await io.cp(original, path.join(partial, relative), COPY);
-  await writeManifest(partial, { version: 1, target: paths.target, ...manifest, creates, copies }, io);
+  for (const { backup: relative, original } of [...manifest.copies, ...(manifest.state === null ? [] : [manifest.state])]) {
+    await io.cp(original, path.join(partial, relative), COPY);
+  }
+  await writeManifest(partial, manifest, io);
   await io.rename(partial, backup);
   return backup;
 }
@@ -178,36 +235,77 @@ async function supportWarning(paths: InstallPaths, token: InstallToken): Promise
   return `You deleted ${folder}, so Install leaves it deleted. The other pstack skills link into it, for example to pstack/docs/harness/paseo.md, so those links are broken. ${restore}`;
 }
 
-/**
- * Applies one move. The move is in the state before the rename, and `<name>.new` is staged before the
- * move, so `settle` can tell from the disk how far a stopped run got.
- */
-async function apply({
-  name,
-  move,
-  build,
-  skills,
-  commit,
-  paths,
-  io,
-}: {
-  name: SkillName;
-  move: Moving;
-  build: Build;
-  skills: Map<SkillName, Settled | Moving>;
-  commit: Pick<InstallState, "commit" | "installedAt">;
-  paths: InstallPaths;
-  io: InstallIo;
-}): Promise<void> {
-  const { target, fresh, old } = staged(paths, name);
-  if (move.to !== null) {
-    await io.cp(path.join(build.skillsDir, name), fresh, COPY);
-    await writeMarker(fresh, move.to.token, io);
+/** `recheck` on what is at skill `name`'s path now and on `.skill-lock.json`. */
+async function recheckPath(name: SkillName, token: InstallToken | null, paths: InstallPaths): Promise<Outcome | null> {
+  // A .skill-lock.json that does not read here, for example halfway through a write by the skills CLI,
+  // counts as listing the name. That clash heals: the next run finds the plugin's token and owns the
+  // folder again, or adds the skill that it did not add.
+  const locked = await readSkillLock(paths.skillLock).then((names) => names.has(name), () => true);
+  return recheck(token, { target: await holder(path.join(paths.target, name), token ?? undefined), locked });
+}
+
+/** Copies every skill that the run adds or updates into staging, before any skill moves. */
+async function stage(moves: [SkillName, Moving][], build: Build, paths: InstallPaths, io: InstallIo): Promise<void> {
+  for (const [name, move] of moves) {
+    if (move.to === null) continue;
+    const { target, fresh } = staged(paths, name);
+    try {
+      await io.cp(path.join(build.skillsDir, name), fresh, COPY);
+      await writeMarker(fresh, move.to.token, io);
+    } catch (error) {
+      throw diskError(`Install could not copy the build's ${name} into staging for ${target}, so it changed no skill.`, error);
+    }
   }
-  skills.set(name, move);
-  await writeState(paths.state, { ...commit, skills }, io);
-  if (move.from !== null) await io.rename(target, old);
-  if (move.to !== null) await io.rename(fresh, target);
+}
+
+/**
+ * What is atomic. Each skill's swap is two renames on one file system: the old folder moves into
+ * staging, then the staged build folder moves into place. Each rename is atomic. The pair is not, and
+ * the set of skills is not one atomic step, because a run swaps one skill at a time, the support skill
+ * first and then the rest in name order.
+ * - A failure before the first swap, in the backup or while staging, changes no skill. The next run
+ *   removes what the run staged.
+ * - When the rename into place fails, the same run moves the old folder back and fails. That skill and
+ *   the skills after it are as they were, and the skills before it are as the build has them.
+ * - A crash between a skill's two renames leaves its move in the state and its old folder in staging.
+ *   The next run moves the old folder back before it plans, then updates the skill.
+ * - A crash after a skill's swap leaves that skill as the build has it. The next run does the rest.
+ *
+ * Another writer can change a skill's path at any time. So `swap` checks the path and
+ * `.skill-lock.json` right before its first rename, and checks the folder it moved aside right after.
+ * A folder that is not the plugin's goes back at once and is never deleted. Returns the outcome when
+ * the path no longer allows the move, or null when the move went as planned.
+ */
+async function swap(name: SkillName, move: Moving, paths: InstallPaths, io: InstallIo): Promise<Outcome | null> {
+  const { target, fresh, old } = staged(paths, name);
+  const token = move.from?.token ?? null;
+  const changed = await recheckPath(name, token, paths);
+  if (changed !== null) return changed;
+  if (move.from !== null) {
+    try {
+      await io.rename(target, old);
+    } catch (error) {
+      if (errorCode(error) === "ENOENT") return recheck(token, { target: "absent", locked: false });
+      throw diskError(`Install could not move ${target} aside, so that skill is as it was.`, error);
+    }
+    if ((await holder(old, move.from.token)) !== "owned") {
+      if (!(await renameIntoEmpty(old, target, io))) throw movedAsideError(old, target);
+      return recheck(token, { target: "other", locked: false });
+    }
+  }
+  if (move.to === null) return null;
+  try {
+    return (await renameIntoEmpty(fresh, target, io)) ? null : recheck(token, { target: "other", locked: false });
+  } catch (error) {
+    if (move.from === null) throw diskError(`Install could not move the build's ${name} into ${target}, so that skill is still not installed.`, error);
+    const back = await renameIntoEmpty(old, target, io).catch(() => false);
+    throw diskError(
+      back
+        ? `Install could not move the build's ${name} into ${target}, so it moved the old folder back and stopped. That skill and the skills after it are as they were. Run Install again.`
+        : `Install could not move the build's ${name} into ${target}, nor move the old folder back from ${old}. Run Install again to repair that skill.`,
+      error,
+    );
+  }
 }
 
 /**
@@ -227,7 +325,8 @@ async function run(build: Build, paths: InstallPaths, io: InstallIo): Promise<In
     await Promise.all(
       names.map(async (name) => {
         const { target, old } = staged(paths, name);
-        return [name, await diskEntry(recovery.restores.includes(name) ? old : target)] as const;
+        const token = locked.has(name) ? undefined : recovery.settled.get(name)?.token;
+        return [name, await diskEntry(recovery.restores.has(name) ? old : target, token)] as const;
       }),
     ),
   );
@@ -241,58 +340,122 @@ async function run(build: Build, paths: InstallPaths, io: InstallIo): Promise<In
     throw new Error(`${why}. Every pstack skill links into that folder, so Install changed nothing. Move it away, then run Install again.`);
   }
   await removePartialBackups(paths, io);
-  const supportNext = next.get(SUPPORT_SKILL);
-  const warnings = supportNext?.status === "deleted" ? [await supportWarning(paths, supportNext.token)] : [];
-  const finished: InstallState<Settled> = { commit: build.commit, installedAt: new Date().toISOString(), skills: next };
-  const done = { kind: "done", commit: build.commit, target: paths.target, skills: steps, ...(warnings.length > 0 ? { warnings } : {}) } as const;
+  const finished = (skills: ReadonlyMap<SkillName, Settled>): InstallState<Settled> => ({
+    commit: build.commit,
+    installedAt: new Date().toISOString(),
+    skills,
+  });
+  const report = async (skills: Step[], owned: ReadonlyMap<SkillName, Settled>, backup: string | null): Promise<InstallSkillsResult> => {
+    const support = owned.get(SUPPORT_SKILL);
+    const warnings = support?.status === "deleted" ? [await supportWarning(paths, support.token)] : [];
+    return { kind: "done", commit: build.commit, target: paths.target, skills, backup, ...(warnings.length > 0 ? { warnings } : {}) };
+  };
 
   const leftovers = stagedEntries(staging);
   const writesAgents =
     moves.length > 0 ||
-    recovery.restores.length > 0 ||
+    recovery.restores.size > 0 ||
     staging.kind === "empty" ||
     (staging.kind === "marked" && (leftovers.length > 0 || staging.entries.length === 0));
   if (!writesAgents) {
-    if (state.commit !== build.commit || recovery.moved || !sameSkills(recovery.settled, next)) await writeState(paths.state, finished, io);
-    return { ...done, backup: null };
+    if (state.commit !== build.commit || recovery.moved || !sameSkills(recovery.settled, next)) await writeState(paths.state, finished(next), io);
+    return report(steps, next, null);
   }
 
-  const restored = new Set<SkillName>(recovery.restores);
+  const restored = new Set<SkillName>(recovery.restores.keys());
   const replaced = moves.filter(([name, move]) => move.from !== null && !restored.has(name)).map(([name]) => name);
-  const backup = await backUp({
+  // The folders the run puts in place, with the token in each one's marker.
+  const puts = new Map<SkillName, InstallToken>();
+  for (const [name, token] of recovery.restores) if (token !== null) puts.set(name, token);
+  for (const [name, move] of moves) if (move.to !== null) puts.set(name, move.to.token);
+  const creates = (keep: (name: SkillName) => boolean): BackupManifest["creates"] =>
+    [...puts]
+      .filter(([name]) => keep(name))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([name, token]) => ({ folder: path.join(paths.target, name), token }));
+  const manifest: BackupManifest = {
+    version: 1,
+    target: paths.target,
+    fromCommit: state.commit,
+    toCommit: build.commit,
+    skills: steps,
+    restore: RESTORE_STEPS,
+    creates: creates(() => true),
     copies: [
       ...replaced.map((name) => ({ backup: path.join("skills", name), original: path.join(paths.target, name) })),
       // A staged `.old` holds what the user had before a stopped run, so recovery backs it up too.
       ...leftovers.filter((entry) => entry.endsWith(".old")).map((entry) => ({ backup: path.join("staging", entry), original: path.join(paths.staging, entry) })),
-      ...((await isPresent(paths.state)) ? [{ backup: "state.json", original: paths.state }] : []),
     ],
-    creates: [...new Set([...recovery.restores, ...moves.filter(([, move]) => move.to !== null).map(([name]) => name)])]
-      .sort()
-      .map((name) => path.join(paths.target, name)),
-    manifest: { fromCommit: state.commit, toCommit: build.commit, skills: steps },
-    paths,
-    io,
-  });
+    state: (await isPresent(paths.state)) ? { backup: "state.json", original: paths.state } : null,
+  };
+  const backup = await backUp(manifest, paths, io);
 
-  for (const name of recovery.restores) await io.rename(staged(paths, name).old, path.join(paths.target, name));
+  for (const name of recovery.restores.keys()) {
+    const { target, old } = staged(paths, name);
+    if (!(await renameIntoEmpty(old, target, io))) throw movedAsideError(old, target);
+  }
   if (recovery.moved) await writeState(paths.state, { ...state, skills: recovery.settled }, io);
   await clearStaging(paths, io);
 
+  const moving = new Set(moves.map(([name]) => name));
+  const ran = new Set<SkillName>();
+  const outcomes = new Map<SkillName, Outcome>();
+  const final = (step: Step): Step => ({ ...step, action: outcomes.get(step.name)?.action ?? step.action });
+  // The manifest again, with what the run did: each skill's final action, no move that never ran, and
+  // in `creates` only the folders that the run put in place.
+  const record = () =>
+    writeManifest(
+      backup,
+      {
+        ...manifest,
+        skills: steps.filter(({ name }) => ran.has(name) || !moving.has(name)).map(final),
+        creates: creates((name) => restored.has(name) || (ran.has(name) && !outcomes.has(name))),
+      },
+      io,
+    );
   if (moves.length > 0) {
     await ensureOwnFolder(paths.staging, io);
     if (moves.some(([, move]) => move.to !== null)) await io.mkdir(paths.target, { recursive: true });
-    const skills = new Map<SkillName, Settled | Moving>(recovery.settled);
-    for (const [name, move] of moves) await apply({ name, move, build, skills, commit: state, paths, io });
+    await stage(moves, build, paths, io);
+    // Every move is in the state before its first rename, so `settle` can tell from the disk how far a stopped run got.
+    await writeState(paths.state, { ...state, skills: new Map<SkillName, Ownership>([...recovery.settled, ...moves]) }, io);
+    // Every other skill links into the support skill, so it must be the plugin's before any other
+    // skill moves. With a move, it moves first and `swap` checks it. Without one, the run checks it
+    // here. When another program took its path, no other skill moves: the run settles the state,
+    // writes the manifest, discards what it staged, keeps the backup and stops.
+    const stop = async (): Promise<never> => {
+      await writeState(paths.state, { ...state, skills: withOutcomes(recovery.settled, outcomes) }, io);
+      await record();
+      await clearStaging(paths, io);
+      throw new Error(
+        `Another program changed ${support} while Install ran, so it is not the folder that paseo-pstack installed. Every pstack skill links into that folder, so Install moved no other skill. Check that folder, then run Install again.`,
+      );
+    };
+    const kept = next.get(SUPPORT_SKILL);
+    if (!moving.has(SUPPORT_SKILL) && kept?.status === "installed") {
+      const outcome = await recheckPath(SUPPORT_SKILL, kept.token, paths);
+      if (outcome !== null) outcomes.set(SUPPORT_SKILL, outcome);
+      if (outcome?.action === "clash") await stop();
+    }
+    for (const [name, move] of [...moves.filter(([name]) => name === SUPPORT_SKILL), ...moves.filter(([name]) => name !== SUPPORT_SKILL)]) {
+      const outcome = await swap(name, move, paths, io);
+      ran.add(name);
+      if (outcome !== null) outcomes.set(name, outcome);
+      if (name === SUPPORT_SKILL && outcome?.action === "clash") await stop();
+    }
   }
-  await writeState(paths.state, finished, io);
+  const owned = withOutcomes(next, outcomes);
+  await writeState(paths.state, finished(owned), io);
+  await record();
   await clearStaging(paths, io);
-  return { ...done, backup };
+  return report(steps.map(final), owned, backup);
 }
 
 /**
  * Installs or updates the pstack skills in `<home>/.agents/skills` from `buildDir`, which holds one
  * folder per skill, built at `commit`. It writes only folders that carry its marker or that it adds.
- * A failure leaves what the next run repairs, never a rollback.
+ * A failed rename into place is undone in the same run. Any other failure leaves what the next run
+ * repairs.
  */
 export async function installFrom({
   buildDir,

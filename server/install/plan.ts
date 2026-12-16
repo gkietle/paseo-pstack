@@ -57,8 +57,14 @@ export interface InstallState<Entry extends Ownership = Ownership> {
 
 export const NEVER_INSTALLED: InstallState<Settled> = { commit: null, installedAt: null, skills: new Map() };
 
-/** What is at `<target>/<name>` now. `token` is the token in its marker, or null when it has none. */
-export type DiskEntry = { kind: "absent" } | { kind: "present"; hash: ContentHash; token: InstallToken | null };
+/**
+ * What is at a path: nothing, a folder whose marker holds the name's token, or any other entry. The
+ * run reads the marker before anything else, so it never reads further into an entry it does not own.
+ */
+export type Holder = "absent" | "owned" | "other";
+
+/** What is at `<target>/<name>` now. Only a folder the plugin owns is hashed. */
+export type DiskEntry = { kind: "absent" } | { kind: "other" } | { kind: "owned"; hash: ContentHash };
 
 export interface Step {
   name: SkillName;
@@ -75,7 +81,13 @@ export interface Plan {
   next: ReadonlyMap<SkillName, Settled>;
 }
 
-type Decision = { action: SkillAction; next: Settled | null; move?: Moving };
+/** What a run reports for a name and leaves in the state for it. A null `next` drops the name. */
+export interface Outcome {
+  action: SkillAction;
+  next: Settled | null;
+}
+
+type Decision = Outcome & { move?: Moving };
 
 const deleted = (token: InstallToken): Settled => ({ status: "deleted", token });
 const installed = (folder: Installed): Settled => ({ status: "installed", ...folder });
@@ -99,7 +111,7 @@ function decide({
 }): Decision {
   if (owned === undefined) {
     if (hash === undefined) throw new Error("a name in neither the build nor the state");
-    if (locked || disk.kind === "present") return { action: "clash", next: null };
+    if (locked || disk.kind !== "absent") return { action: "clash", next: null };
     const to = { token: mint(), hash };
     return { action: "added", next: installed(to), move: { status: "moving", from: null, to } };
   }
@@ -107,7 +119,7 @@ function decide({
   if (disk.kind === "absent") return { action: "kept-deleted", next: deleted(owned.token) };
   // The plugin owns a folder only while its marker holds the name's token. A deleted name whose folder
   // the user put back with the token is owned again.
-  if (disk.token !== owned.token) return { action: "clash", next: deleted(owned.token) };
+  if (disk.kind === "other") return { action: "clash", next: deleted(owned.token) };
   const from = { token: owned.token, hash: disk.hash };
   if (hash === undefined) return { action: "removed", next: null, move: { status: "moving", from, to: null } };
   if (disk.hash === hash) return { action: "unchanged", next: installed(from) };
@@ -149,11 +161,28 @@ export function plan({
   return { steps, moves, next };
 }
 
-/** What recovery reads for a moving name: whether the target exists, and whether `<name>.new` and `<name>.old` are staged. */
+/**
+ * The outcome for a skill path that another writer changed since the plan, or null when the path is
+ * as the plan found it. `token` is the token of the folder the plan expects there, or null when it
+ * expects no folder. The run checks a path again right before it moves the skill, and checks the
+ * support skill before the first move of any run. The outcome is the one `plan` would give the name
+ * from the same facts.
+ */
+export function recheck(token: InstallToken | null, { target, locked }: { target: Holder; locked: boolean }): Outcome | null {
+  if (token === null) return locked || target !== "absent" ? { action: "clash", next: null } : null;
+  if (locked || target === "other") return { action: "clash", next: deleted(token) };
+  if (target === "absent") return { action: "kept-deleted", next: deleted(token) };
+  return null;
+}
+
+/**
+ * What recovery reads for a moving name: whether the target exists, whether `<name>.new` is staged,
+ * and what `<name>.old` holds, where `owned` means it carries the token of the move's `from`.
+ */
 export interface MoveFacts {
   present: boolean;
   fresh: boolean;
-  old: boolean;
+  old: Holder;
 }
 
 /** What recovery leaves for a moving name, and whether it moves `<name>.old` back first. */
@@ -170,9 +199,11 @@ export interface Settlement {
  */
 export function settle(move: Moving, { present, fresh, old }: MoveFacts): Settlement {
   const side = (folder: Installed | null, restoreOld = false): Settlement => ({ next: folder && installed(folder), restoreOld });
+  // The run stopped after it moved aside a folder that had replaced its own. That folder always goes back.
+  if (old === "other") return side(move.from, true);
   // A staged `.old` with no folder is the remove's own rename.
-  if (move.to === null) return side(!present && old ? null : move.from);
+  if (move.to === null) return side(!present && old === "owned" ? null : move.from);
   if (!fresh) return side(move.to);
   // Stopped between an update's two renames: the old folder goes back.
-  return side(move.from, move.from !== null && !present && old);
+  return side(move.from, move.from !== null && !present && old === "owned");
 }
