@@ -1,41 +1,138 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Text } from "react-native";
-import { useSettings, type PluginSurfaceProps, type SettingsState } from "@getpaseo/plugin/client";
-import { SettingsAction, SettingsCard, SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
+import { usePaseo, useRpc, useSettings, type PluginSurfaceProps, type SettingsState } from "@getpaseo/plugin/client";
+import { SettingsAction, SettingsCard, SettingsRow, SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
+import { PROFILE_IDS, applySettings, type ApplySettingsResult } from "../shared/apply-settings.ts";
+import { installSkills, installStatus, type InstallSkillsResult, type InstallStatusResult } from "../shared/install.ts";
 import { pstackSettings, type PstackSettings } from "../shared/settings.ts";
 import { RoleModelsSection } from "./role-model-cards.tsx";
+import { profileOutcome, profileText, shortPin, skillGroups, type ProfileEntry } from "./status-text.ts";
 
 type Ready = Extract<SettingsState<typeof pstackSettings.schema>, { status: "ready" }>;
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+type Apply =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "done"; result: ApplySettingsResult }
+  | { kind: "failed"; message: string };
+
+/** Calls apply-settings and keeps what the last call returned. */
+function useApply() {
+  const call = useRpc(applySettings);
+  const [state, setState] = useState<Apply>({ kind: "idle" });
+  const apply = useCallback(async () => {
+    setState({ kind: "running" });
+    try {
+      setState({ kind: "done", result: await call({}) });
+    } catch (error) {
+      setState({ kind: "failed", message: errorText(error) });
+    }
+  }, [call]);
+  return { state, apply };
+}
+
+type Install = { kind: "idle" } | { kind: "running" } | { kind: "done"; result: InstallSkillsResult } | { kind: "failed"; message: string };
+
+/** The pins, the Install or Update button, and what the last install did. A successful install applies the settings. */
+function SkillsSection({ onInstalled }: { onInstalled(): void }) {
+  const readStatus = useRpc(installStatus);
+  const runInstall = useRpc(installSkills);
+  const [status, setStatus] = useState<{ kind: "read"; status: InstallStatusResult } | { kind: "failed"; message: string } | null>(null);
+  const [install, setInstall] = useState<Install>({ kind: "idle" });
+
+  const refresh = useCallback(async () => {
+    try {
+      setStatus({ kind: "read", status: await readStatus({}) });
+    } catch (error) {
+      setStatus({ kind: "failed", message: errorText(error) });
+    }
+  }, [readStatus]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const press = useCallback(async () => {
+    setInstall({ kind: "running" });
+    try {
+      const result = await runInstall({});
+      setInstall({ kind: "done", result });
+      if (result.kind === "done") onInstalled();
+    } catch (error) {
+      setInstall({ kind: "failed", message: errorText(error) });
+    }
+    await refresh();
+  }, [runInstall, onInstalled, refresh]);
+
+  const read = status?.kind === "read" ? status.status : null;
+  const installed = read?.installedPin ?? null;
+  const shipped = read?.shippedPin ?? null;
+  const action =
+    installed === null
+      ? { hint: "Copies the pstack skills that ship with this plugin into your skills folder.", label: "Install" }
+      : installed === shipped
+        ? { hint: "The installed pstack skills match the version in this plugin.", label: "Reinstall" }
+        : { hint: "Replaces the installed pstack skills with the version in this plugin.", label: "Update" };
+  const installError = install.kind === "failed" ? install.message : install.kind === "done" && install.result.kind === "error" ? install.result.message : null;
+
+  return (
+    <SettingsSection title="pstack skills">
+      <SettingsCard>
+        {status === null ? <SettingsRow label="Reading the installed version" /> : null}
+        {status?.kind === "failed" ? <SettingsRow label="Installed version" error={`Could not read it: ${status.message}`} /> : null}
+        {read ? (
+          <>
+            <SettingsRow label="Version in this plugin" hint={shipped === null ? "Unknown" : `pstack at ${shortPin(shipped)}`} />
+            <SettingsRow
+              label="Installed version"
+              hint={
+                installed === null
+                  ? `Not installed in ${read.target}`
+                  : `pstack at ${shortPin(installed)}${read.installedAt ? `, installed ${read.installedAt}` : ""}, in ${read.target}`
+              }
+            />
+          </>
+        ) : null}
+        <SettingsAction
+          label={install.kind === "running" ? "Installing the pstack skills" : action.hint}
+          actionLabel={action.label}
+          disabled={install.kind === "running" || status === null}
+          error={installError}
+          onPress={() => void press()}
+        />
+        {install.kind === "done" && install.result.kind === "done" ? (
+          <>
+            {skillGroups(install.result.skills).map(({ label, names }) => (
+              <SettingsRow key={label} label={label} hint={names.join(", ")} />
+            ))}
+            {install.result.backup ? (
+              <SettingsRow label="Backup" hint={`The files this install replaced are in ${install.result.backup}`} />
+            ) : null}
+          </>
+        ) : null}
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
 
 const childModeOptions = [
   { label: "No wider than the coordinator", value: "no-wider" },
   { label: "Full access", value: "full-access" },
 ] as const satisfies readonly { label: string; value: PstackSettings["childMode"] }[];
 
-/** One menu whose change saves at once, with its own failure message and Reload. */
-function SelectCard<Value extends string>({
-  settings,
-  label,
-  hint,
-  value,
-  options,
-  withValue,
-}: {
-  settings: Ready;
-  label: string;
-  hint: string;
-  value: Value;
-  options: readonly { label: string; value: Value }[];
-  withValue: (value: Value) => PstackSettings;
-}) {
+/** The child mode menu. A change saves at once, then applies the settings. */
+function ChildModeSection({ settings, onSaved }: { settings: Ready; onSaved(): void }) {
   const [failed, setFailed] = useState(false);
 
   const change = useCallback(
-    async (next: Value) => {
+    async (childMode: PstackSettings["childMode"]) => {
       setFailed(false);
-      if (!(await settings.save(withValue(next), settings.revision))) setFailed(true);
+      if (await settings.save({ ...settings.values, childMode }, settings.revision)) onSaved();
+      else setFailed(true);
     },
-    [settings, withValue],
+    [settings, onSaved],
   );
 
   const reload = useCallback(async () => {
@@ -44,45 +141,99 @@ function SelectCard<Value extends string>({
   }, [settings]);
 
   return (
-    <SettingsCard>
-      <SettingsSelect
-        label={label}
-        hint={hint}
-        value={value}
-        options={options}
-        disabled={settings.saving}
-        error={failed ? settings.saveError : null}
-        onValueChange={(next) => void change(next)}
-      />
-      {failed ? (
-        <SettingsAction
-          label="Show the saved settings"
-          actionLabel="Reload"
+    <SettingsSection title="Child agents">
+      <SettingsCard>
+        <SettingsSelect
+          label="Child agent mode"
+          hint="The permission mode that the role models file asks for each child agent. No wider than the coordinator picks the coordinator's own mode for a child on its provider, else the highest mode whose permission tier is no higher than the coordinator's own, or the provider's default mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one."
+          value={settings.values.childMode}
+          options={childModeOptions}
           disabled={settings.saving}
-          onPress={() => void reload()}
+          error={failed ? settings.saveError : null}
+          onValueChange={(next) => void change(next)}
         />
-      ) : null}
-    </SettingsCard>
-  );
-}
-
-function Controls({ settings }: { settings: Ready }) {
-  return (
-    <SettingsSection title="Principles">
-      <SelectCard
-        settings={settings}
-        label="Child agent mode"
-        hint="The permission mode that the coordinator line asks for each child agent. No wider than the coordinator picks the coordinator's own mode for a child on its provider, else the highest mode whose permission tier is no higher than the coordinator's own, or the provider's default mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one."
-        value={settings.values.childMode}
-        options={childModeOptions}
-        withValue={(childMode) => ({ ...settings.values, childMode })}
-      />
+        {failed ? (
+          <SettingsAction label="Show the saved settings" actionLabel="Reload" disabled={settings.saving} onPress={() => void reload()} />
+        ) : null}
+      </SettingsCard>
     </SettingsSection>
   );
 }
 
-export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
-  const settings = useSettings(pstackSettings);
+/** The plugin's profiles as Paseo's config holds them, read again after each apply. */
+function useProfiles(apply: Apply) {
+  const paseo = usePaseo();
+  const [profiles, setProfiles] = useState<{ kind: "read"; entries: readonly ProfileEntry[] } | { kind: "failed"; message: string } | null>(null);
+  useEffect(() => {
+    if (apply.kind === "running") return;
+    let live = true;
+    paseo.config.get().then(
+      ({ config }) => {
+        // Only the fields the page shows.
+        const entries = (config.agentProfiles ?? []).map(({ id, provider, model, modeId, thinkingOptionId, notes }) => ({
+          id,
+          provider,
+          model,
+          modeId,
+          thinkingOptionId,
+          notes,
+        }));
+        if (live) setProfiles({ kind: "read", entries });
+      },
+      (error: unknown) => {
+        if (live) setProfiles({ kind: "failed", message: errorText(error) });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [paseo, apply]);
+  return profiles;
+}
+
+/** The role models file and the two profiles: what they are now, and what the last apply did. Read only. */
+function WrittenSection({ apply }: { apply: Apply }) {
+  const profiles = useProfiles(apply);
+  const result = apply.kind === "done" ? apply.result : null;
+  const file = result?.roleModelsFile;
+
+  let fileHint = "Written at each save on this page and after each install.";
+  let fileError: string | null = null;
+  if (apply.kind === "running") fileHint = "Writing the role models file and the profiles.";
+  if (apply.kind === "failed") fileError = `The settings were saved, but the plugin could not apply them: ${apply.message}`;
+  if (file?.kind === "written") {
+    fileHint = file.noMarks === null ? `Written to ${file.path}` : `Written to ${file.path}, with no availability marks: ${file.noMarks}`;
+  }
+  if (file?.kind === "error") fileError = file.message;
+
+  return (
+    <SettingsSection title="Written by this page">
+      <SettingsCard>
+        <SettingsRow label="Role models file" hint={fileHint} error={fileError} />
+        {PROFILE_IDS.map((id) => {
+          const outcome = result?.profiles.find((profile) => profile.id === id);
+          const now =
+            profiles === null
+              ? "Reading Paseo's profiles."
+              : profiles.kind === "failed"
+                ? `Could not read Paseo's profiles: ${profiles.message}`
+                : profileText(profiles.entries.find((entry) => entry.id === id));
+          const last = outcome ? profileOutcome(outcome) : null;
+          return (
+            <SettingsRow
+              key={id}
+              label={`Agent profile ${id}`}
+              hint={last ? `${now} ${last.hint}` : now}
+              error={last?.error ?? null}
+            />
+          );
+        })}
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
+function SettingsBody({ settings, theme, compact, onApply }: { settings: SettingsState<typeof pstackSettings.schema> } & Pick<PluginSurfaceProps, "theme"> & { compact: boolean; onApply(): void }) {
   const textStyle = useMemo(() => ({ color: theme.colors.foreground }), [theme]);
   switch (settings.status) {
     case "loading":
@@ -90,14 +241,14 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
     case "ready":
       return (
         <>
-          <Controls settings={settings} />
-          <RoleModelsSection settings={settings} theme={theme} compact={layout.compact} />
+          <RoleModelsSection settings={settings} theme={theme} compact={compact} onSaved={onApply} />
+          <ChildModeSection settings={settings} onSaved={onApply} />
         </>
       );
     case "error":
     case "invalid":
       return (
-        <SettingsSection title="Principles">
+        <SettingsSection title="pstack settings">
           <Text style={textStyle}>{settings.error}</Text>
           <SettingsAction label="Try again" actionLabel="Reload" onPress={settings.reload} />
           {settings.status === "invalid" ? (
@@ -110,4 +261,18 @@ export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
       return exhaustive;
     }
   }
+}
+
+/** The skills install, the settings, and what the page wrote. The install and its results need no settings. */
+export function SettingsScreen({ theme, layout }: PluginSurfaceProps) {
+  const settings = useSettings(pstackSettings);
+  const { state: apply, apply: runApply } = useApply();
+  const onApply = useCallback(() => void runApply(), [runApply]);
+  return (
+    <>
+      <SkillsSection onInstalled={onApply} />
+      <SettingsBody settings={settings} theme={theme} compact={layout.compact} onApply={onApply} />
+      <WrittenSection apply={apply} />
+    </>
+  );
 }

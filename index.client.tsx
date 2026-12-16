@@ -4,8 +4,8 @@ import { runSkill } from "./shared/run-skill.ts";
 
 export default function contribute(client: PluginClientContext) {
   client.addSettingsScreen({
-    id: "principles",
-    title: "Principles",
+    id: "pstack",
+    title: "pstack",
     icon: "SlidersHorizontal",
     Component: SettingsScreen,
   });

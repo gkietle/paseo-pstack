@@ -348,8 +348,18 @@ function RoleCard({ ctx, view, hasDefault }: { ctx: CardContext; view: RoleView;
 
 type Failure = { kind: "refused"; message: string } | { kind: "confirm"; message: string } | { kind: "failed" };
 
-/** The Role models section: the default list card, one card per role, the picker, and one Save. */
-export function RoleModelsSection({ settings, theme, compact }: { settings: Ready; theme: Theme; compact: boolean }) {
+/** The Role models section: the default list card, one card per role, the picker, and one Save that then applies the settings. */
+export function RoleModelsSection({
+  settings,
+  theme,
+  compact,
+  onSaved,
+}: {
+  settings: Ready;
+  theme: Theme;
+  compact: boolean;
+  onSaved(): void;
+}) {
   const raw = settings.values.roleModels;
   const { roles: saved, warnings } = useMemo(() => loadRoleModels(raw), [raw]);
   const [draft, setDraft] = useState<RoleModelsDraft>(() => openRoleModelsDraft(saved));
@@ -376,10 +386,12 @@ export function RoleModelsSection({ settings, theme, compact }: { settings: Read
       const plan = planRoleModelsSave(draft, settings.values, { dropBrokenDefault });
       if (plan.kind === "confirm") return setFailure({ kind: "confirm", message: plan.message });
       if (plan.kind !== "save") return setFailure({ kind: "refused", message: plan.message });
-      if (await settings.save(plan.values, settings.revision)) setDraft(openRoleModelsDraft(loadRoleModels(plan.values.roleModels).roles));
-      else setFailure({ kind: "failed" });
+      if (await settings.save(plan.values, settings.revision)) {
+        setDraft(openRoleModelsDraft(loadRoleModels(plan.values.roleModels).roles));
+        onSaved();
+      } else setFailure({ kind: "failed" });
     },
-    [settings, draft],
+    [settings, draft, onSaved],
   );
 
   const reload = useCallback(async () => {
