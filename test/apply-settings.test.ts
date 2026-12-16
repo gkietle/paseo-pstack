@@ -9,7 +9,9 @@ import { createPlugin, type ApplyPaseo, type OwnedSkills, type PstackServer } fr
 import type { ApplySettingsResult } from "../shared/apply-settings.ts";
 import { pstackSettings } from "../shared/settings.ts";
 import type { StoredProfile } from "../server/profiles.ts";
+import { installFrom, ownedSkills } from "../server/install/run.ts";
 import { BUILT_IN, fakePaseo, never, withProvider, type SnapshotEntry } from "./host-fakes.ts";
+import { actions, build, COMMIT, writeFiles } from "./install-fixtures.ts";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 
@@ -670,5 +672,66 @@ describe("the Agent profiles", () => {
     );
     assert.deepEqual(daemon.config.agentProfiles, []);
     assert.equal(result.roleModelsFile.kind, "written");
+  });
+});
+
+// A reviewer's steps on a scratch Paseo 0.21.3: the profile kept `bypassPermissions` and a system
+// prompt that names a deleted skill folder, or a folder that someone else put in its place.
+describe("a profile whose skill folder goes after an install", () => {
+  const skills = () => path.join(home, ".agents", "skills");
+  const roleModels = { "swarm workers": [{ profile: "poteto-agent" }] };
+  const firstEntry = () => seatLines(readFile(), "swarm workers")[0]?.[0];
+
+  /** Installs `pstack` and `poteto-mode` into the test's home, as the settings page's Install does. */
+  async function install() {
+    const dir = path.join(scratch, "build");
+    if (!existsSync(dir)) {
+      for (const [name, files] of Object.entries(build({ pstack: "1", "poteto-mode": "1" }))) writeFiles(path.join(dir, name), files);
+    }
+    return actions(await installFrom({ buildDir: dir, commit: COMMIT.a, home, paseoHome }));
+  }
+
+  /** Installs, saves with full access and the profile as a swarm worker, then sets the next save to no-wider. */
+  async function installAndSave() {
+    const daemon = fakeDaemon();
+    let stored: unknown = { childMode: "full-access", roleModels };
+    const apply = startPlugin(undefined, async () => stored, daemon.paseo, () => ownedSkills({ home }));
+    assert.deepEqual(await install(), { pstack: "added", "poteto-mode": "added" });
+    await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [potetoAgent("bypassPermissions"), commentSicko()]);
+    assert.equal(firstEntry(), "1. profile:poteto-agent; family claude, vendor claude; from setting; available");
+    stored = { childMode: "no-wider", roleModels };
+    return { daemon, apply };
+  }
+
+  const outcomes = (result: ApplySettingsResult) =>
+    result.profiles.map((profile) => [profile.id, profile.kind, "reason" in profile ? profile.reason : null]);
+  const MISSING = "1. profile:poteto-agent; family unknown: profile missing; from setting; not available: profile missing";
+
+  it("is removed when the user deletes the folder, and the role models file marks it missing", async () => {
+    const { daemon, apply } = await installAndSave();
+    rmSync(path.join(skills(), "poteto-mode"), { recursive: true });
+    assert.deepEqual(await install(), { pstack: "unchanged", "poteto-mode": "kept-deleted" });
+    const result = await apply();
+    assert.deepEqual(outcomes(result), [
+      ["poteto-agent", "removed", "skills-missing"],
+      ["comment-sicko", "written", null],
+    ]);
+    assert.deepEqual(daemon.config.agentProfiles, [commentSicko()]);
+    assert.equal(firstEntry(), MISSING);
+  });
+
+  it("is removed when a folder the plugin did not install takes the place of the folder", async () => {
+    const { daemon, apply } = await installAndSave();
+    rmSync(path.join(skills(), "poteto-mode"), { recursive: true });
+    writeFiles(path.join(skills(), "poteto-mode"), { "SKILL.md": "---\nname: poteto-mode\ndescription: theirs\n---\n" });
+    assert.deepEqual(await install(), { pstack: "unchanged", "poteto-mode": "clash" });
+    const result = await apply();
+    assert.deepEqual(outcomes(result), [
+      ["poteto-agent", "removed", "skills-clash"],
+      ["comment-sicko", "written", null],
+    ]);
+    assert.deepEqual(daemon.config.agentProfiles, [commentSicko()]);
+    assert.equal(firstEntry(), MISSING);
   });
 });
