@@ -5,7 +5,7 @@ description: Configure which models pstack uses per role and at what reasoning b
 
 # Setup pstack
 
-In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+In Paseo, read [the Paseo adapter](../pstack/docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
 
 Write `~/.cursor/rules/pstack-models.mdc`, an always-applied rule that sets pstack's model per role.
 

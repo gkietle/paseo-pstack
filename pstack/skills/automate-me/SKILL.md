@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Automate me
 
-In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+In Paseo, read [the Paseo adapter](../pstack/docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
 
 A guided flow for turning the user's working conventions into a skill agents will follow. The output is one `-mode` skill tailored to them (e.g. `jay-mode`, `priya-mode`).
 

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # No prose
 
-In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+In Paseo, read [the Paseo adapter](../pstack/docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
 
 Audit unstructured agent-facing text in scope, replace enforceable rules with executable code, types, lints, or tests, and keep only prose that proves its value under blinded ablation.
 

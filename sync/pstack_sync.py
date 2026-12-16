@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Build pstack/ from upstream cursor/plugins at the pin, and check it.
 
+pstack/ holds only skills/, in the layout an installer copies one to one to
+~/.agents/skills/: each upstream skill in skills/<name>/, and every other
+upstream file in the support skill skills/pstack/, at its upstream path. The
+plugin manifests and automations/ are left out.
+
 Python 3.11 or newer, standard library only. git must be on PATH.
 
   build             rebuild pstack/ from the pin and sync/rules.toml
@@ -53,17 +58,42 @@ STAGE_MARKER_TEXT = b"a stage folder of sync/pstack_sync.py\n"
 # folder is never in use by a run while another run removes it.
 LOCK_FILE = ".pstack-sync.lock"
 RULES_FILE = "sync/rules.toml"
+# The support skill: upstream's files that belong to no skill, the adapter,
+# the skill index, and a SKILL.md the build writes. Every path below is
+# relative to pstack/.
+SUPPORT = "skills/pstack"
+SUPPORT_SKILL = """---
+name: pstack
+description: Holds pstack's shared files for Paseo, which the other pstack skills read. Not a skill to run.
+disable-model-invocation: true
+---
+
+# pstack
+
+The other pstack skills link to the files in this folder. The paseo-pstack sync tool writes this file.
+
+- [The Paseo adapter](docs/harness/paseo.md) maps the Cursor names in pstack to Paseo.
+- [The skill index](skill-index.md) lists every pstack skill.
+"""
+# Codex's own switch for a skill that only the user starts. Codex ignores
+# disable-model-invocation, so each skill that sets it gets this file too.
+OPENAI_YAML = "agents/openai.yaml"
+OPENAI_YAML_TEXT = b"policy:\n  allow_implicit_invocation: false\n"
 # The Paseo adapter is the one file in pstack/ that a person writes.
-ADAPTER = "docs/harness/paseo.md"
+ADAPTER = f"{SUPPORT}/docs/harness/paseo.md"
 # The skill index, written by the sync tool from the ported skill folders.
-INDEX = "skill-index.md"
+INDEX = f"{SUPPORT}/skill-index.md"
 # Upstream's adapters, named one by one. Their text names the Cursor terms on
 # purpose, so they get no adapter line and no lint. Any other file under
 # docs/harness/, an adapter upstream adds later among them, gets both.
-UPSTREAM_ADAPTERS = frozenset({"docs/harness/claude-code.md"})
-# Cursor's plugin manifest and the agent-plugins.org manifest. Paseo reads
-# paseo-plugin.json at the repository root instead.
-EXCLUDED = (".cursor-plugin/", "plugin.json")
+UPSTREAM_ADAPTERS = frozenset({f"{SUPPORT}/docs/harness/claude-code.md"})
+# Left out of the port: Cursor's plugin manifest and the agent-plugins.org
+# manifest, since Paseo reads paseo-plugin.json at the repository root, and
+# the Cursor Automations packs in automations/, which Paseo does not run. A
+# pack holds SKILL.md files of its own, and Codex would list each one as a
+# skill. A link to a path left out points at upstream's copy at the pin.
+EXCLUDED_FOLDERS = (".cursor-plugin/", "automations/")
+EXCLUDED_FILES = frozenset({"plugin.json"})
 POTETO = "skills/poteto-mode"
 PIN = re.compile(r"[0-9a-f]{40}")
 LINK = re.compile(r"\]\(([^)\s]+)\)")
@@ -392,7 +422,10 @@ class Upstream:
         names = git("diff", "--name-status", old, new, "--", UPSTREAM_DIR,
                     cwd=self.repo).strip()
         return (
-            f"Upstream `{UPSTREAM_DIR}/` from {old} to {new}.\n\n"
+            f"Upstream `{UPSTREAM_DIR}/` from {old} to {new}. In this repository, upstream "
+            f"`{UPSTREAM_DIR}/skills/<name>/<path>` is `{PORT_DIR}/skills/<name>/<path>`, and "
+            f"any other upstream `{UPSTREAM_DIR}/<path>` is `{PORT_DIR}/{SUPPORT}/<path>`. "
+            f"The port leaves out `{UPSTREAM_DIR}/automations/` and the plugin manifests.\n\n"
             f"Commits:\n\n{log or '- none'}\n\n"
             f"Files:\n\n```text\n{names or 'none'}\n```\n"
         )
@@ -438,6 +471,62 @@ def skill_of(path: str) -> str | None:
     return parts[1] if len(parts) > 2 and parts[0] == "skills" else None
 
 
+def place(path: str, folder: bool = False) -> str:
+    """Where an upstream file, or with folder an upstream folder, lands in
+    the port. skills/ and each skill's folder keep their paths; every other
+    path moves into the support skill."""
+    if path.split("/")[0] == "skills" and (folder or path.count("/") > 1):
+        return path
+    return SUPPORT if path == "." else f"{SUPPORT}/{path}"
+
+
+def ported(path: str) -> bool:
+    return not path.startswith(EXCLUDED_FOLDERS) and path not in EXCLUDED_FILES
+
+
+def link_targets(paths: frozenset[str], pin: str) -> dict[str, str]:
+    """Where a link to each upstream file and folder goes: its place in the
+    port, or upstream's copy at the pin for a path the port leaves out."""
+    targets = {".": place(".", folder=True)}
+    for path in paths:
+        parts = path.split("/")
+        for end in range(1, len(parts) + 1):
+            sub, folder = "/".join(parts[:end]), end < len(parts)
+            if ported(sub + "/" if folder else sub):
+                targets[sub] = place(sub, folder)
+            else:
+                kind = "tree" if folder else "blob"
+                targets[sub] = f"{UPSTREAM_URL}/{kind}/{pin}/{UPSTREAM_DIR}/{sub}"
+    return targets
+
+
+def relink(text: str, source: str, targets: dict[str, str]) -> str:
+    """The Markdown text of the upstream file source, with each relative
+    link pointed where link_targets() says its target went. A link keeps its
+    text when the move leaves it right, and a link to a path upstream lacks
+    stays for the lint to report."""
+    here, there = posixpath.dirname(source) or ".", posixpath.dirname(place(source)) or "."
+
+    def moved(match: re.Match[str]) -> str:
+        href = match.group(1)
+        target = re.split(r"[#?]", href, maxsplit=1)[0]
+        if not target or re.match(r"^[a-z][a-z0-9+.-]*:", target, re.I):
+            return match.group(0)
+        resolved = posixpath.normpath(posixpath.join(here, target))
+        new = targets.get(resolved)
+        if new is None:
+            return match.group(0)
+        if new.startswith(UPSTREAM_URL):
+            return f"]({new}{href[len(target):]})"
+        link = posixpath.relpath(new, there)
+        if link == posixpath.relpath(resolved, here):
+            return match.group(0)
+        slash = "/" if target.endswith("/") else ""
+        return f"]({link}{slash}{href[len(target):]})"
+
+    return LINK.sub(moved, text)
+
+
 def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
     """Each Cursor-only name that a file of the port uses, with its line,
     once per key and line."""
@@ -460,9 +549,11 @@ def terms_in(path: str, text: str, skills: frozenset[str]) -> list[Hit]:
 
 
 def skills_in(tree: Tree) -> frozenset[str]:
+    """The upstream skills in a port: each skill folder but the support skill."""
     return frozenset(
         path.split("/")[1] for path in tree
         if path.startswith("skills/") and path.count("/") == 2 and path.endswith("/SKILL.md")
+        and path != f"{SUPPORT}/SKILL.md"
     )
 
 
@@ -554,7 +645,8 @@ def description_text(path: str, number: int, value: str) -> str:
 
 def read_front_matter(path: str, text: str) -> tuple[str, bool]:
     """The description folded to one line, and whether the skill is user only.
-    Line 1 is the opening `---` line."""
+    The name must be the skill's folder name, since Skillsly toggles a skill
+    by its name. Line 1 is the opening `---` line."""
     if text.startswith("\ufeff"):
         raise front_matter_error(path, 1, "the file starts with a byte order mark")
     lines = text.split("\n")
@@ -625,6 +717,12 @@ def read_front_matter(path: str, text: str) -> tuple[str, bool]:
                 block, in_block = [], True
             else:
                 description = description_text(path, number, value)
+        elif key == "name" and bare != posixpath.basename(posixpath.dirname(path)):
+            raise front_matter_error(
+                path, number,
+                f"name is {bare}; it must be {posixpath.basename(posixpath.dirname(path))}, "
+                "the name of its folder",
+            )
         elif not OTHER_VALUE.fullmatch(bare):
             raise front_matter_error(
                 path, number, f"{key} is not one plain word or a flow list of double-quoted strings"
@@ -637,6 +735,8 @@ def read_front_matter(path: str, text: str) -> tuple[str, bool]:
             )
     if "description" not in seen:
         raise front_matter_error(path, 1, "no description")
+    if "name" not in seen:
+        raise front_matter_error(path, 1, "no name")
     if block is not None:
         if not block:
             raise front_matter_error(path, description_number, "description >- block has no lines")
@@ -681,31 +781,53 @@ def render_index(entries: list[SkillEntry]) -> str:
     ]
     for entry in entries:
         flag = ", user only" if entry.user_only else ""
-        lines.append(f"- [{entry.name}](skills/{entry.name}/SKILL.md){flag}: {entry.description}")
+        link = posixpath.relpath(f"skills/{entry.name}/SKILL.md", posixpath.dirname(INDEX))
+        lines.append(f"- [{entry.name}]({link}){flag}: {entry.description}")
     return "\n".join(lines) + "\n"
 
 
-def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
-    """The port: upstream minus the manifests, with the rules applied, plus
-    the adapter and the skill index."""
-    port = {
-        path: entry for path, entry in upstream.items()
-        if not path.startswith(EXCLUDED[0]) and path != EXCLUDED[1]
+def build(upstream: Tree, rules: Rules, adapter: bytes, pin: str) -> Tree:
+    """The port: upstream minus what EXCLUDED_* names, each file at its place
+    in the install layout with its links moved, the rules applied, plus the
+    adapter, the skill index, the support skill and the openai.yaml files."""
+    kept = {path: entry for path, entry in upstream.items() if ported(path)}
+    if any(path.startswith(f"{SUPPORT}/") for path in kept):
+        raise RuleError(f"upstream now has {SUPPORT}/; the support skill takes that folder")
+    port = {place(path): entry for path, entry in kept.items()}
+    nested = sorted(
+        path for path in port if path.endswith("/SKILL.md") and path.count("/") > 2
+    )
+    if nested:
+        raise RuleError(
+            f"upstream now has {nested[0]}, a SKILL.md below the top folder of a skill; "
+            "Codex would list it as a skill of its own"
+        )
+    targets = link_targets(frozenset(upstream), pin)
+    texts = {
+        place(path): relink(decode(path, entry.data), path, targets)
+        for path, entry in kept.items() if path.endswith(".md")
     }
-    for own in (ADAPTER, INDEX):
-        if own in port:
-            raise RuleError(f"upstream now has {own}; it would replace the port's own file")
     skills = skills_in(port)
-    texts = {path: decode(path, e.data) for path, e in port.items() if needs_adapter(path)}
     for rule in rules.replacements:
         if rule.file not in texts:
-            raise RuleError(f"[[replace]] names {rule.file}, which upstream does not have")
+            raise RuleError(f"[[replace]] names {rule.file}, which the port does not have")
         count = texts[rule.file].count(rule.find)
         if count != 1:
             raise RuleError(f"[[replace]] in {rule.file}: find occurs {count} times, not once")
         texts[rule.file] = texts[rule.file].replace(rule.find, rule.replace)
+    texts[f"{SUPPORT}/SKILL.md"] = SUPPORT_SKILL
+    switches = {
+        posixpath.join(posixpath.dirname(path), OPENAI_YAML) for path, text in texts.items()
+        if path.endswith("/SKILL.md") and read_front_matter(path, text)[1]
+    }
+    taken = sorted(({ADAPTER, INDEX, f"{SUPPORT}/SKILL.md"} | switches) & port.keys())
+    if taken:
+        raise RuleError(f"upstream now has {taken[0]}; it would replace a file the build writes")
     texts[INDEX] = render_index(skill_entries(texts, skills))
-    tagged = sorted(path for path, text in texts.items() if terms_in(path, text, skills))
+    tagged = sorted(
+        path for path, text in texts.items()
+        if needs_adapter(path) and terms_in(path, text, skills)
+    )
     if not tagged:
         raise RuleError("[adapter_line] matches no upstream file")
     for path in tagged:
@@ -714,6 +836,7 @@ def build(upstream: Tree, rules: Rules, adapter: bytes) -> Tree:
         if path not in port or text.encode() != port[path].data:
             port[path] = Entry(text.encode(), path in port and port[path].executable)
     port[ADAPTER] = Entry(adapter, False)
+    port |= {path: Entry(OPENAI_YAML_TEXT, False) for path in switches}
     return dict(sorted(port.items()))
 
 
@@ -889,9 +1012,10 @@ def lint(port: Tree, rules: Rules) -> list[str]:
                         f"carry the adapter line; add an [[allow]] rule to {RULES_FILE}"
                     )
             continue
+        text = decode(path, entry.data)
+        problems.extend(broken_links(path, text, port))
         if not needs_adapter(path):
             continue
-        text = decode(path, entry.data)
         line = adapter_line_for(path, rules.adapter_line)
         # Removing the line leaves its newline, so line numbers stay those of the file.
         for hit in terms_in(path, text.replace(line, ""), skills):
@@ -899,7 +1023,6 @@ def lint(port: Tree, rules: Rules) -> list[str]:
                 problems.append(f"{path}:{hit.line}: {hit.key}: the file lacks the adapter line")
             if hit.key not in mapped:
                 problems.append(f"{path}:{hit.line}: {hit.key}: {ADAPTER} has no row for it")
-        problems.extend(broken_links(path, text, port))
     for file, term in sorted(allowed - used):
         problems.append(f"{RULES_FILE}: [[allow]] for {term} in {file} matches nothing in the port")
     problems.extend(leaf_problems(port))
@@ -951,7 +1074,7 @@ def built_port(root: Path, upstream_url: str, work: Path, pin: str | None = None
     adapter = read_adapter(root)
     upstream = Upstream(upstream_url, work)
     check_pin(pin, pin_compare(upstream))
-    return build(upstream.tree(pin), rules, adapter)
+    return build(upstream.tree(pin), rules, adapter, pin)
 
 
 @contextlib.contextmanager
@@ -1023,7 +1146,7 @@ def locked_bump(root: Path, url: str, target: str) -> int:
         upstream = Upstream(url, Path(work))
         pin = require_pin(upstream.latest()) if target == "latest" else target
         check_pin(pin, pin_compare(upstream))
-        port = build(upstream.tree(pin), read_rules(root), read_adapter(root))
+        port = build(upstream.tree(pin), read_rules(root), read_adapter(root), pin)
     write_port(root, port)
     write_pin(root, pin)
     print(f"pin moved from {old} to {pin}" if old != pin else f"pin unchanged at {pin}")
