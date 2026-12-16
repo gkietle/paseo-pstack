@@ -8,8 +8,16 @@ import type {
 import { pstackSettings } from "./shared/settings.ts";
 import { applySettings, type ApplySettingsResult } from "./shared/apply-settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
+import {
+  installSkills,
+  installStatus,
+  type InstallSkillsInput,
+  type InstallSkillsResult,
+  type InstallStatusResult,
+} from "./shared/install.ts";
 import { applySettings as applyNow, type ApplyPaseo } from "./server/apply-settings.ts";
 import { CODEX, isCodex, withPaseoGrants, type ProviderConfigs } from "./server/codex-tool-policy.ts";
+import * as installer from "./server/install/run.ts";
 import { paseoHomeFromEnv } from "./server/port-root.ts";
 import type { OwnedSkills } from "./server/profiles.ts";
 import { runSkillCommand, type SkillSender } from "./server/run-skill.ts";
@@ -21,6 +29,12 @@ const LOG_PREFIX = "[paseo-pstack]";
 /** The call the create hook makes. Paseo's `config.get()` returns the host's custom providers in `providers`. */
 export type ConfigReader = { config: { get(): Promise<{ config: { providers?: ProviderConfigs | undefined } }> } };
 
+/** Stands in for the upstream build until it is wired in, so Install fails before it touches anything. */
+const buildNotWired: installer.BuildUpstream = async () => ({
+  kind: "error",
+  message: "paseo-pstack cannot build upstream pstack yet: the upstream build is not wired into the plugin.",
+});
+
 /** The registrations this plugin uses. Paseo's full server context satisfies it. */
 export interface PstackServer {
   registerSettings(definition: typeof pstackSettings): Pick<PluginSettings<typeof pstackSettings.schema>, "read">;
@@ -31,18 +45,21 @@ export interface PstackServer {
       context: { paseo: ConfigReader },
     ) => Promise<PluginHookResult<"agent.create.before">>,
   ): () => void;
-  handle(
-    contract: typeof runSkill,
-    handler: (input: RunSkillInput, context: { paseo: SkillSender }) => Promise<RunSkillResult>,
-  ): void;
+  handle(contract: typeof installSkills, handler: (input: InstallSkillsInput) => Promise<InstallSkillsResult>): void;
+  handle(contract: typeof installStatus, handler: () => Promise<InstallStatusResult>): void;
   handle(
     contract: typeof applySettings,
     handler: (input: Record<string, never>, context: { paseo: ApplyPaseo }) => Promise<ApplySettingsResult>,
   ): void;
+  // Last, so `Parameters<PstackServer["handle"]>` is this overload's.
+  handle(
+    contract: typeof runSkill,
+    handler: (input: RunSkillInput, context: { paseo: SkillSender }) => Promise<RunSkillResult>,
+  ): void;
 }
 
-/** The plugin, given what it reads outside Paseo's API. */
-export function createPlugin({ ownedSkills }: { ownedSkills: OwnedSkills }) {
+/** The plugin, given what it reads and builds outside Paseo's API. */
+export function createPlugin({ ownedSkills, build }: { ownedSkills: OwnedSkills; build: installer.BuildUpstream }) {
   return function contribute(server: PstackServer) {
     const settings = server.registerSettings(pstackSettings);
 
@@ -73,12 +90,18 @@ export function createPlugin({ ownedSkills }: { ownedSkills: OwnedSkills }) {
       }
     });
 
-    server.handle(runSkill, (input, { paseo }) =>
-      runSkillCommand({ input, paseo, paseoHome: paseoHomeFromEnv(process.env) }),
+    // Only this call writes skills: nothing installs when the plugin loads or an agent opens.
+    server.handle(installSkills, ({ commit }) =>
+      installer.installCommit({ commit, build, home: homedir(), paseoHome: paseoHomeFromEnv(process.env) }),
     );
+    server.handle(installStatus, () => installer.installStatus({ home: homedir() }));
+    server.handle(runSkill, (input, { paseo }) => runSkillCommand({ input, paseo, home: homedir() }));
 
     return () => {};
   };
 }
 
-export default createPlugin({ ownedSkills: async () => new Set() }) satisfies PluginServerContribution;
+export default createPlugin({
+  ownedSkills: () => installer.ownedSkills({ home: homedir() }),
+  build: buildNotWired,
+}) satisfies PluginServerContribution;
