@@ -4,9 +4,18 @@ import type {
   PluginServerContribution,
   PluginSettings,
 } from "@getpaseo/plugin/server";
+import { homedir } from "node:os";
 import { loadRoleModels, resolveRolePlans, type RolePlan, type Target } from "./shared/role-models.ts";
 import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
+import {
+  installSkills,
+  installStatus,
+  type InstallSkillsInput,
+  type InstallSkillsResult,
+  type InstallStatusResult,
+} from "./shared/install.ts";
+import * as installer from "./server/install/run.ts";
 import { readHost, type HostReader } from "./server/availability.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
 import { findPortRoot, paseoHomeFromEnv, type PortRoot } from "./server/port-root.ts";
@@ -16,6 +25,12 @@ import { runSkillCommand, type SkillSender } from "./server/run-skill.ts";
 export type { SkillSender };
 
 const LOG_PREFIX = "[paseo-pstack]";
+
+/** Stands in for the upstream build until it is wired in, so Install fails before it touches anything. */
+const buildNotWired: installer.BuildUpstream = async () => ({
+  kind: "error",
+  message: "paseo-pstack cannot build upstream pstack yet: the upstream build is not wired into the plugin.",
+});
 
 /** The registrations this plugin uses. Paseo's full server context satisfies it. */
 export interface PstackServer {
@@ -27,6 +42,9 @@ export interface PstackServer {
       context: { paseo: HostReader },
     ) => Promise<PluginHookResult<"agent.open.before">>,
   ): () => void;
+  handle(contract: typeof installSkills, handler: (input: InstallSkillsInput) => Promise<InstallSkillsResult>): void;
+  handle(contract: typeof installStatus, handler: () => Promise<InstallStatusResult>): void;
+  // Last, so `Parameters<PstackServer["handle"]>` is this overload's.
   handle(
     contract: typeof runSkill,
     handler: (input: RunSkillInput, context: { paseo: SkillSender }) => Promise<RunSkillResult>,
@@ -144,8 +162,13 @@ function contribute(server: PstackServer) {
     }
   }));
 
+  // Only this call writes skills: nothing installs when the plugin loads or an agent opens.
+  server.handle(installSkills, ({ commit }) =>
+    installer.installCommit({ commit, build: buildNotWired, home: homedir(), paseoHome: paseoHomeFromEnv(process.env) }),
+  );
+  server.handle(installStatus, () => installer.installStatus({ home: homedir() }));
   server.handle(runSkill, (input, { paseo }) =>
-    runSkillCommand({ input, paseo, paseoHome: paseoHomeFromEnv(process.env) }),
+    runSkillCommand({ input, paseo, home: homedir() }),
   );
 
   return () => {};
