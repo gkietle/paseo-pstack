@@ -31,12 +31,12 @@ import {
   readState,
   targetPaths,
   writeManifest,
-  type BackupManifest,
-  type OwnFolder,
   writeMarker,
   writeState,
+  type BackupManifest,
   type InstallIo,
   type InstallPaths,
+  type OwnFolder,
 } from "./store.ts";
 
 const COPY: CopyOptions = { recursive: true, verbatimSymlinks: true, errorOnExist: true, force: false };

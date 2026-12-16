@@ -3,10 +3,11 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { COORDINATOR_FILE, INDEX_FILE, WORKER_FILE } from "./principle-line.ts";
 
 export const PLUGIN_ID = "paseo-pstack";
 
-/** The absolute path of the `pstack/` folder in a plugin folder that holds `BUILD_FILES`. */
+/** The absolute path of an installed `pstack/` folder that holds every file the lines name. */
 export type PortRoot = string & { readonly __brand: "PortRoot" };
 
 export type PortRootResult =
@@ -14,11 +15,13 @@ export type PortRootResult =
   | { kind: "missing"; reason: string }
   | { kind: "ambiguous"; candidates: [PortRoot, PortRoot, ...PortRoot[]] };
 
-/** The files of the pinned build that mark a plugin folder, relative to it. */
-const BUILD_FILES = ["pstack.pin", "pstack/skills/pstack/SKILL.md", "pstack/skills/poteto-mode/SKILL.md"] as const;
-
-function portRootOf(plugin: string): PortRoot | null {
-  return BUILD_FILES.every((file) => existsSync(path.join(plugin, file))) ? (path.join(plugin, "pstack") as PortRoot) : null;
+function isPortRoot(candidate: string): candidate is PortRoot {
+  return (
+    path.isAbsolute(candidate) &&
+    existsSync(path.join(candidate, COORDINATOR_FILE)) &&
+    existsSync(path.join(candidate, WORKER_FILE)) &&
+    existsSync(path.join(candidate, INDEX_FILE))
+  );
 }
 
 /** The same rule as Paseo's own `resolvePaseoHome`: `PASEO_HOME`, else `~/.paseo`. */
@@ -70,15 +73,15 @@ export async function findPortRoot({ paseoHome }: { paseoHome: string }): Promis
     if (!source.success || source.data.enabled === false) continue;
     const directory = path.resolve(source.data.path);
     if ((await manifestId(directory)) !== PLUGIN_ID) continue;
-    const root = portRootOf(directory);
-    if (root !== null) roots.push(root);
+    const root = path.join(directory, "pstack");
+    if (isPortRoot(root)) roots.push(root);
   }
 
   const [first, second, ...rest] = roots;
   if (first === undefined) {
     return {
       kind: "missing",
-      reason: `no enabled plugin in ${configFile} has id ${PLUGIN_ID} and ${BUILD_FILES.join(", ").replace(/, (?=[^,]*$)/, " and ")}`,
+      reason: `no enabled plugin in ${configFile} has id ${PLUGIN_ID} and ${COORDINATOR_FILE}, ${WORKER_FILE} and ${INDEX_FILE}`,
     };
   }
   if (second === undefined) return { kind: "found", root: first };
