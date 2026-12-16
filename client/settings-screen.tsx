@@ -145,7 +145,7 @@ function ChildModeSection({ settings }: { settings: Ready }) {
       <SettingsCard>
         <SettingsSelect
           label="Child agent mode"
-          hint="The permission mode that the role models file asks for each child agent. No wider than the coordinator picks the coordinator's own mode for a child on its provider, else the highest mode whose permission tier is no higher than the coordinator's own, or the provider's default mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one."
+          hint="The permission mode that the role models file asks for each child agent. No wider than the coordinator picks the coordinator's own mode for a child on its provider, else the highest mode whose permission tier is no higher than the coordinator's own, or the provider's default mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one. This setting also sets the mode of the poteto-agent profile. Full access gives that profile the mode that runs without permission prompts. No wider gives it a mode that edits files without asking and asks before other tools."
           value={settings.values.childMode}
           options={childModeOptions}
           disabled={settings.saving}

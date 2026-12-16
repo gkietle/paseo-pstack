@@ -1,5 +1,6 @@
 import path from "node:path";
 import { PROFILE_MARK, hasProfileMark, type ProfileId, type ProfileResult } from "../shared/apply-settings.ts";
+import type { PstackSettings } from "../shared/settings.ts";
 
 type Mode = { id: string; colorTier?: string | undefined; isUnattended?: boolean | undefined };
 
@@ -19,7 +20,7 @@ export type ProfileWriter = {
 export type OwnedSkills = () => Promise<ReadonlySet<string>>;
 
 /** Which of the provider's modes a profile runs in. */
-type ModeKind = "unattended" | "planning";
+type ModeKind = "unattended" | "moderate" | "planning";
 
 /**
  * The provider and model of both profiles: `model: claude-opus-5-5-xhigh-fast` in the poteto-agent
@@ -31,18 +32,19 @@ const MODEL = "claude-opus-5-5";
 const skillsFolder = (home: string) => path.join(home, ".agents", "skills");
 const agentFile = (home: string, id: ProfileId) => path.join(skillsFolder(home), "pstack", "agents", `${id}.md`);
 
-/** Each profile, with the skill folders its system prompt reads. */
+/** Each profile, with its mode for each `childMode` and the skill folders its system prompt reads. */
 const PROFILES: readonly {
   id: ProfileId;
-  mode: ModeKind;
+  mode: Record<PstackSettings["childMode"], ModeKind>;
   thinkingOptionId: string;
   skills: readonly string[];
   systemPrompt(home: string): string;
 }[] = [
   {
-    // A pstack delegate runs in the background, where a mode that asks for permission would stall it.
+    // A pstack delegate runs in the background, where a mode that asks for every tool would stall it.
+    // It runs without prompts only when the user picked full access for child agents.
     id: "poteto-agent",
-    mode: "unattended",
+    mode: { "full-access": "unattended", "no-wider": "moderate" },
     thinkingOptionId: "xhigh",
     skills: ["pstack", "poteto-mode"],
     systemPrompt: (home) =>
@@ -50,7 +52,7 @@ const PROFILES: readonly {
   },
   {
     id: "comment-sicko",
-    mode: "planning",
+    mode: { "full-access": "planning", "no-wider": "planning" },
     thinkingOptionId: "high",
     skills: ["pstack"],
     systemPrompt: (home) => `Read ${agentFile(home, "comment-sicko")} and follow it as your instructions.`,
@@ -58,9 +60,17 @@ const PROFILES: readonly {
 ];
 
 /** Paseo's mode list carries `colorTier`, not `permissionTier`. The built-in providers give both the same value. */
-const MODE_KINDS: Record<ModeKind, { fits(mode: Mode): boolean; missing: string }> = {
-  unattended: { fits: (mode) => mode.isUnattended === true, missing: "has no mode that runs without permission prompts" },
-  planning: { fits: (mode) => mode.colorTier === "planning", missing: "has no read-only planning mode" },
+const MODE_KINDS: Record<ModeKind, { pick(modes: readonly Mode[]): Mode | undefined; missing: string }> = {
+  unattended: {
+    pick: (modes) => modes.find((mode) => mode.isUnattended === true),
+    missing: "has no mode that runs without permission prompts",
+  },
+  moderate: {
+    pick: (modes) =>
+      modes.find((mode) => mode.colorTier === "moderate" && mode.isUnattended !== true) ?? modes.find((mode) => mode.id === "default"),
+    missing: "has no moderate write mode and no mode with the id `default`",
+  },
+  planning: { pick: (modes) => modes.find((mode) => mode.colorTier === "planning"), missing: "has no read-only planning mode" },
 };
 
 const NOTES = `${PROFILE_MARK}\nEach save there replaces this profile, unless you delete the line above.`;
@@ -87,9 +97,11 @@ export async function writeProfiles({
   paseo,
   home,
   ownedSkills,
+  childMode,
 }: {
   paseo: ProfileWriter;
   home: string;
+  childMode: PstackSettings["childMode"];
   ownedSkills: OwnedSkills;
 }): Promise<ProfileResult[]> {
   const failed = (message: string) => PROFILES.map(({ id }): ProfileResult => ({ kind: "not-written", id, reason: "failed", message }));
@@ -108,7 +120,7 @@ export async function writeProfiles({
   const modes = await providerModes(paseo);
 
   const next = [...current];
-  const results = PROFILES.map(({ id, mode: kind, thinkingOptionId, skills, systemPrompt }): ProfileResult => {
+  const results = PROFILES.map(({ id, mode: modeKinds, thinkingOptionId, skills, systemPrompt }): ProfileResult => {
     const index = next.findIndex((profile) => profile.id === id);
     const stored = next[index];
     if (stored !== undefined && !hasProfileMark(stored.notes)) {
@@ -120,7 +132,8 @@ export async function writeProfiles({
       const message = `It reads the ${listing(missing)} skill${missing.length > 1 ? "s" : ""}, which this plugin has not installed. Install the pstack skills on this page.`;
       return { kind: "not-written", id, reason: "skills-missing", message };
     }
-    const mode = modes.find(MODE_KINDS[kind].fits);
+    const kind = modeKinds[childMode];
+    const mode = MODE_KINDS[kind].pick(modes);
     if (mode === undefined) {
       const message =
         modes.length === 0

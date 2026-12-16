@@ -244,7 +244,8 @@ describe("the role models file", () => {
     assert.deepEqual(daemon.config.agentProfiles, [potetoAgent(), commentSicko()]);
   });
 
-  it("reports invalid saved settings, and still writes the profiles", async () => {
+  it("reports invalid saved settings, and still writes the profiles with the narrower childMode", async (t) => {
+    t.mock.method(console, "error", () => {});
     const daemon = fakeDaemon();
     const result = await startPlugin({ childMode: "bypassPermissions" }, undefined, daemon.paseo)();
     assert.equal(result.roleModelsFile.kind, "error");
@@ -449,12 +450,13 @@ describe("a hand-edited roleModels that breaks its contract", () => {
 
 /** The profiles as the brief gives them, with the skill paths under the test's home folder. */
 const NOTES = "Written by the paseo-pstack plugin from its settings page.\nEach save there replaces this profile, unless you delete the line above.";
-const potetoAgent = () => ({
+/** `acceptEdits` for `childMode` no-wider, the default, and `bypassPermissions` for full-access. */
+const potetoAgent = (modeId = "acceptEdits") => ({
   id: "poteto-agent",
   name: "poteto-agent",
   provider: "claude",
   model: "claude-opus-5-5",
-  modeId: "bypassPermissions",
+  modeId,
   thinkingOptionId: "xhigh",
   systemPrompt: `Read ${home}/.agents/skills/pstack/agents/poteto-agent.md and follow it as your instructions. The poteto-mode skill is ${home}/.agents/skills/poteto-mode/SKILL.md.`,
   notes: NOTES,
@@ -471,14 +473,42 @@ const commentSicko = () => ({
 });
 
 describe("the Agent profiles", () => {
-  it("are poteto-agent in the unattended mode and comment-sicko in the planning mode, with exactly these fields", async () => {
+  it("are poteto-agent in the first moderate mode and comment-sicko in the planning mode by default, with exactly these fields", async () => {
     const daemon = fakeDaemon();
     const result = await startPlugin({}, undefined, daemon.paseo)();
-    assert.deepEqual(daemon.config.agentProfiles, [potetoAgent(), commentSicko()]);
+    assert.deepEqual(daemon.config.agentProfiles, [potetoAgent("acceptEdits"), commentSicko()]);
     assert.deepEqual(result.profiles, [
       { kind: "written", id: "poteto-agent", changed: true },
       { kind: "written", id: "comment-sicko", changed: true },
     ]);
+  });
+
+  it("give poteto-agent the unattended mode only when childMode is full-access, and follow a switch both ways", async () => {
+    const mine = { id: "mine", name: "Mine", provider: "codex" };
+    const daemon = fakeDaemon({ profiles: [mine] });
+    let stored: unknown = { childMode: "full-access" };
+    const apply = startPlugin(undefined, async () => stored, daemon.paseo);
+    await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [mine, potetoAgent("bypassPermissions"), commentSicko()]);
+
+    stored = { childMode: "no-wider" };
+    const narrowed = await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [mine, potetoAgent("acceptEdits"), commentSicko()]);
+    assert.deepEqual(narrowed.profiles.map((profile) => profile.kind === "written" && profile.changed), [true, false]);
+
+    stored = { childMode: "full-access" };
+    await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [mine, potetoAgent("bypassPermissions"), commentSicko()]);
+    assert.equal(daemon.patches.length, 3);
+  });
+
+  it("give poteto-agent the mode with the id default when the provider has no moderate mode that asks for permission", async () => {
+    // A moderate mode that runs without prompts does not count.
+    const yolo = { id: "yolo", label: "Yolo", colorTier: "moderate", isUnattended: true };
+    const modes = [...CLAUDE_MODES.filter((mode) => mode.colorTier !== "moderate"), yolo];
+    const daemon = fakeDaemon({ listModes: async () => ({ modes }) });
+    await startPlugin({}, undefined, daemon.paseo)();
+    assert.deepEqual(daemon.config.agentProfiles, [potetoAgent("default"), commentSicko()]);
   });
 
   it("take the model of the poteto-agent file's model line, mapped as the Paseo adapter maps a Claude slug", async () => {
@@ -584,7 +614,7 @@ describe("the Agent profiles", () => {
     const stale = { id: "poteto-agent", name: "Old", provider: "claude", modeId: "auto", notes: NOTES };
     const modes = CLAUDE_MODES.filter((mode) => !mode.isUnattended);
     const daemon = fakeDaemon({ profiles: [stale], listModes: async () => ({ modes }) });
-    const result = await startPlugin({}, undefined, daemon.paseo)();
+    const result = await startPlugin({ childMode: "full-access" }, undefined, daemon.paseo)();
     assert.deepEqual(result.profiles[0], {
       kind: "not-written",
       id: "poteto-agent",
@@ -597,6 +627,16 @@ describe("the Agent profiles", () => {
     const second = await startPlugin({}, undefined, planless.paseo)();
     assert.equal(second.profiles[1]?.kind === "not-written" && second.profiles[1].reason, "no-mode");
     assert.deepEqual(planless.config.agentProfiles, [potetoAgent()]);
+
+    const writeless = fakeDaemon({ listModes: async () => ({ modes: CLAUDE_MODES.filter((mode) => mode.id === "plan" || mode.isUnattended) }) });
+    const third = await startPlugin({}, undefined, writeless.paseo)();
+    assert.deepEqual(third.profiles[0], {
+      kind: "not-written",
+      id: "poteto-agent",
+      reason: "no-mode",
+      message: "The claude provider has no moderate write mode and no mode with the id `default`.",
+    });
+    assert.deepEqual(writeless.config.agentProfiles, [commentSicko()]);
   });
 
   it("write nothing when the provider lists no modes", async () => {
