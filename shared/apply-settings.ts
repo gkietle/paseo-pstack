@@ -5,6 +5,12 @@ import { z } from "zod";
 export const PROFILE_IDS = ["poteto-agent", "comment-sicko"] as const;
 export type ProfileId = (typeof PROFILE_IDS)[number];
 
+/** The first line of `notes` in every profile the plugin writes. The plugin replaces only a profile that starts with it. */
+export const PROFILE_MARK = "Written by the paseo-pstack plugin from its settings page.";
+
+/** Whether a profile's `notes` say the plugin wrote it. */
+export const hasProfileMark = (notes: unknown): boolean => typeof notes === "string" && notes.split("\n")[0] === PROFILE_MARK;
+
 /**
  * Why a profile was not written.
  * - `clash`: Paseo has a profile with that id that the plugin did not write.
@@ -22,16 +28,7 @@ const roleModelsFileResult = z.discriminatedUnion("kind", [
 
 const profileResult = z.discriminatedUnion("kind", [
   // `changed` is false when `config.json` already held this profile, so nothing was written.
-  z.object({
-    kind: z.literal("written"),
-    id: z.enum(PROFILE_IDS),
-    changed: z.boolean(),
-    provider: z.string(),
-    model: z.string(),
-    thinkingOptionId: z.string(),
-    modeId: z.string(),
-    modeLabel: z.string(),
-  }),
+  z.object({ kind: z.literal("written"), id: z.enum(PROFILE_IDS), changed: z.boolean() }),
   // The profile was left as it was. `message` says why, for the settings page.
   z.object({ kind: z.literal("not-written"), id: z.enum(PROFILE_IDS), reason: z.enum(NOT_WRITTEN_REASONS), message: z.string() }),
 ]);

@@ -1,7 +1,7 @@
 import path from "node:path";
-import type { ProfileId, ProfileResult } from "../shared/apply-settings.ts";
+import { PROFILE_MARK, hasProfileMark, type ProfileId, type ProfileResult } from "../shared/apply-settings.ts";
 
-type Mode = { id: string; label: string; colorTier?: string | undefined; isUnattended?: boolean | undefined };
+type Mode = { id: string; colorTier?: string | undefined; isUnattended?: boolean | undefined };
 
 /** An Agent profile as `config.json` holds it. A profile that the plugin does not own is kept whole. */
 export type StoredProfile = { id: string; name: string; provider: string; [key: string]: unknown };
@@ -63,11 +63,7 @@ const MODE_KINDS: Record<ModeKind, { fits(mode: Mode): boolean; missing: string 
   planning: { fits: (mode) => mode.colorTier === "planning", missing: "has no read-only planning mode" },
 };
 
-/** The first line of `notes` in every profile the plugin writes. The plugin replaces only a profile that starts with it. */
-export const PROFILE_MARK = "Written by the paseo-pstack plugin from its settings page.";
 const NOTES = `${PROFILE_MARK}\nEach save there replaces this profile, unless you delete the line above.`;
-
-const isMarked = (profile: StoredProfile) => typeof profile.notes === "string" && profile.notes.split("\n")[0] === PROFILE_MARK;
 
 const sameProfile = (stored: StoredProfile, wanted: StoredProfile) =>
   Object.keys(stored).length === Object.keys(wanted).length && Object.entries(wanted).every(([key, value]) => stored[key] === value);
@@ -115,7 +111,7 @@ export async function writeProfiles({
   const results = PROFILES.map(({ id, mode: kind, thinkingOptionId, skills, systemPrompt }): ProfileResult => {
     const index = next.findIndex((profile) => profile.id === id);
     const stored = next[index];
-    if (stored !== undefined && !isMarked(stored)) {
+    if (stored !== undefined && !hasProfileMark(stored.notes)) {
       const message = `Paseo already has a profile with the id ${id} that this plugin did not write, so it was left as it is.`;
       return { kind: "not-written", id, reason: "clash", message };
     }
@@ -147,7 +143,7 @@ export async function writeProfiles({
       if (index === -1) next.push(wanted);
       else next[index] = wanted;
     }
-    return { kind: "written", id, changed, provider: PROVIDER, model: MODEL, thinkingOptionId, modeId: mode.id, modeLabel: mode.label };
+    return { kind: "written", id, changed };
   });
 
   if (!results.some((result) => result.kind === "written" && result.changed)) return results;

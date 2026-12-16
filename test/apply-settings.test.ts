@@ -476,8 +476,8 @@ describe("the Agent profiles", () => {
     const result = await startPlugin({}, undefined, daemon.paseo)();
     assert.deepEqual(daemon.config.agentProfiles, [potetoAgent(), commentSicko()]);
     assert.deepEqual(result.profiles, [
-      { kind: "written", id: "poteto-agent", changed: true, provider: "claude", model: "claude-opus-5-5", thinkingOptionId: "xhigh", modeId: "bypassPermissions", modeLabel: "Bypass" },
-      { kind: "written", id: "comment-sicko", changed: true, provider: "claude", model: "claude-opus-5-5", thinkingOptionId: "high", modeId: "plan", modeLabel: "Plan Mode" },
+      { kind: "written", id: "poteto-agent", changed: true },
+      { kind: "written", id: "comment-sicko", changed: true },
     ]);
   });
 
