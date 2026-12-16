@@ -1,5 +1,6 @@
+import { lstat } from "node:fs/promises";
 import path from "node:path";
-import { PROFILE_MARK, hasProfileMark, type ProfileId, type ProfileResult } from "../shared/apply-settings.ts";
+import { PROFILE_MARK, hasProfileMark, type ProfileId, type ProfileResult, type SKILL_REASONS } from "../shared/apply-settings.ts";
 import type { PstackSettings } from "../shared/settings.ts";
 
 type Mode = { id: string; colorTier?: string | undefined; isUnattended?: boolean | undefined };
@@ -82,6 +83,32 @@ const errorMessage = (error: unknown) => (error instanceof Error ? error.message
 
 const listing = (names: readonly string[]) => names.map((name) => `\`${name}\``).join(" and ");
 
+type SkillProblem = { reason: (typeof SKILL_REASONS)[number]; message: string };
+
+/** The names whose folder is in `~/.agents/skills`, whoever put it there. */
+async function presentFolders(home: string, names: readonly string[]): Promise<ReadonlySet<string>> {
+  const present = await Promise.all(names.map((name) => lstat(path.join(skillsFolder(home), name)).then(() => true, () => false)));
+  return new Set(names.filter((_, index) => present[index]));
+}
+
+/** Why the plugin does not own every skill folder in `skills`, or null when it owns them all. */
+function skillProblem(home: string, skills: readonly string[], owned: ReadonlySet<string>, present: ReadonlySet<string>): SkillProblem | null {
+  const unowned = skills.filter((skill) => !owned.has(skill));
+  if (unowned.length === 0) return null;
+  const missing = unowned.filter((skill) => !present.has(skill));
+  const foreign = unowned.filter((skill) => present.has(skill));
+  const folder = skillsFolder(home);
+  const sentences: string[] = [];
+  if (missing.length > 0) {
+    sentences.push(`It reads the ${listing(missing)} ${missing.length > 1 ? "skills, which are" : "skill, which is"} not in ${folder}.`);
+  }
+  if (foreign.length > 0) {
+    const folders = foreign.length > 1 ? "skills, but this plugin does not own the folders of those names" : "skill, but this plugin does not own the folder of that name";
+    sentences.push(`It reads the ${listing(foreign)} ${folders} in ${folder}.`);
+  }
+  return { reason: foreign.length > 0 ? "skills-clash" : "skills-missing", message: sentences.join(" ") };
+}
+
 async function providerModes(paseo: ProfileWriter): Promise<readonly Mode[]> {
   const listed = await paseo.providers.listModes(PROVIDER).catch(() => null);
   return listed?.error ? [] : (listed?.modes ?? []);
@@ -90,8 +117,10 @@ async function providerModes(paseo: ProfileWriter): Promise<readonly Mode[]> {
 /**
  * Writes the two profiles into `agentProfiles`, each in place of the entry with its id, or at the
  * end. It replaces only an entry that carries `PROFILE_MARK`, and writes a profile only when the
- * plugin installed every skill it reads. Every other entry stays as it was. `config.patch` replaces
- * the whole list, so callers must not run two writes at once. When nothing changes, it patches nothing.
+ * plugin owns every skill folder it reads. When it does not, it deletes an entry with the mark, whose
+ * system prompt would name a missing folder or someone else's. Every other entry stays as it was.
+ * `config.patch` replaces the whole list, so callers must not run two writes at once. When nothing
+ * changes, it patches nothing.
  */
 export async function writeProfiles({
   paseo,
@@ -118,6 +147,7 @@ export async function writeProfiles({
     return failed(`Could not read Paseo's config: ${errorMessage(error)}`);
   }
   const modes = await providerModes(paseo);
+  const present = await presentFolders(home, [...new Set(PROFILES.flatMap(({ skills }) => skills))].filter((skill) => !owned.has(skill)));
 
   const next = [...current];
   const results = PROFILES.map(({ id, mode: modeKinds, thinkingOptionId, skills, systemPrompt }): ProfileResult => {
@@ -127,10 +157,11 @@ export async function writeProfiles({
       const message = `Paseo already has a profile with the id ${id} that this plugin did not write, so the plugin left it as it is.`;
       return { kind: "not-written", id, reason: "clash", message };
     }
-    const missing = skills.filter((skill) => !owned.has(skill));
-    if (missing.length > 0) {
-      const message = `It reads the ${listing(missing)} skill${missing.length > 1 ? "s" : ""}, which this plugin has not installed. Install the pstack skills on this page.`;
-      return { kind: "not-written", id, reason: "skills-missing", message };
+    const problem = skillProblem(home, skills, owned, present);
+    if (problem !== null) {
+      if (stored === undefined) return { kind: "not-written", id, ...problem };
+      next.splice(index, 1);
+      return { kind: "removed", id, ...problem };
     }
     const kind = modeKinds[childMode];
     const mode = MODE_KINDS[kind].pick(modes);
@@ -159,14 +190,16 @@ export async function writeProfiles({
     return { kind: "written", id, changed };
   });
 
-  if (!results.some((result) => result.kind === "written" && result.changed)) return results;
+  if (!results.some((result) => result.kind === "removed" || (result.kind === "written" && result.changed))) return results;
   try {
     await paseo.config.patch({ agentProfiles: next });
     return results;
   } catch (error) {
-    const message = `Paseo did not save the profile: ${errorMessage(error)}`;
-    return results.map((result): ProfileResult =>
-      result.kind === "written" && result.changed ? { kind: "not-written", id: result.id, reason: "failed", message } : result,
-    );
+    return results.map((result): ProfileResult => {
+      const notSaved = (message: string): ProfileResult => ({ kind: "not-written", id: result.id, reason: "failed", message });
+      if (result.kind === "removed") return notSaved(`${result.message} Paseo did not remove the profile: ${errorMessage(error)}`);
+      if (result.kind === "written" && result.changed) return notSaved(`Paseo did not save the profile: ${errorMessage(error)}`);
+      return result;
+    });
   }
 }

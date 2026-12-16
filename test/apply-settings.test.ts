@@ -571,6 +571,15 @@ describe("the Agent profiles", () => {
     assert.deepEqual(result.profiles.map((profile) => (profile.kind === "not-written" ? profile.reason : profile.kind)), ["clash", "written"]);
   });
 
+  it("keep a profile with the same id that the plugin did not write when no skill it would read is installed", async () => {
+    const own = { id: "poteto-agent", name: "Private helper", provider: "codex", modeId: "auto" };
+    const daemon = fakeDaemon({ profiles: [own] });
+    const result = await startPlugin({}, undefined, daemon.paseo, async () => new Set())();
+    assert.deepEqual(daemon.config.agentProfiles, [own]);
+    assert.deepEqual(result.profiles.map((profile) => profile.kind === "not-written" && profile.reason), ["clash", "skills-missing"]);
+    assert.equal(daemon.patches.length, 0);
+  });
+
   it("are written only when the plugin installed every skill they read", async () => {
     const cases: [string[], string[]][] = [
       [[], ["skills-missing", "skills-missing"]],
@@ -594,13 +603,54 @@ describe("the Agent profiles", () => {
     }
   });
 
-  it("leave a profile the plugin wrote earlier as it is when a skill it reads is gone", async () => {
-    const daemon = fakeDaemon();
-    await startPlugin({}, undefined, daemon.paseo)();
-    const result = await startPlugin({}, undefined, daemon.paseo, async () => new Set(["pstack"]))();
-    assert.deepEqual(daemon.config.agentProfiles, [potetoAgent(), commentSicko()]);
-    assert.ok(result.profiles[0]?.kind === "not-written" && result.profiles[0].reason === "skills-missing");
-    assert.ok(result.profiles[0].message.includes("`poteto-mode`"), result.profiles[0].message);
+  it("remove a profile they wrote when a skill it reads is gone, and write it back once the plugin owns the skill again", async () => {
+    const mine = { id: "mine", name: "Mine", provider: "codex" };
+    const daemon = fakeDaemon({ profiles: [mine] });
+    let owned = new Set(["pstack", "poteto-mode"]);
+    const apply = startPlugin({}, undefined, daemon.paseo, async () => owned);
+    await apply();
+
+    owned = new Set(["pstack"]);
+    const removed = await apply();
+    assert.deepEqual(removed.profiles, [
+      { kind: "removed", id: "poteto-agent", reason: "skills-missing", message: `It reads the \`poteto-mode\` skill, which is not in ${home}/.agents/skills.` },
+      { kind: "written", id: "comment-sicko", changed: false },
+    ]);
+    assert.deepEqual(daemon.config.agentProfiles, [mine, commentSicko()]);
+    assert.deepEqual(daemon.patches.map((change) => Object.keys(change as object)), [["agentProfiles"], ["agentProfiles"]]);
+    assert.deepEqual(daemon.config.theme, { other: "key" });
+
+    // Nothing is left to remove, so a rerun patches nothing.
+    const rerun = await apply();
+    assert.deepEqual(rerun.profiles.map((profile) => (profile.kind === "not-written" ? profile.reason : profile.kind)), ["skills-missing", "written"]);
+    assert.equal(daemon.patches.length, 2);
+
+    owned = new Set(["pstack", "poteto-mode"]);
+    await apply();
+    assert.deepEqual(daemon.config.agentProfiles, [mine, commentSicko(), potetoAgent()]);
+  });
+
+  it("tell a skill folder that the plugin does not own apart from a missing one", async () => {
+    const skills = path.join(home, ".agents", "skills");
+    mkdirSync(path.join(skills, "poteto-mode"), { recursive: true });
+    const theirs = `It reads the \`poteto-mode\` skill, but this plugin does not own the folder of that name in ${skills}.`;
+    const fresh = fakeDaemon();
+    const notWritten = await startPlugin({}, undefined, fresh.paseo, async () => new Set(["pstack"]))();
+    assert.deepEqual(notWritten.profiles[0], { kind: "not-written", id: "poteto-agent", reason: "skills-clash", message: theirs });
+    assert.deepEqual(fresh.config.agentProfiles, [commentSicko()]);
+
+    const stale = fakeDaemon({ profiles: [potetoAgent(), commentSicko()] });
+    const removed = await startPlugin({}, undefined, stale.paseo, async () => new Set())();
+    assert.deepEqual(removed.profiles, [
+      {
+        kind: "removed",
+        id: "poteto-agent",
+        reason: "skills-clash",
+        message: `It reads the \`pstack\` skill, which is not in ${skills}. ${theirs}`,
+      },
+      { kind: "removed", id: "comment-sicko", reason: "skills-missing", message: `It reads the \`pstack\` skill, which is not in ${skills}.` },
+    ]);
+    assert.deepEqual(stale.config.agentProfiles, []);
   });
 
   it("write nothing when the installed skills cannot be read", async () => {
@@ -672,6 +722,23 @@ describe("the Agent profiles", () => {
     );
     assert.deepEqual(daemon.config.agentProfiles, []);
     assert.equal(result.roleModelsFile.kind, "written");
+  });
+
+  it("report a removal as not written, and keep the profile, when Paseo refuses the patch", async () => {
+    const daemon = fakeDaemon({
+      profiles: [potetoAgent(), commentSicko()],
+      patch: async () => {
+        throw new Error("config write failed");
+      },
+    });
+    const result = await startPlugin({}, undefined, daemon.paseo, async () => new Set(["pstack"]))();
+    assert.deepEqual(result.profiles[0], {
+      kind: "not-written",
+      id: "poteto-agent",
+      reason: "failed",
+      message: `It reads the \`poteto-mode\` skill, which is not in ${home}/.agents/skills. Paseo did not remove the profile: config write failed`,
+    });
+    assert.deepEqual(daemon.config.agentProfiles, [potetoAgent(), commentSicko()]);
   });
 });
 

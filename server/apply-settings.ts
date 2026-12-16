@@ -50,7 +50,8 @@ async function applyRoleModels(values: PstackSettings, paseo: HostReader, paseoH
 }
 
 /**
- * Writes the profiles first, so the role models file marks a `profile:` entry for them as available.
+ * Writes the profiles first, so the host read for the role models file sees what that write left. A
+ * `profile:` entry for a written profile is marked available, and for a removed one `profile missing`.
  * Saved settings that cannot be read write the profiles with the default `childMode`, the narrower
  * one, and no role models file. Callers run one call at a time: `config.patch` replaces the whole
  * profile list.
