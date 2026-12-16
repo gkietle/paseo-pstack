@@ -8,6 +8,7 @@ import { loadRoleModels, resolveRolePlans, type RolePlan, type Target } from "./
 import { loadCoordinatorLabels, pstackSettings, type PstackSettings } from "./shared/settings.ts";
 import { runSkill, type RunSkillInput, type RunSkillResult } from "./shared/run-skill.ts";
 import { readHost, type HostReader } from "./server/availability.ts";
+import { CODEX, isCodex, withPaseoGrants, type ProviderConfigs } from "./server/codex-tool-policy.ts";
 import { decideLine, lineText } from "./server/principle-line.ts";
 import { findPortRoot, paseoHomeFromEnv, type PortRoot } from "./server/port-root.ts";
 import { renderRoleModelsFile, writeRoleModelsFile } from "./server/role-models-file.ts";
@@ -17,9 +18,19 @@ export type { SkillSender };
 
 const LOG_PREFIX = "[paseo-pstack]";
 
+/** The call the create hook makes. Paseo's `config.get()` returns the host's custom providers in `providers`. */
+export type ConfigReader = { config: { get(): Promise<{ config: { providers?: ProviderConfigs | undefined } }> } };
+
 /** The registrations this plugin uses. Paseo's full server context satisfies it. */
 export interface PstackServer {
   registerSettings(definition: typeof pstackSettings): Pick<PluginSettings<typeof pstackSettings.schema>, "read">;
+  addHook(
+    name: "agent.create.before",
+    handler: (
+      payload: PluginHookPayload<"agent.create.before">,
+      context: { paseo: ConfigReader },
+    ) => Promise<PluginHookResult<"agent.create.before">>,
+  ): () => void;
   addHook(
     name: "agent.open.before",
     handler: (
@@ -64,7 +75,7 @@ async function coordinatorLine({
   const profiles = host.kind === "read" ? host.host.profiles : [];
   const roleModelsFile = await writeRoleModelsFile({
     paseoHome: paseoHomeFromEnv(process.env),
-    text: renderRoleModelsFile({ plans: resolveRolePlans(roles, profiles), host, warnings }),
+    text: renderRoleModelsFile({ plans: resolveRolePlans(roles, profiles), host, warnings, childMode }),
   });
   console.info(
     `${LOG_PREFIX} agent ${agentId}: role models file written in ${Math.round(performance.now() - started)} ms, host read ${Math.round(read)} ms`,
@@ -143,6 +154,22 @@ function contribute(server: PstackServer) {
       return undefined;
     }
   }));
+
+  // Codex asks a person before each call to an MCP tool unless its config approves the tool, and a
+  // child gets no grant from its parent, so every Codex agent gets the grants when it is created.
+  server.addHook("agent.create.before", async ({ request }, { paseo }) => {
+    try {
+      const { provider } = request.config;
+      const providers = provider === CODEX ? {} : ((await paseo.config.get()).config.providers ?? {});
+      // A caller that refuses every unmatched request chose the agent's whole allowlist, so it stays.
+      if (!isCodex(provider, providers) || request.config.toolPolicy?.unmatched === "deny") return undefined;
+      return { ...request, config: { ...request.config, toolPolicy: withPaseoGrants(request.config.toolPolicy) } };
+    } catch {
+      // A throw would fail the agent's creation. Paseo's error text can list every provider ID on the host, so the log gets fixed words.
+      console.error(`${LOG_PREFIX} a new agent got no Paseo tool grants: the create hook failed`);
+      return undefined;
+    }
+  });
 
   server.handle(runSkill, (input, { paseo }) =>
     runSkillCommand({ input, paseo, paseoHome: paseoHomeFromEnv(process.env) }),
