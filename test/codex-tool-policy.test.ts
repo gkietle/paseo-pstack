@@ -88,11 +88,17 @@ describe("the agent.create.before hook", () => {
     for (const tool of catalogTools) assert.ok(tools.includes(tool), `no grant for ${tool}`);
   });
 
-  it("leaves a Codex agent unchanged when its caller refuses every request the policy does not grant", async () => {
-    // Paseo's hub runs set this: the caller names every tool that the unattended agent may use.
-    const input = request("codex", { preapproved: [{ kind: "mcp", server: "paseo", tool: "list_agents" }], unmatched: "deny" });
-    assert.deepEqual(await create(input), input);
-  });
+  // Paseo's hub runs set `unmatched: "deny"`: the caller names every tool that the unattended agent
+  // may use, and a Claude agent under that policy is refused every other tool too.
+  for (const [name, preapproved] of [
+    ["refuses every tool", []],
+    ["allows one Paseo tool and refuses the rest", [{ kind: "mcp", server: "paseo", tool: "list_agents" }]],
+  ] as const) {
+    it(`leaves a Codex agent unchanged when its caller's policy ${name}`, async () => {
+      const input = request("codex", { preapproved: [...preapproved], unmatched: "deny" });
+      assert.deepEqual(await create(input), input);
+    });
+  }
 
   it("changes nothing when it runs again on its own result, as when Paseo registers a stored agent", async () => {
     const once = await create(request("codex"));
