@@ -52,7 +52,7 @@ export function installPaths({ home, paseoHome }: { home: string; paseoHome: str
   return { ...targetPaths(home), backups: path.join(paseoHome, "plugin-data", PLUGIN_ID, "backups") };
 }
 
-const errorCode = (error: unknown): unknown => (error instanceof Error && "code" in error ? error.code : undefined);
+export const errorCode = (error: unknown): unknown => (error instanceof Error && "code" in error ? error.code : undefined);
 
 export async function lstatOrNull(file: string): Promise<Stats | null> {
   try {
