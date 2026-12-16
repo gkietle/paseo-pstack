@@ -235,6 +235,15 @@ async function supportWarning(paths: InstallPaths, token: InstallToken): Promise
   return `You deleted ${folder}, so Install leaves it deleted. The other pstack skills link into it, for example to pstack/docs/harness/paseo.md, so those links are broken. ${restore}`;
 }
 
+/** `recheck` on what is at skill `name`'s path now and on `.skill-lock.json`. */
+async function recheckPath(name: SkillName, token: InstallToken | null, paths: InstallPaths): Promise<Outcome | null> {
+  // A .skill-lock.json that does not read here, for example halfway through a write by the skills CLI,
+  // counts as listing the name. That clash heals: the next run finds the plugin's token and owns the
+  // folder again, or adds the skill that it did not add.
+  const locked = await readSkillLock(paths.skillLock).then((names) => names.has(name), () => true);
+  return recheck(token, { target: await holder(path.join(paths.target, name), token ?? undefined), locked });
+}
+
 /** Copies every skill that the run adds or updates into staging, before any skill moves. */
 async function stage(moves: [SkillName, Moving][], build: Build, paths: InstallPaths, io: InstallIo): Promise<void> {
   for (const [name, move] of moves) {
@@ -269,27 +278,24 @@ async function stage(moves: [SkillName, Moving][], build: Build, paths: InstallP
  */
 async function swap(name: SkillName, move: Moving, paths: InstallPaths, io: InstallIo): Promise<Outcome | null> {
   const { target, fresh, old } = staged(paths, name);
-  // A .skill-lock.json that does not read here, for example halfway through a write by the skills CLI,
-  // counts as listing the name. That clash heals: the next run finds the plugin's token and owns the
-  // folder again, or adds the skill that it did not add.
-  const locked = await readSkillLock(paths.skillLock).then((names) => names.has(name), () => true);
-  const changed = recheck(move, { target: await holder(target, move.from?.token), locked });
+  const token = move.from?.token ?? null;
+  const changed = await recheckPath(name, token, paths);
   if (changed !== null) return changed;
   if (move.from !== null) {
     try {
       await io.rename(target, old);
     } catch (error) {
-      if (errorCode(error) === "ENOENT") return recheck(move, { target: "absent", locked: false });
+      if (errorCode(error) === "ENOENT") return recheck(token, { target: "absent", locked: false });
       throw diskError(`Install could not move ${target} aside, so that skill is as it was.`, error);
     }
     if ((await holder(old, move.from.token)) !== "owned") {
       if (!(await renameIntoEmpty(old, target, io))) throw movedAsideError(old, target);
-      return recheck(move, { target: "other", locked: false });
+      return recheck(token, { target: "other", locked: false });
     }
   }
   if (move.to === null) return null;
   try {
-    return (await renameIntoEmpty(fresh, target, io)) ? null : recheck(move, { target: "other", locked: false });
+    return (await renameIntoEmpty(fresh, target, io)) ? null : recheck(token, { target: "other", locked: false });
   } catch (error) {
     if (move.from === null) throw diskError(`Install could not move the build's ${name} into ${target}, so that skill is still not installed.`, error);
     const back = await renameIntoEmpty(old, target, io).catch(() => false);
@@ -413,21 +419,29 @@ async function run(build: Build, paths: InstallPaths, io: InstallIo): Promise<In
     await stage(moves, build, paths, io);
     // Every move is in the state before its first rename, so `settle` can tell from the disk how far a stopped run got.
     await writeState(paths.state, { ...state, skills: new Map<SkillName, Ownership>([...recovery.settled, ...moves]) }, io);
-    // The support skill moves first, because every other skill links into it. When another program
-    // takes its path during the run, no other skill moves: the run settles the state, discards what it
-    // staged, keeps the backup and stops.
+    // Every other skill links into the support skill, so it must be the plugin's before any other
+    // skill moves. With a move, it moves first and `swap` checks it. Without one, the run checks it
+    // here. When another program took its path, no other skill moves: the run settles the state,
+    // writes the manifest, discards what it staged, keeps the backup and stops.
+    const stop = async (): Promise<never> => {
+      await writeState(paths.state, { ...state, skills: withOutcomes(recovery.settled, outcomes) }, io);
+      await record();
+      await clearStaging(paths, io);
+      throw new Error(
+        `Another program changed ${support} while Install ran, so it is not the folder that paseo-pstack installed. Every pstack skill links into that folder, so Install moved no other skill. Check that folder, then run Install again.`,
+      );
+    };
+    const kept = next.get(SUPPORT_SKILL);
+    if (!moving.has(SUPPORT_SKILL) && kept?.status === "installed") {
+      const outcome = await recheckPath(SUPPORT_SKILL, kept.token, paths);
+      if (outcome !== null) outcomes.set(SUPPORT_SKILL, outcome);
+      if (outcome?.action === "clash") await stop();
+    }
     for (const [name, move] of [...moves.filter(([name]) => name === SUPPORT_SKILL), ...moves.filter(([name]) => name !== SUPPORT_SKILL)]) {
       const outcome = await swap(name, move, paths, io);
       ran.add(name);
       if (outcome !== null) outcomes.set(name, outcome);
-      if (name === SUPPORT_SKILL && outcome?.action === "clash") {
-        await writeState(paths.state, { ...state, skills: withOutcomes(recovery.settled, outcomes) }, io);
-        await record();
-        await clearStaging(paths, io);
-        throw new Error(
-          `Another program changed ${support} while Install ran, so it is not the folder that paseo-pstack installed. Every pstack skill links into that folder, so Install moved no other skill. Check that folder, then run Install again.`,
-        );
-      }
+      if (name === SUPPORT_SKILL && outcome?.action === "clash") await stop();
     }
   }
   const owned = withOutcomes(next, outcomes);

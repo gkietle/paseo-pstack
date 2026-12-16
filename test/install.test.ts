@@ -689,6 +689,48 @@ describe("another writer or a disk failure during a run", () => {
     assert.deepEqual(others, { alpha: "updated", beta: "unchanged", gamma: "added", "poteto-mode": "updated" });
   });
 
+  for (const { label, change, pstack } of [
+    {
+      label: "replaced by another folder",
+      change: () => {
+        rmSync(folder("pstack"), { recursive: true });
+        writeFiles(folder("pstack"), { "SKILL.md": "not ours\n" });
+      },
+      pstack: () => ({ "SKILL.md": "not ours\n" }),
+    },
+    {
+      label: "listed in .skill-lock.json",
+      change: () => writeFileSync(box.skillLock, JSON.stringify({ skills: { pstack: {} } })),
+      pstack: () => null,
+    },
+  ]) {
+    it(`moves no skill when pstack, which the build keeps as it is, is ${label} while the backup finishes`, async () => {
+      ship(box, COMMIT.a, V1);
+      done(await install(box));
+      const before = skillFiles();
+      ship(box, COMMIT.b, build({ pstack: "1", "poteto-mode": "2", alpha: "2", beta: "1", gamma: "1" }));
+      const expected = pstack();
+      if (expected !== null) writeFiles(path.join(box.root, "expected-pstack"), expected);
+
+      const result = await install(box, onRename(finishesBackup, async (rename) => (change(), await rename())));
+
+      assert.ok(result.kind === "error" && result.message.includes(folder("pstack")), JSON.stringify(result));
+      if (expected === null) assert.deepEqual(skillFiles(), before);
+      else assert.deepEqual(tree(folder("pstack")), tree(path.join(box.root, "expected-pstack")));
+      assert.deepEqual(without(skillFiles(), "pstack"), without(before, "pstack"));
+      assert.equal(existsSync(box.staging), false);
+      const backup = path.join(box.backups, readdirSync(box.backups).sort().at(-1) ?? "");
+      const written = manifest(backup);
+      assert.equal(written.skills.find(({ name }) => name === "pstack")?.action, "clash");
+      assert.deepEqual(
+        written.skills.filter(({ action }) => ["added", "updated", "removed"].includes(action)),
+        [],
+        "the manifest says no skill moved",
+      );
+      assert.deepEqual(written.creates, []);
+    });
+  }
+
   const asRoot = process.getuid?.() === 0;
 
   it("reports a folder it cannot read and did not install as a clash, and installs the rest", { skip: asRoot && "root reads every folder" }, async () => {

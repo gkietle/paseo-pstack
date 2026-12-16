@@ -162,14 +162,16 @@ export function plan({
 }
 
 /**
- * The outcome for a planned move that the disk no longer allows, or null when the move still holds.
- * Another writer can change a skill's path between the plan and the move, so the run checks the path
- * again right before each move. The outcome is the one `plan` would give the name from the same facts.
+ * The outcome for a skill path that another writer changed since the plan, or null when the path is
+ * as the plan found it. `token` is the token of the folder the plan expects there, or null when it
+ * expects no folder. The run checks a path again right before it moves the skill, and checks the
+ * support skill before the first move of any run. The outcome is the one `plan` would give the name
+ * from the same facts.
  */
-export function recheck(move: Moving, { target, locked }: { target: Holder; locked: boolean }): Outcome | null {
-  if (move.from === null) return locked || target !== "absent" ? { action: "clash", next: null } : null;
-  if (locked || target === "other") return { action: "clash", next: deleted(move.from.token) };
-  if (target === "absent") return { action: "kept-deleted", next: deleted(move.from.token) };
+export function recheck(token: InstallToken | null, { target, locked }: { target: Holder; locked: boolean }): Outcome | null {
+  if (token === null) return locked || target !== "absent" ? { action: "clash", next: null } : null;
+  if (locked || target === "other") return { action: "clash", next: deleted(token) };
+  if (target === "absent") return { action: "kept-deleted", next: deleted(token) };
   return null;
 }
 
