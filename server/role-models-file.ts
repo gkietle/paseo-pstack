@@ -4,6 +4,7 @@ import { mkdir, open, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { formatEntry, type Family, type RolePlan, type SeatPlan, type Step } from "../shared/role-models.ts";
 import { markTarget, type Mark } from "../shared/marks.ts";
+import type { PstackSettings } from "../shared/settings.ts";
 import type { HostRead } from "./availability.ts";
 import { PLUGIN_ID } from "./port-root.ts";
 import { FOLLOW_UP, MARKER, MARKER_LINE } from "./principle-line.ts";
@@ -83,22 +84,84 @@ const code = (text: string) => `\`${text}\``;
 export const REASON_SENTENCE = `The reason words are ${REASON_WORDS.map(code).join(", ").replace(/, (?=[^,]*$)/, " and ")}.`;
 
 /**
- * What the coordinator copies from a profile, in the words of Paseo's `list_profiles` tool. The
- * Paseo adapter holds the same line.
+ * What the coordinator copies from a profile: the fields that Paseo 0.21.3's `list_profiles` tool
+ * names. `create_agent` takes the model only inside `provider`, and Paseo opens a `<provider>/default`
+ * agent on the provider's default model. The Paseo adapter holds the same line.
  */
 export const PROFILE_LINE =
-  "For `profile:<id>`, read the profile with `list_profiles` and copy into `create_agent` what that tool tells a caller to copy: its provider, model, mode, thinking level, system prompt as `settings.systemPrompt` and options as `settings.features`. A thinking level in the entry takes the place of the profile's.";
+  "For `profile:<id>`, read the profile with `list_profiles` and copy into `create_agent` the fields that tool names. Pass `<provider>/<model>` as `provider`, or `<provider>/default` when the profile has no model. Pass its `modeId`, `thinkingOptionId`, `systemPrompt` and `options` as `settings.modeId`, `settings.thinkingOptionId`, `settings.systemPrompt` and `settings.features`. A thinking level in the entry takes the place of the profile's.";
 
-const HEADER = [
+/** How a child opens, from any provider to any provider. The Paseo adapter holds the same paragraph. */
+export const OPEN_RULE =
+  "Open each child of a pstack role with Paseo's `create_agent` tool, on the first available entry of its seat in the role models file, never with your provider's own subagent tool. The child then runs in Paseo on its entry's provider, whatever your own provider is: a Claude Code agent can open a Codex child, and a Codex agent a Claude Code child.";
+
+/**
+ * The first line of `notes` in each Agent profile that the plugin's settings page writes. The settings
+ * page replaces only a profile with this line, so a profile with the same id and no line is a user's own.
+ */
+export const PROFILE_MARK = "Written by the paseo-pstack plugin from its settings page.";
+
+/**
+ * When a lead may use the plugin's `poteto-agent` and `comment-sicko` profiles, for that agent type or
+ * as a `profile:` entry. The Paseo adapter's row for the two agent types holds the same paragraph.
+ */
+export const AGENT_PROFILES_RULE = [
+  "The plugin's settings page writes the Agent profiles `poteto-agent` and `comment-sicko`.",
+  `Use a profile with either id only when the first line of its \`notes\` in \`list_profiles\` is \`${PROFILE_MARK}\` and the agent file that its \`systemPrompt\` names exists. Read that file to check.`,
+  "In every other case, say in your reply that you did not use the profile.",
+  "A child that a skill opens as `poteto-agent` or `comment-sicko` then starts its brief with `Read ~/.agents/skills/pstack/agents/<name>.md and follow it as your instructions.`",
+  "A `profile:` entry with either id then counts as marked `not available`, whatever its mark says, with the reason word `marked profile missing`.",
+].join(" ");
+
+export type ChildMode = PstackSettings["childMode"];
+
+/** The no-wider pick, which `full-access` falls back to when the harness refuses its pick. */
+const NO_WIDER_PICK =
+  "your own mode when the child runs on your provider. On another provider, it is the first mode that `inspect_provider` lists for the child's provider at the highest `permissionTier` no higher than your own mode's, with the tiers in the order planning, safe, moderate, dangerous.";
+
+/**
+ * The rules for each child's permission mode, by the `childMode` setting. The file holds the
+ * paragraphs of the setting's value, then `CHILD_MODE_SHARED`. The Paseo adapter holds both values.
+ * A `profile:` entry's mode was set by a person, so `no-wider` replaces it only when its tier is
+ * higher than the coordinator's.
+ */
+export const CHILD_MODE_RULES: Readonly<Record<ChildMode, readonly [string, ...string[]]>> = {
+  "no-wider": [
+    `Set each child's \`settings.modeId\` in \`create_agent\` to ${NO_WIDER_PICK}`,
+    "A `profile:` entry keeps the profile's mode, unless `inspect_provider` gives that mode a higher `permissionTier` than your own mode's. Then it gets a mode like any other child.",
+  ],
+  "full-access": [
+    "Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, else to its mode with the id `default`, else to its first mode.",
+    `When your provider refuses that call, open the child in the mode that \`no-wider\` picks, and say so in your reply. That mode is ${NO_WIDER_PICK}`,
+    "A `profile:` entry keeps the profile's mode.",
+  ],
+};
+
+/** The mode rules that hold for both `childMode` values. The Paseo adapter holds the same paragraphs. */
+export const CHILD_MODE_SHARED = [
+  "For a child on another provider, when no mode fits, when a mode of that provider has no `permissionTier`, or when your own mode has none, open the child in that provider's mode with the id `default`, else in its first mode, and say so in your reply.",
+  "Your own mode is `currentModeId` in `get_agent_status` for the agent ID in the environment variable `PASEO_AGENT_ID`. Its tier is in `inspect_provider` for your provider.",
+] as const;
+
+const headerLines = (childMode: ChildMode) => [
   "# pstack role models",
   "",
-  "paseo-pstack writes this file from its `roleModels` setting and from the host's providers and profiles each time an agent opens with the coordinator line. Do not edit it. Change the setting on the plugin's settings screen in the Paseo app, or in its settings file.",
+  "paseo-pstack writes this file from its `roleModels` and `childMode` settings and from the host's providers and profiles. Do not edit it. Change the settings on the plugin's settings page in the Paseo app, and save them.",
   "",
+  "## Opening a child",
+  "",
+  OPEN_RULE,
+  "",
+  AGENT_PROFILES_RULE,
+  "",
+  `The \`childMode\` setting is \`${childMode}\`, so these rules set each child's mode:`,
+  "",
+  ...[...CHILD_MODE_RULES[childMode], ...CHILD_MODE_SHARED].flatMap((rule) => [rule, ""]),
   "## How to read it",
   "",
   "Each role below takes the place of that role's line in `pstack-models.mdc`. A role has one or more seats, and each seat is one child agent. `arena runners` and `interrogate reviewers` run one child per seat. `arena cross-judge pool` has one seat, its judges in the order to try them. Every other role has one seat.",
   "",
-  `A seat lists its entries in the order to try them, numbered from 1. Open the first entry that is available. An entry is \`<provider>/<model> <thinking>\`, \`profile:<id>\` with an optional thinking level, or \`inherit-parent\`. For \`<provider>/<model> <thinking>\`, pass \`<provider>/<model>\` as the \`provider\` of \`create_agent\` and the thinking level as \`settings.thinkingOptionId\`. ${PROFILE_LINE} \`inherit-parent\` means your own provider and model, and it has your model's family when you know your model.`,
+  `A seat lists its entries in the order to try them, numbered from 1. Open the first entry that is available. An entry is \`<provider>/<model> <thinking>\`, \`profile:<id>\` with an optional thinking level, or \`inherit-parent\`. For \`<provider>/<model> <thinking>\`, pass \`<provider>/<model>\` as the \`provider\` of \`create_agent\` and the thinking level as \`settings.thinkingOptionId\`. ${PROFILE_LINE} \`inherit-parent\` means your own provider and model, the \`provider\` and \`model\` that \`get_agent_status\` gives for the agent ID in \`PASEO_AGENT_ID\`. It has your model's family when you know your model.`,
   "",
   "After each entry come its model family and vendor, where it comes from, and its mark. `from setting` is the user's list for the role. `from pstack` is pstack's default. `from default list` is the user's default list, which every role tries after its own entries. The mark `available` means the host offered the entry when this file was written. `not available: <reason>` means it did not. `mark unknown: <reason>` means the plugin could not tell, so try the entry.",
   "",
@@ -178,23 +241,25 @@ function seatLines(seat: SeatPlan, n: number, count: number, host: HostRead): st
 }
 
 /**
- * The file: the header with the run-time rules, then each role's seats. `host` gives the marks;
- * when it failed, no entry has a mark and the file says why.
+ * The file: the header with the run-time rules and the rules of `childMode`, then each role's
+ * seats. `host` gives the marks; when it failed, no entry has a mark and the file says why.
  */
 export function renderRoleModelsFile({
   plans,
   host,
   warnings,
+  childMode,
 }: {
   plans: readonly RolePlan[];
   host: HostRead;
   warnings: readonly string[];
+  childMode: ChildMode;
 }): string {
-  const lines = [...HEADER];
+  const lines = headerLines(childMode);
   if (host.kind === "failed") {
     lines.push(
       "",
-      "The plugin could not read the host's providers and profiles at this open, so no entry has a mark. Try each entry in order, and apply the rules above.",
+      "The plugin could not read the host's providers and profiles when it wrote this file, so no entry has a mark. Try each entry in order, and apply the rules above.",
     );
   }
   lines.push("", "## Roles");

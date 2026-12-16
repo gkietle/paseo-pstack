@@ -75,7 +75,7 @@ async function coordinatorLine({
   const profiles = host.kind === "read" ? host.host.profiles : [];
   const roleModelsFile = await writeRoleModelsFile({
     paseoHome: paseoHomeFromEnv(process.env),
-    text: renderRoleModelsFile({ plans: resolveRolePlans(roles, profiles), host, warnings }),
+    text: renderRoleModelsFile({ plans: resolveRolePlans(roles, profiles), host, warnings, childMode }),
   });
   console.info(
     `${LOG_PREFIX} agent ${agentId}: role models file written in ${Math.round(performance.now() - started)} ms, host read ${Math.round(read)} ms`,

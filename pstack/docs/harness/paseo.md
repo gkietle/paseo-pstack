@@ -19,8 +19,8 @@ The Paseo tools below, such as `create_agent`, are the tools that Paseo gives it
 | Cursor | Paseo |
 | --- | --- |
 | `subagent_type: generalPurpose` | `create_agent` with no other instructions than the brief. |
-| `poteto-agent`, `comment-sicko` | `create_agent` whose `initialPrompt` starts with `Read <pstack>/agents/<name>.md and follow it as your instructions.`, then the brief. Map the `model:` line in that file with the Models table. |
-| `readonly: true` | Add "Do not edit files." to the brief, and check `git status` afterward. |
+| `poteto-agent`, `comment-sicko` | The plugin's settings page writes the Agent profiles `poteto-agent` and `comment-sicko`. Use a profile with either id only when the first line of its `notes` in `list_profiles` is `Written by the paseo-pstack plugin from its settings page.` and the agent file that its `systemPrompt` names exists. Read that file to check. In every other case, say in your reply that you did not use the profile. A child that a skill opens as `poteto-agent` or `comment-sicko` then starts its brief with `Read ~/.agents/skills/pstack/agents/<name>.md and follow it as your instructions.` A `profile:` entry with either id then counts as marked `not available`, whatever its mark says, with the reason word `marked profile missing`. With a profile that passes the check, open the role's entry with `create_agent` and pass the profile's `systemPrompt` as `settings.systemPrompt`. A child on the profile's provider takes the profile's mode as a `profile:` entry does. Either way, the model comes from the role's entry. With no entry, map the `model:` line of the agent file with the Models table. |
+| `readonly: true` | Add "Do not edit files." to the brief, and check `git status` afterward. A Codex child also takes `settings.features: { plan_mode: true }`. In plan mode Codex refuses `create_agent`, so never set it for a child that opens children of its own. |
 | `readonly: false` | Omit. |
 | `environment: "cloud"` | `create_workspace` with worktree isolation, then `create_agent` with that workspace's `workspaceId`. Name the branch or commit the agent checks out. |
 | `environment: "local"` | Omit. The child works in your workspace. |
@@ -28,6 +28,34 @@ The Paseo tools below, such as `create_agent`, are the tools that Paseo gives it
 | `run_in_background: true` | Omit. `create_agent` returns without waiting. Its `background: true` hides the agent from the user's tabs, so leave it out unless the user asks. |
 | `resume` | `send_agent_prompt` to the same `agentId`. |
 | `file_attachments` | List the paths in the brief. |
+
+### Opening a child
+
+The role models file's header gives these rules too, with the rules of its `childMode` value only.
+
+Open each child of a pstack role with Paseo's `create_agent` tool, on the first available entry of its seat in the role models file, never with your provider's own subagent tool. The child then runs in Paseo on its entry's provider, whatever your own provider is: a Claude Code agent can open a Codex child, and a Codex agent a Claude Code child.
+
+The `childMode` setting of the paseo-pstack plugin sets each child's mode, and the role models file names its value. With no file, the value is `no-wider`.
+
+With `no-wider`:
+
+Set each child's `settings.modeId` in `create_agent` to your own mode when the child runs on your provider. On another provider, it is the first mode that `inspect_provider` lists for the child's provider at the highest `permissionTier` no higher than your own mode's, with the tiers in the order planning, safe, moderate, dangerous.
+
+A `profile:` entry keeps the profile's mode, unless `inspect_provider` gives that mode a higher `permissionTier` than your own mode's. Then it gets a mode like any other child.
+
+With `full-access`:
+
+Set each child's `settings.modeId` in `create_agent` to the mode that `inspect_provider` marks `isUnattended` for the child's provider, else to its mode with the id `default`, else to its first mode.
+
+When your provider refuses that call, open the child in the mode that `no-wider` picks, and say so in your reply. That mode is your own mode when the child runs on your provider. On another provider, it is the first mode that `inspect_provider` lists for the child's provider at the highest `permissionTier` no higher than your own mode's, with the tiers in the order planning, safe, moderate, dangerous.
+
+A `profile:` entry keeps the profile's mode.
+
+With either value:
+
+For a child on another provider, when no mode fits, when a mode of that provider has no `permissionTier`, or when your own mode has none, open the child in that provider's mode with the id `default`, else in its first mode, and say so in your reply.
+
+Your own mode is `currentModeId` in `get_agent_status` for the agent ID in the environment variable `PASEO_AGENT_ID`. Its tier is in `inspect_provider` for your provider.
 
 ## Models
 
@@ -38,8 +66,8 @@ The Paseo tools below, such as `create_agent`, are the tools that Paseo gives it
 | `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | Provider `claude` with the model of that family and version from `list_models`, and the effort as the thinking option. Drop `-fast`. |
 | A `gpt-*` slug | Provider `codex` with the matching model from `list_models`. |
 | A `grok-*`, `gemini-*` or other slug, such as `gemini-4-neon-xhigh` | The provider that `list_providers` names for that vendor, if the host has one. Otherwise use your own provider and model, and say so. |
-| `auto` or `inherit-parent` | Your own provider and model. |
-| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | The role models file that your coordinator line names, `<paseo home>/plugin-data/paseo-pstack/role-models.md`. Its section for a role takes the place of that role's line in the rule. A role has one or more seats, one child each. A seat numbers its entries in the order to try them, and gives each entry its family and vendor, its source, and a mark from the host. An entry is `<provider>/<model> <thinking>`, `profile:<id>` or `inherit-parent`. Pass `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`. For `profile:<id>`, read the profile with `list_profiles` and copy into `create_agent` what that tool tells a caller to copy: its provider, model, mode, thinking level, system prompt as `settings.systemPrompt` and options as `settings.features`. A thinking level in the entry takes the place of the profile's. Open each seat's first available entry, and fall back as Fallbacks below says. With no coordinator line, use the skill's default slug for each role, mapped with the rows above, unless the user names a model. The user changes the role models with the `roleModels` setting of the paseo-pstack plugin. |
+| `auto` or `inherit-parent` | Your own provider and model, the `provider` and `model` that `get_agent_status` gives for the agent ID in `PASEO_AGENT_ID`. |
+| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | The role models file, `<paseo home>/plugin-data/paseo-pstack/role-models.md`, where `<paseo home>` is `$PASEO_HOME`, else `~/.paseo`. Saving the paseo-pstack plugin's settings page writes it. Its section for a role takes the place of that role's line in the rule. A role has one or more seats, one child each. A seat numbers its entries in the order to try them, and gives each entry its family and vendor, its source, and a mark from the host. An entry is `<provider>/<model> <thinking>`, `profile:<id>` or `inherit-parent`. Pass `<provider>/<model>` as `create_agent`'s `provider` and the thinking level as `settings.thinkingOptionId`. For `profile:<id>`, read the profile with `list_profiles` and copy into `create_agent` the fields that tool names. Pass `<provider>/<model>` as `provider`, or `<provider>/default` when the profile has no model. Pass its `modeId`, `thinkingOptionId`, `systemPrompt` and `options` as `settings.modeId`, `settings.thinkingOptionId`, `settings.systemPrompt` and `settings.features`. A thinking level in the entry takes the place of the profile's. Open each seat's first available entry, and fall back as Fallbacks below says. When the file is missing, use the skill's default slug for each role, mapped with the rows above, unless the user names a model. |
 | A role value `<model> <effort>`, such as `opus high` | That model from `list_models` with that thinking option. |
 
 ### Fallbacks
@@ -103,7 +131,7 @@ A child opened from anything other than a role in the role models file, such as 
 
 ## setup-pstack
 
-Paseo has no file that it loads into every session for model choices, so the rule that `setup-pstack` writes has no reader. Run its detect, budget and confirm steps to show the user the choices. Skip the write step with the line from Cursor-only features.
+The paseo-pstack plugin's settings page takes the place of the rule that `setup-pstack` writes. Run its detect, budget and confirm steps to show the user the choices. Skip its write step, step 5, and its step 6. Then tell the user to set the roles to those choices on the plugin's settings page in the Paseo app, and to save. Saving writes the role models file.
 
 ## Paths
 
