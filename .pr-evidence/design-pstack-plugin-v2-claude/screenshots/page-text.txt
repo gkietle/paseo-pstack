@@ -1,0 +1,46 @@
+# The text of each section that a PNG shows, read from the page when it was taken.
+
+## 1-before-install.png: pstack skills
+pstack skills
+Newest upstream commit
+aa9d1df, 2026-12-03 20:00, "feat(pstack): add /no-prose skill, eval playbook controls, and /reframe recipe (#1422)"
+Reviewed commit
+aa9d1df, the commit this version of paseo-pstack was tested at.
+Installed commit
+Not installed. The skills go to /tmp/pstack-v2-settings.iDpWUE/home/.agents/skills.
+Check upstream and the installed commit again
+Refresh
+Fetches pstack at aa9d1df, the newest upstream commit, builds it, and installs the skills.
+Install
+
+## 2-after-install.png: pstack skills
+pstack skills
+Newest upstream commit
+aa9d1df, 2026-12-03 20:00, "feat(pstack): add /no-prose skill, eval playbook controls, and /reframe recipe (#1422)"
+Reviewed commit
+aa9d1df, the commit this version of paseo-pstack was tested at.
+Installed commit
+aa9d1df, installed 2026-12-17 04:07, in /tmp/pstack-v2-settings.iDpWUE/home/.agents/skills
+Check upstream and the installed commit again
+Refresh
+The installed skills are at aa9d1df, the newest upstream commit. Reinstalling builds it again and replaces the pstack skills this plugin installed.
+Reinstall
+Installed
+architect, arena, automate-me, benchmark-checklist, blast-radius, bro, correct, create-formal-verification-skill, create-verification-skill, figure-it-out, how, in-your-own-words, interrogate, ketchup, ketchup-video, maintain-formal-verification-skill, maintain-verification-skill, make-bot-ui, no-comments, no-prose, poteto-help, poteto-mode, principle-attack-the-premise, principle-boundary-discipline, principle-build-the-lever, principle-encode-lessons-in-structure, principle-exhaust-the-design-space, principle-experience-first, principle-explain-the-number, principle-fix-root-causes, principle-foundational-thinking, principle-guard-the-context-window, principle-laziness-protocol, principle-make-operations-idempotent, principle-migrate-callers-then-delete-legacy-apis, principle-minimize-reader-load, principle-model-the-domain, principle-never-block-on-the-human, principle-outcome-oriented-execution, principle-prove-it-works, principle-redesign-from-first-principles, principle-separate-before-serializing-shared-state, principle-sequence-verifiable-units, principle-subtract-before-you-add, principle-test-behavior-not-implementation, principle-type-system-discipline, pstack, recall, reflect, reframe, setup-pstack, sharpen, show-me-your-work, statechart, swarm, tdd, teach, technical-writing, typescript-best-practices, unslop, why
+Backup
+The files this install replaced are in /tmp/pstack-v2-settings.iDpWUE/paseo/plugin-data/paseo-pstack/backups/2026-12-17T04-07-00.441Z
+
+## 3-child-agents.png: Child agents
+Child agents
+Child agent mode
+The permission mode that the role models file asks for each child agent. No wider than the coordinator picks the coordinator's own mode for a child on its provider, else the highest mode whose permission tier is no higher than the coordinator's own, or the provider's default mode when none fits. Full access picks the mode that runs without permission prompts, where the child's provider has one. This setting also sets the mode of the poteto-agent profile. Full access gives that profile the mode that runs without permission prompts. No wider gives it a mode that edits files without asking and asks before other tools.
+Full access
+
+## 4-written-by-this-page.png: Written by this page
+Written by this page
+Role models file
+Written to /tmp/pstack-v2-settings.iDpWUE/paseo/plugin-data/paseo-pstack/role-models.md
+Agent profile poteto-agent
+claude/claude-opus-5-5, thinking xhigh, mode bypassPermissions. Written at the last save.
+Agent profile comment-sicko
+claude/claude-opus-5-5, thinking high, mode plan. Already up to date at the last save.

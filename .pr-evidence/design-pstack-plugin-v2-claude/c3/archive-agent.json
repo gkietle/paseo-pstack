@@ -1,0 +1,11 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"success\":true}"
+    }
+  ],
+  "structuredContent": {
+    "success": true
+  }
+}
