@@ -1,0 +1,34 @@
+93a94,98
+> d 755 - skills/no-prose
+> f 664 ae916a7976421c153bce1b16155a791e73b290dd06cf4a553de7b11fc6be4265 skills/no-prose/.paseo-pstack-install
+> f 644 681887e87c0dee8bb113be3a9aea232747c95d644d620491dd7c2c3862afd153 skills/no-prose/SKILL.md
+> d 755 - skills/no-prose/agents
+> f 644 a1499d95abd8447558c535fe5554adcc3c9b988a0a39264a6283d430effe1e94 skills/no-prose/agents/openai.yaml
+96c101
+< f 644 ddd7434577eace8f585318349b11a8979e8eef748bf32f5b914ddd4fcac2e66a skills/poteto-help/SKILL.md
+---
+> f 644 9ea01849d10e4d46120c74f3162df5089844f769beb4432bc826a338fb78571e skills/poteto-help/SKILL.md
+101c106
+< f 644 84ae2100b6e4c4ba632b8134b0b3d23c13a513a70cb7ef4cddb252bd8302292b skills/poteto-help/references/recipes.md
+---
+> f 644 00460290c46fd149a1a7d571fc39dd1fdd540cf8e39094eb2ad7e4d61e159b2d skills/poteto-help/references/recipes.md
+114c119
+< f 644 37a104cc6f10de0634a64ff2e4687ecb6bb7d8d087925532fb8a69426c293091 skills/poteto-mode/playbooks/eval.md
+---
+> f 644 dd3ec8e07110635eabfe37d5dbf7a7c075421e3e19465045b5bc8de47ddcbacc skills/poteto-mode/playbooks/eval.md
+275c280
+< f 644 fc8ad99919c80dc42c5e1fc5e6ec82bf9d4d3a1ab7bbb4b22a18f1cd744f6ee5 skills/pstack/README.md
+---
+> f 644 05eb0b3420469edc05e6374b5f4fd716e47df64fbd7d5e6a0f9cd1564a8d121d skills/pstack/README.md
+291c296
+< f 644 8b9f521e80bf3023c9f3ec79c13c0f6836b6d44836d8fe47423e39ecae187569 skills/pstack/docs/guide/07-overnight.md
+---
+> f 644 1a468a6cefffdd9e34146c1d4c149bc9b67b3c93460a26ca948f0f2ab7a5a0ff skills/pstack/docs/guide/07-overnight.md
+293c298
+< f 644 cff3f9a6166e52e34946cec60962c65d5aa858a0ed5238b2de8ba0f67635f449 skills/pstack/docs/guide/09-make-it-yours.md
+---
+> f 644 1bff60fefa89ccde21bdd84f82a5c214f024cddc960f17ff9a97558c710fa3de skills/pstack/docs/guide/09-make-it-yours.md
+306c311
+< f 644 1eaef8eb2fd586267ad2bba8438b273cd22f227ec288048ab59553d8a99c5c4d skills/pstack/skill-index.md
+---
+> f 644 214e739c4f1f7b39ef79e38215dd9bc22ad0b24cee14b422844b46dcef986f6a skills/pstack/skill-index.md

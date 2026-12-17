@@ -1,0 +1,252 @@
+{
+  "kind": "done",
+  "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "unchanged"
+    },
+    {
+      "name": "arena",
+      "action": "unchanged"
+    },
+    {
+      "name": "automate-me",
+      "action": "unchanged"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "unchanged"
+    },
+    {
+      "name": "blast-radius",
+      "action": "unchanged"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "unchanged"
+    },
+    {
+      "name": "how",
+      "action": "kept-deleted"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "unchanged"
+    },
+    {
+      "name": "interrogate",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-comments",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-prose",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "updated"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "updated"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "pstack",
+      "action": "updated"
+    },
+    {
+      "name": "recall",
+      "action": "unchanged"
+    },
+    {
+      "name": "reflect",
+      "action": "unchanged"
+    },
+    {
+      "name": "reframe",
+      "action": "unchanged"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "unchanged"
+    },
+    {
+      "name": "sharpen",
+      "action": "unchanged"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "unchanged"
+    },
+    {
+      "name": "statechart",
+      "action": "unchanged"
+    },
+    {
+      "name": "swarm",
+      "action": "unchanged"
+    },
+    {
+      "name": "tdd",
+      "action": "unchanged"
+    },
+    {
+      "name": "teach",
+      "action": "unchanged"
+    },
+    {
+      "name": "technical-writing",
+      "action": "unchanged"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "unchanged"
+    },
+    {
+      "name": "unslop",
+      "action": "unchanged"
+    },
+    {
+      "name": "why",
+      "action": "unchanged"
+    }
+  ],
+  "backup": "/tmp/pstack-v2-c5.FMZkp1/paseo/plugin-data/paseo-pstack/backups/2026-12-17T03-55-02.601Z"
+}

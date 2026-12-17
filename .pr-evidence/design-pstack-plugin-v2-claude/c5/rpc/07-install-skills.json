@@ -1,0 +1,4 @@
+{
+  "kind": "error",
+  "message": "paseo-pstack cannot build upstream commit 000000000000: upstream has no commit 0000000000000000000000000000000000000000. The installed skills were not changed."
+}
