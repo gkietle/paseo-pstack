@@ -1,0 +1,31 @@
+# after-c1-codex-poteto
+C1 Codex child sent /poteto-mode, after-state
+source: ~/.codex/sessions/2026/12/16/rollout-2026-12-16T21-34-54-01a27f47-1539-7d23-9f28-dc726c991e62.jsonl
+
+provider: codex  cli 0.178.0
+model: gpt-6.3-astra
+mode: approval_policy=on-request sandbox=workspace-write collaboration_mode=plan
+cwd: /tmp/pstack-v2-acceptance/work/after-c1-driver
+first prompt at: 2026-12-16T14:34:56.449Z
+prompt sender: 40757881-5c3b-4df9-9a53-fe1b758ea3ed (c1 driver)
+Paseo agent id: 1585fcb3-7516-4b54-9276-28245d93bacf (from the driver's send_agent_prompt messageId; created as 'c1 codex-poteto', codex/gpt-6.3-astra, mode auto)
+skill listing: 12 skills; pstack names listed: setup-pstack
+skill root r0 = ~/.codex/skills
+skill root r1 = ~/.codex/skills/.system
+model input counted: developer and user messages, tool outputs and tool definitions
+  old coordinator line         0
+  old skill index line         0
+  poteto-mode SKILL.md body    1
+  how SKILL.md body            0
+  Paseo adapter body           0
+
+## Prompts
+[12] Reply with the word READY and nothing else.
+[20] $poteto-mode hi
+
+## Skill files loaded
+[22] skill injected: ~/.agents/skills/poteto-mode/SKILL.md
+
+## Notices
+[16] turn error: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage…
+[24] turn error: You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage…

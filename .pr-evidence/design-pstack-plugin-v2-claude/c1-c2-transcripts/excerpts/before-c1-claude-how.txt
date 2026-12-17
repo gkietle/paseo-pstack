@@ -1,0 +1,29 @@
+# before-c1-claude-how
+C1 Claude child sent /how, before-state
+source: ~/.claude/projects/-tmp-pstack-v2-acceptance-work-before-c1-driver/7cae720d-e085-4557-a4e2-c13924e508ec.jsonl
+
+provider: claude
+model: claude-sonnet-5-5
+mode: plan
+cwd: /tmp/pstack-v2-acceptance/work/before-c1-driver
+first prompt at: 2026-12-16T13:16:22.557Z
+prompt sender: c5331d23-bdfb-4ee4-93d6-ecd5f37a170a (c1 driver)
+Paseo agent id: b8398d21-a7f7-4eb3-bc68-761c68807363 (from the driver's send_agent_prompt messageId; created as 'c1 claude-how', claude/claude-sonnet-5-5, mode plan)
+skill listing: 8 skills; pstack names listed: none
+model input counted: system and tools of the last request shape, every distinct request blob, every tool result
+  old coordinator line         1
+  old skill index line         1
+  poteto-mode SKILL.md body    1
+  how SKILL.md body            1
+  Paseo adapter body           1
+
+## Prompts
+[5] Reply with the word READY and nothing else.
+[62] /how hi
+
+## Skill files loaded
+[37] Read: /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skills/poteto-mode/SKILL.md
+[69] Read: /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skills/how/SKILL.md
+
+## Last reply
+[80] What should I explain? You asked `/how hi`, and "hi" doesn't name a system, file or behavior I can trace. The working directory is empty (measured with `ls -A`), so there's no local code it could refer to. `/how` isn't available as a command in this session, so it didn't run. I read pstack's `how` skill file instead and can follow it from there. I haven't started a child agent, since it would have nothing to explore. Send me one of these: - **A subject**, such as "how does the pstack role fallb…

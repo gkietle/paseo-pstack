@@ -1,0 +1,22 @@
+# runtime-other-claude
+Claude session in the runtime proof folder
+source: ~/.claude/projects/-tmp-v2-runtime-proof-work/ceb31b85-1c71-4539-87d0-dcebbd025c2a.jsonl
+
+provider: claude
+model: claude-opus-5-5
+mode: plan
+cwd: /tmp/v2-runtime-proof/work
+first prompt at: 2026-12-16T13:21:49.969Z
+skill listing: 8 skills; pstack names listed: none
+model input counted: system and tools of the last request shape, every distinct request blob, every tool result
+  old coordinator line         1
+  old skill index line         1
+  poteto-mode SKILL.md body    0
+  how SKILL.md body            0
+  Paseo adapter body           0
+
+## Prompts
+[4] Reply with the word OK and nothing else.
+
+## Last reply
+[33] OK
