@@ -1,0 +1,31 @@
+# runtime-codex-lead
+Codex lead that opens a Claude child, runtime proof
+source: ~/.codex/sessions/2026/12/16/rollout-2026-12-16T20-19-23-01a27f01-f1bf-7aa3-9ac2-a46b245442e4.jsonl
+
+provider: codex  cli 0.178.0
+model: gpt-6.3-astra
+mode: approval_policy=on-request sandbox=workspace-write collaboration_mode=None
+cwd: /tmp/v2-runtime-proof/work
+first prompt at: 2026-12-16T13:19:25.223Z
+skill listing: 11 skills; pstack names listed: none
+skill root r0 = ~/.codex/skills
+skill root r1 = ~/.codex/skills/.system
+model input counted: developer and user messages, tool outputs and tool definitions
+  old coordinator line         0
+  old skill index line         0
+  poteto-mode SKILL.md body    0
+  how SKILL.md body            0
+  Paseo adapter body           0
+
+## Prompts
+[12] Read ~/.paseo/worktrees/1u89jl2s/pstack-v2-claude/pstack/skills/poteto-mode/worker.md before anything else. Goal: prove that you, a Codex agent that Paseo runs in mode auto, can call Paseo's MCP tools with no person approving each call. Do not edit or create any files. Do these two step…
+
+## Paseo MCP calls
+[28] list_providers {} -> text providers_count=8 {"providers":[{"id":"claude","label":"Claude","description":"Anthropic's multi-tool assistant wi… in 17 ms
+[33] create_agent {"title": "claude-child-ok", "provider": "claude/claude-sonnet-5-5", "settings": {"modeId": "plan", "thinkingOptionId": "low"}, "initialPrompt": "Reply with the word OK and nothing else."} -> {"agentId": "51373136-1890-40f7-af69-6c0d635ec0c0", "type": "claude", "status": "running", "currentModeId": "plan"} in 76 ms
+
+## Notices
+[38] Agent 51373136-1890-40f7-af69-6c0d635ec0c0 (claude-child-ok) finished. Reply: OK
+
+## Last reply
+[44] ## a. `list_providers` | Provider ID | Status | |---|---| | claude | available | | codex | available | | copilot | unavailable | | opencode | unavailable | | pi | unavailable | | omp | unavailable | | antigravity | available | | muse | unavailable | ## b. `create_agent` ```json {"agentId":"51373136-1890-40f7-af69-6c0d635ec0c0","status":"running"} ``` Both MCP calls succeeded without human approval.

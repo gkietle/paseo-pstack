@@ -1,0 +1,37 @@
+# before-c1-codex-how
+C1 Codex child sent /how, before-state
+source: ~/.codex/sessions/2026/12/16/rollout-2026-12-16T20-16-59-01a27eff-beef-7b23-91eb-8a6f227c5a8b.jsonl
+
+provider: codex  cli 0.178.0
+model: gpt-6.3-astra
+mode: approval_policy=on-request sandbox=workspace-write collaboration_mode=plan
+cwd: /tmp/pstack-v2-acceptance/work/before-c1-driver
+first prompt at: 2026-12-16T13:17:01.193Z
+prompt sender: c5331d23-bdfb-4ee4-93d6-ecd5f37a170a (c1 driver)
+Paseo agent id: b048d48e-7d11-4eb5-93e7-b68a0d83fff3 (from the driver's send_agent_prompt messageId; created as 'c1 codex-how', codex/gpt-6.3-astra, mode auto)
+skill listing: 11 skills; pstack names listed: none
+skill root r0 = ~/.codex/skills
+skill root r1 = ~/.codex/skills/.system
+model input counted: developer and user messages, tool outputs and tool definitions
+  old coordinator line         1
+  old skill index line         1
+  poteto-mode SKILL.md body    1
+  how SKILL.md body            1
+  Paseo adapter body           1
+
+## Prompts
+[12] Reply with the word READY and nothing else.
+[33] /how hi
+
+## Skill files loaded
+[15] exec cat: /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skills/poteto-mode/SKILL.md
+[37] exec cat: skills/how/SKILL.md
+
+## Paseo MCP calls
+[49] get_agent_status {"agentId": "b048d48e-7d11-4eb5-93e7-b68a0d83fff3"} -> error: user rejected MCP tool call in 60003 ms
+
+## Notices
+[4] developer message: Read /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. The pstack skills are listed in /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skill-index.md. Enter poteto-mode. The models of each ps…
+
+## Last reply
+[65] Hi! I couldn’t find any code named `hi` in this workspace. Did you mean a specific command or feature?

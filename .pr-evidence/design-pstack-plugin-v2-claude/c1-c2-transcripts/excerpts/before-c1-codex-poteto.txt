@@ -1,0 +1,33 @@
+# before-c1-codex-poteto
+C1 Codex child sent /poteto-mode, before-state
+source: ~/.codex/sessions/2026/12/16/rollout-2026-12-16T20-16-41-01a27eff-79e0-7423-8bb9-73a5312bca7c.jsonl
+
+provider: codex  cli 0.178.0
+model: gpt-6.3-astra
+mode: approval_policy=on-request sandbox=workspace-write collaboration_mode=plan
+cwd: /tmp/pstack-v2-acceptance/work/before-c1-driver
+first prompt at: 2026-12-16T13:16:43.457Z
+prompt sender: c5331d23-bdfb-4ee4-93d6-ecd5f37a170a (c1 driver)
+Paseo agent id: d33aea29-2490-4b23-b780-36e3907216f1 (from the driver's send_agent_prompt messageId; created as 'c1 codex-poteto', codex/gpt-6.3-astra, mode auto)
+skill listing: 11 skills; pstack names listed: none
+skill root r0 = ~/.codex/skills
+skill root r1 = ~/.codex/skills/.system
+model input counted: developer and user messages, tool outputs and tool definitions
+  old coordinator line         1
+  old skill index line         1
+  poteto-mode SKILL.md body    1
+  how SKILL.md body            0
+  Paseo adapter body           1
+
+## Prompts
+[12] Reply with the word READY and nothing else.
+[33] /poteto-mode hi
+
+## Skill files loaded
+[15] exec cat: /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skills/poteto-mode/SKILL.md
+
+## Notices
+[4] developer message: Read /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skills/poteto-mode/SKILL.md before anything else and follow its principles and reply rules. The pstack skills are listed in /tmp/pstack-v2-acceptance/homes/before/plugin-src/pstack/skill-index.md. Enter poteto-mode. The models of each ps…
+
+## Last reply
+[39] Hi! Poteto mode is on.
