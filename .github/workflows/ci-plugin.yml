@@ -22,7 +22,18 @@ jobs:
       - run: npm ci
       - name: Typecheck
         run: npm run typecheck
+      # The tests and the floor typecheck refuse a HOME or PASEO_HOME outside /tmp, and an XDG folder or TMPDIR in the real home.
       - name: Hook tests
-        run: npm test
+        run: |
+          t=$(mktemp -d /tmp/pstack-ci.XXXXXX)
+          mkdir "$t/home" "$t/paseo"
+          unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME TMPDIR
+          export HOME="$t/home" PASEO_HOME="$t/paseo"
+          npm test
       - name: Typecheck against the requirements.paseo floor
-        run: test/sdk-floor.sh
+        run: |
+          t=$(mktemp -d /tmp/pstack-ci.XXXXXX)
+          mkdir "$t/home" "$t/paseo"
+          unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME TMPDIR
+          export HOME="$t/home" PASEO_HOME="$t/paseo"
+          test/sdk-floor.sh
