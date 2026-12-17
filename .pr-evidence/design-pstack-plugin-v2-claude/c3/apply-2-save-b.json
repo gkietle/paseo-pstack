@@ -1,0 +1,43 @@
+[
+  {
+    "write": {
+      "status": "saved",
+      "values": {
+        "roleModels": {
+          "perf-issue": [
+            {
+              "provider": "codex",
+              "model": "gpt-6.3-astra",
+              "thinking": "xhigh"
+            }
+          ]
+        },
+        "childMode": "no-wider"
+      },
+      "revision": "1d42e35e0b5eff7e7848fada446a98f1f57eee857dde001f7711e00643cad269"
+    }
+  },
+  {
+    "apply-settings": {
+      "roleModelsFile": {
+        "kind": "written",
+        "path": "/tmp/pstack-v2-settings.Cxi3Wr/paseo/plugin-data/paseo-pstack/role-models.md",
+        "noMarks": null
+      },
+      "profiles": [
+        {
+          "kind": "not-written",
+          "id": "poteto-agent",
+          "reason": "skills-missing",
+          "message": "It reads the `pstack` and `poteto-mode` skills, which are not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+        },
+        {
+          "kind": "not-written",
+          "id": "comment-sicko",
+          "reason": "skills-missing",
+          "message": "It reads the `pstack` skill, which is not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,17 @@
+--- role-models-1-save-a.md
++++ role-models-2-save-b.md
+@@ -91,12 +91,12 @@
+ ### bug-fix
+ 
+ Seat 1 of 1:
+-1. codex/gpt-6.3-astra high; family gpt, vendor gpt; from setting; available
++1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack; available
+ 
+ ### perf-issue
+ 
+ Seat 1 of 1:
+-1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack; available
++1. codex/gpt-6.3-astra xhigh; family gpt, vendor gpt; from setting; available
+ 
+ ### hillclimb
+ 

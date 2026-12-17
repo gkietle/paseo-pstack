@@ -1,0 +1,40 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "profiles_count=3\n\n{\"profiles\":[{\"id\":\"my-existing-profile\",\"name\":\"My existing profile\",\"provider\":\"claude\",\"model\":\"claude-sonnet-5-5\",\"modeId\":\"default\",\"notes\":\"Seeded by the evidence script before the plugin runs.\"},{\"id\":\"poteto-agent\",\"name\":\"poteto-agent\",\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"modeId\":\"bypassPermissions\",\"thinkingOptionId\":\"xhigh\",\"systemPrompt\":\"Read /tmp/pstack-v2-settings.lDH2Tr/home/.agents/skills/pstack/agents/poteto-agent.md and follow it as your instructions. The poteto-mode skill is /tmp/pstack-v2-settings.lDH2Tr/home/.agents/skills/poteto-mode/SKILL.md.\",\"notes\":\"Written by the paseo-pstack plugin from its settings page.\\nEach save there replaces this profile, unless you delete the line above.\"},{\"id\":\"comment-sicko\",\"name\":\"comment-sicko\",\"provider\":\"claude\",\"model\":\"claude-opus-5-5\",\"modeId\":\"plan\",\"thinkingOptionId\":\"high\",\"systemPrompt\":\"Read /tmp/pstack-v2-settings.lDH2Tr/home/.agents/skills/pstack/agents/comment-sicko.md and follow it as your instructions.\",\"notes\":\"Written by the paseo-pstack plugin from its settings page.\\nEach save there replaces this profile, unless you delete the line above.\"}]}"
+    }
+  ],
+  "structuredContent": {
+    "profiles": [
+      {
+        "id": "my-existing-profile",
+        "name": "My existing profile",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
+        "modeId": "default",
+        "notes": "Seeded by the evidence script before the plugin runs."
+      },
+      {
+        "id": "poteto-agent",
+        "name": "poteto-agent",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "modeId": "bypassPermissions",
+        "thinkingOptionId": "xhigh",
+        "systemPrompt": "Read /tmp/pstack-v2-settings.lDH2Tr/home/.agents/skills/pstack/agents/poteto-agent.md and follow it as your instructions. The poteto-mode skill is /tmp/pstack-v2-settings.lDH2Tr/home/.agents/skills/poteto-mode/SKILL.md.",
+        "notes": "Written by the paseo-pstack plugin from its settings page.\nEach save there replaces this profile, unless you delete the line above."
+      },
+      {
+        "id": "comment-sicko",
+        "name": "comment-sicko",
+        "provider": "claude",
+        "model": "claude-opus-5-5",
+        "modeId": "plan",
+        "thinkingOptionId": "high",
+        "systemPrompt": "Read /tmp/pstack-v2-settings.lDH2Tr/home/.agents/skills/pstack/agents/comment-sicko.md and follow it as your instructions.",
+        "notes": "Written by the paseo-pstack plugin from its settings page.\nEach save there replaces this profile, unless you delete the line above."
+      }
+    ]
+  }
+}

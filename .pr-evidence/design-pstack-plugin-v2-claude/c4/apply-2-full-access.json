@@ -1,0 +1,33 @@
+[
+  {
+    "write": {
+      "status": "saved",
+      "values": {
+        "roleModels": {},
+        "childMode": "full-access"
+      },
+      "revision": "69c2709d21c2d7a09b35851ff5c3409e43e994d31ff91c704bc09fc4bc3a04a3"
+    }
+  },
+  {
+    "apply-settings": {
+      "roleModelsFile": {
+        "kind": "written",
+        "path": "/tmp/pstack-v2-settings.lDH2Tr/paseo/plugin-data/paseo-pstack/role-models.md",
+        "noMarks": null
+      },
+      "profiles": [
+        {
+          "kind": "written",
+          "id": "poteto-agent",
+          "changed": true
+        },
+        {
+          "kind": "written",
+          "id": "comment-sicko",
+          "changed": false
+        }
+      ]
+    }
+  }
+]
