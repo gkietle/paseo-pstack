@@ -1,6 +1,6 @@
 # Criteria 1 and 2: what the 2026-12-16 session files show
 
-Each `[n]` below is the line number of the event in its session file. Each excerpt file in `excerpts/` shows the same `[n]`. [README.md](README.md) gives the rerun command and the scrub rules.
+Each `[n]` below is the line number of the event in its session file. Each excerpt file in `excerpts/` shows the same `[n]`. [README.md](README.md) gives the scrub rules and says why the excerpts cannot be reproduced elsewhere.
 
 ## Verdicts
 
