@@ -1,0 +1,248 @@
+{
+  "kind": "done",
+  "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "added"
+    },
+    {
+      "name": "arena",
+      "action": "added"
+    },
+    {
+      "name": "automate-me",
+      "action": "added"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "added"
+    },
+    {
+      "name": "blast-radius",
+      "action": "added"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "added"
+    },
+    {
+      "name": "how",
+      "action": "added"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "added"
+    },
+    {
+      "name": "interrogate",
+      "action": "added"
+    },
+    {
+      "name": "ketchup",
+      "action": "added"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "added"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "added"
+    },
+    {
+      "name": "no-comments",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "added"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "added"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "added"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "added"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "added"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "added"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "added"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "added"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "added"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "added"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "added"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "added"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "added"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "added"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "added"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "added"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "added"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "added"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "added"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "added"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "added"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "added"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "added"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "added"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "added"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "added"
+    },
+    {
+      "name": "pstack",
+      "action": "added"
+    },
+    {
+      "name": "recall",
+      "action": "added"
+    },
+    {
+      "name": "reflect",
+      "action": "added"
+    },
+    {
+      "name": "reframe",
+      "action": "added"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "added"
+    },
+    {
+      "name": "sharpen",
+      "action": "added"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "added"
+    },
+    {
+      "name": "statechart",
+      "action": "added"
+    },
+    {
+      "name": "swarm",
+      "action": "added"
+    },
+    {
+      "name": "tdd",
+      "action": "added"
+    },
+    {
+      "name": "teach",
+      "action": "added"
+    },
+    {
+      "name": "technical-writing",
+      "action": "added"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "added"
+    },
+    {
+      "name": "unslop",
+      "action": "added"
+    },
+    {
+      "name": "why",
+      "action": "added"
+    }
+  ],
+  "backup": "/tmp/pstack-v2-c5.FMZkp1/paseo/plugin-data/paseo-pstack/backups/2026-12-17T03-54-42.873Z"
+}

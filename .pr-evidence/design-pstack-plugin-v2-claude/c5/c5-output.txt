@@ -1,0 +1,1295 @@
+# Criterion 5 run, 2026-12-17T10:54:31+07:00, at commit 409963b7bf1ac68ff2b8476baa44317170b281f2
+T=/tmp/pstack-v2-c5.FMZkp1, port 6851. The output shows the real home as ~.
+
+## 0. The real home before
+real home: ~
+~/.agents/skills entries: 33
+~/.agents/skills names sha256: 7d33fe0d3867047a6954a2749711cbe4c0fa77437e1d9793e9a462705788301a
+~/.agents/.skill-lock.json sha256: 3150d2258cee70974c47a920d5e07a8ed03de11440087f4ef6f605438e73a763
+~/.local/state entries:
+  d agent-home
+  d agent-setup-snapshots-pre-refresh-20261214
+  d claude
+  d etl-env-backup
+  d grok-link
+  d herdr
+  d lane-i6
+  d notify-permission
+  d paseo-doc-viewer
+  d paseo-leads
+  d paseo-progress
+  d pnpm
+  d pstack-rules-backup-20261215-0008
+  d pstack-templates-backup-20261215-0044
+  d pstack-templates-draft
+  d verify-erp
+  d verify-pr
+  d vitana-etl
+  d vitana-infra
+  d vitana-internal
+  d vitana-offsite
+  d w1-407
+  d warp-terminal
+  d wireplumber
+  f agent-setup-backup-20261214-1847.tgz
+  f agent-setup-backup-20261214-skilllinks.txt
+  f agent-setup-backup-20261214.tgz
+  f agent-setup-manifest.bak-permhook-20261214-200523.sh
+  f btop.log
+  f btop.log.1
+  f claude-settings.bak-permhook-20261214-200523.json
+  f claude.json.bak-astryx-202612141833
+  f el54-brief.md
+  f el54b-brief.md
+  f el55-brief.md
+  f gitconfig-backup-20261214
+  f kickoff-pstack-node-install.md
+  f kickoff-pstack-reinstall.md
+  f kickoff-pstack-verify.md
+  f lesshst
+  f notify-permission.log
+  f paseo-hooks-backup-20261214-1847.tgz
+  f paseo-worktrees-backup-20261214.tgz
+  f perm-hook-brief.md
+  f pstack-verify-antigravity.md
+  f pstack-verify-report.md
+  f rules.md.pre-paseo-cleanup-20261214
+  f zerosub-claude-config-backup-20261214.tgz
+~/.claude/agents entries:
+  f comment-sicko.md
+  f poteto-agent.md
+~/.claude/agents/poteto-agent.md sha256: 42cfec1167e52351fdb4ad31987772f7a27b8927ecbe97e531c77053482006a5
+~/.claude/agents/comment-sicko.md sha256: 1336fa448f0aa47ed48184b843293b00456b31979b13c71b6cb08ca005039c70
+~/.paseo/config.json sha256: bbe9492bfa46f636bf2c8dc09658711e55f353a7ce7ddcc33b4e51dd69ab1f40
+listener on 127.0.0.1:6767: pid=170986 
+
+## 1. Seed the temp HOME
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+f 664 429c03e4bff8d83f4e2de2bb76d2a4f165c89b41ea56e9b15b303c309e47d4de .skill-lock.json
+d 775 - skills
+d 775 - skills/bro
+f 664 87faf8bf33a69d96ed991c8b59ab9579dfdf4c1029ce328d9b600104942c0b03 skills/bro/SKILL.md
+d 775 - skills/correct
+f 664 76547ce8f3bbdd2081c00f37b89dcdb41a3514e0da363f6ac83e16faf9352824 skills/correct/SKILL.md
+d 775 - skills/my-notes
+f 664 4e69aa6c0bf9613a3ae5467e36071435da7ed240d27a2e894090f64b12072983 skills/my-notes/SKILL.md
+d 775 - skills/team-deploy
+f 664 b2fb760a6110e36818f97cf30ab35471288922862ac4886bd2c7c0c64c33c5d5 skills/team-deploy/SKILL.md
+
+## 2. Start the daemon at HEAD on 6851
+port=6851 pid=291503 commit=409963b7bf1ac68ff2b8476baa44317170b281f2 plugin=running src=/tmp/pstack-v2-c5.FMZkp1/plugin-src-c5
+$ rpc.mjs check-upstream 
+exit: 0
+{
+  "latest": {
+    "kind": "found",
+    "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+    "date": "2026-12-03T20:00:21-06:00",
+    "subject": "feat(pstack): add /no-prose skill, eval playbook controls, and /reframe recipe (#1422)"
+  },
+  "reviewed": {
+    "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb"
+  }
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+$ rpc.mjs install-status 
+exit: 0
+{
+  "installed": null,
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+PASS 02 check-upstream: reviewed is the pin aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
+PASS 02 install-status: nothing installed yet
+
+## 3. Install the older commit eb55343ae3a4756eb49fee9367d1e870992414b4
+$ rpc.mjs install-skills {"commit":"eb55343ae3a4756eb49fee9367d1e870992414b4"}
+exit: 0
+{
+  "kind": "done",
+  "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "added"
+    },
+    {
+      "name": "arena",
+      "action": "added"
+    },
+    {
+      "name": "automate-me",
+      "action": "added"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "added"
+    },
+    {
+      "name": "blast-radius",
+      "action": "added"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "added"
+    },
+    {
+      "name": "how",
+      "action": "added"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "added"
+    },
+    {
+      "name": "interrogate",
+      "action": "added"
+    },
+    {
+      "name": "ketchup",
+      "action": "added"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "added"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "added"
+    },
+    {
+      "name": "no-comments",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "added"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "added"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "added"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "added"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "added"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "added"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "added"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "added"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "added"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "added"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "added"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "added"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "added"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "added"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "added"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "added"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "added"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "added"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "added"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "added"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "added"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "added"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "added"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "added"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "added"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "added"
+    },
+    {
+      "name": "pstack",
+      "action": "added"
+    },
+    {
+      "name": "recall",
+      "action": "added"
+    },
+    {
+      "name": "reflect",
+      "action": "added"
+    },
+    {
+      "name": "reframe",
+      "action": "added"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "added"
+    },
+    {
+      "name": "sharpen",
+      "action": "added"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "added"
+    },
+    {
+      "name": "statechart",
+      "action": "added"
+    },
+    {
+      "name": "swarm",
+      "action": "added"
+    },
+    {
+      "name": "tdd",
+      "action": "added"
+    },
+    {
+      "name": "teach",
+      "action": "added"
+    },
+    {
+      "name": "technical-writing",
+      "action": "added"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "added"
+    },
+    {
+      "name": "unslop",
+      "action": "added"
+    },
+    {
+      "name": "why",
+      "action": "added"
+    }
+  ],
+  "backup": "/tmp/pstack-v2-c5.FMZkp1/paseo/plugin-data/paseo-pstack/backups/2026-12-17T03-54-42.873Z"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+$ rpc.mjs install-status 
+exit: 0
+{
+  "installed": {
+    "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+    "installedAt": "2026-12-17T03:54:43.032Z"
+  },
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+added: 58, clash: bro correct
+PASS 03 install-skills: done at eb55343ae3a4756eb49fee9367d1e870992414b4
+PASS 03 every pstack skill is added except bro and correct
+PASS 03 bro and correct are clash
+PASS 03 my-notes and team-deploy are not in the result
+PASS 03 each added folder has a .paseo-pstack-install marker
+PASS 03 bro and correct have no marker
+PASS 03 my-notes, team-deploy, bro, correct and .skill-lock.json are byte-identical to step 1
+PASS 03 install-status: installed commit is eb55343ae3a4756eb49fee9367d1e870992414b4
+PASS 03 no staging folder left in .agents
+PASS 03 the first install's backup copies nothing and lists each added folder in creates
+backups after step 3: 1
+
+## 4. Delete the installed skill how
+PASS 04 how was added in step 3
+PASS 04 how is in the reviewed commit too (pstack/skills/how in the port at HEAD)
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+backups after step 4: 1
+
+## 5. Re-sync: install eb55343ae3a4756eb49fee9367d1e870992414b4 again
+$ rpc.mjs install-skills {"commit":"eb55343ae3a4756eb49fee9367d1e870992414b4"}
+exit: 0
+{
+  "kind": "done",
+  "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "unchanged"
+    },
+    {
+      "name": "arena",
+      "action": "unchanged"
+    },
+    {
+      "name": "automate-me",
+      "action": "unchanged"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "unchanged"
+    },
+    {
+      "name": "blast-radius",
+      "action": "unchanged"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "unchanged"
+    },
+    {
+      "name": "how",
+      "action": "kept-deleted"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "unchanged"
+    },
+    {
+      "name": "interrogate",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-comments",
+      "action": "unchanged"
+    },
+    {
+      "name": "poteto-help",
+      "action": "unchanged"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "pstack",
+      "action": "unchanged"
+    },
+    {
+      "name": "recall",
+      "action": "unchanged"
+    },
+    {
+      "name": "reflect",
+      "action": "unchanged"
+    },
+    {
+      "name": "reframe",
+      "action": "unchanged"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "unchanged"
+    },
+    {
+      "name": "sharpen",
+      "action": "unchanged"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "unchanged"
+    },
+    {
+      "name": "statechart",
+      "action": "unchanged"
+    },
+    {
+      "name": "swarm",
+      "action": "unchanged"
+    },
+    {
+      "name": "tdd",
+      "action": "unchanged"
+    },
+    {
+      "name": "teach",
+      "action": "unchanged"
+    },
+    {
+      "name": "technical-writing",
+      "action": "unchanged"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "unchanged"
+    },
+    {
+      "name": "unslop",
+      "action": "unchanged"
+    },
+    {
+      "name": "why",
+      "action": "unchanged"
+    }
+  ],
+  "backup": null
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+$ rpc.mjs install-status 
+exit: 0
+{
+  "installed": {
+    "commit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+    "installedAt": "2026-12-17T03:54:53.388Z"
+  },
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+--- diff-04-05-agents.txt
+--- diff-04-05-state.txt
+2c2
+< f 664 d3b92263e2567d7e746b4669894ef2f269eaeab60297e0501cfd86ac4814480a state.json
+---
+> f 664 82d7812de9288676da6f1f836320b54f13f3695a5ee4694169b6aaacbcde8a4c state.json
+--- the state.json entry for how after step 5
+{"status":"deleted","token":"f52141bb-4aae-4eca-b88b-d4e28b99205d"}
+PASS 05 install-skills: done at eb55343ae3a4756eb49fee9367d1e870992414b4
+PASS 05 how is kept-deleted
+PASS 05 how is still absent
+PASS 05 bro and correct are clash
+PASS 05 every other skill is unchanged
+PASS 05 the .agents treesum is identical to step 4 (diff-04-05-agents.txt empty)
+PASS 05 the state folder changed only in state.json
+PASS 05 state.json records how as deleted
+PASS 05 no backup was made (backup is null)
+PASS 05 no backup folder was added
+PASS 05 no staging folder left in .agents
+
+## 6. Update: install the reviewed commit aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
+$ rpc.mjs install-skills {"commit":"aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb"}
+exit: 0
+{
+  "kind": "done",
+  "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "unchanged"
+    },
+    {
+      "name": "arena",
+      "action": "unchanged"
+    },
+    {
+      "name": "automate-me",
+      "action": "unchanged"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "unchanged"
+    },
+    {
+      "name": "blast-radius",
+      "action": "unchanged"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "unchanged"
+    },
+    {
+      "name": "how",
+      "action": "kept-deleted"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "unchanged"
+    },
+    {
+      "name": "interrogate",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-comments",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-prose",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "updated"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "updated"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "pstack",
+      "action": "updated"
+    },
+    {
+      "name": "recall",
+      "action": "unchanged"
+    },
+    {
+      "name": "reflect",
+      "action": "unchanged"
+    },
+    {
+      "name": "reframe",
+      "action": "unchanged"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "unchanged"
+    },
+    {
+      "name": "sharpen",
+      "action": "unchanged"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "unchanged"
+    },
+    {
+      "name": "statechart",
+      "action": "unchanged"
+    },
+    {
+      "name": "swarm",
+      "action": "unchanged"
+    },
+    {
+      "name": "tdd",
+      "action": "unchanged"
+    },
+    {
+      "name": "teach",
+      "action": "unchanged"
+    },
+    {
+      "name": "technical-writing",
+      "action": "unchanged"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "unchanged"
+    },
+    {
+      "name": "unslop",
+      "action": "unchanged"
+    },
+    {
+      "name": "why",
+      "action": "unchanged"
+    }
+  ],
+  "backup": "/tmp/pstack-v2-c5.FMZkp1/paseo/plugin-data/paseo-pstack/backups/2026-12-17T03-55-02.601Z"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+$ rpc.mjs install-status 
+exit: 0
+{
+  "installed": {
+    "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+    "installedAt": "2026-12-17T03:55:02.632Z"
+  },
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+--- diff-05-06-agents.txt: 19 changed lines, in diff-05-06-agents.txt
+--- backup manifest (06-backup-manifest.json)
+{
+  "version": 1,
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "fromCommit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+  "toCommit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "unchanged"
+    },
+    {
+      "name": "arena",
+      "action": "unchanged"
+    },
+    {
+      "name": "automate-me",
+      "action": "unchanged"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "unchanged"
+    },
+    {
+      "name": "blast-radius",
+      "action": "unchanged"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "unchanged"
+    },
+    {
+      "name": "how",
+      "action": "kept-deleted"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "unchanged"
+    },
+    {
+      "name": "interrogate",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-comments",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-prose",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "updated"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "updated"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "pstack",
+      "action": "updated"
+    },
+    {
+      "name": "recall",
+      "action": "unchanged"
+    },
+    {
+      "name": "reflect",
+      "action": "unchanged"
+    },
+    {
+      "name": "reframe",
+      "action": "unchanged"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "unchanged"
+    },
+    {
+      "name": "sharpen",
+      "action": "unchanged"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "unchanged"
+    },
+    {
+      "name": "statechart",
+      "action": "unchanged"
+    },
+    {
+      "name": "swarm",
+      "action": "unchanged"
+    },
+    {
+      "name": "tdd",
+      "action": "unchanged"
+    },
+    {
+      "name": "teach",
+      "action": "unchanged"
+    },
+    {
+      "name": "technical-writing",
+      "action": "unchanged"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "unchanged"
+    },
+    {
+      "name": "unslop",
+      "action": "unchanged"
+    },
+    {
+      "name": "why",
+      "action": "unchanged"
+    }
+  ],
+  "restore": [
+    "Delete each folder in creates only when its .paseo-pstack-install file holds the token listed with it. Leave any other entry at that path as it is.",
+    "Copy each entry of copies from this backup back to its original path only when nothing is at that path.",
+    "When state is not null, copy its backup file from this backup over its original file."
+  ],
+  "creates": [
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/no-prose",
+      "token": "da1fb391-426e-4749-b8fa-6711b0947098"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-help",
+      "token": "c8118cda-29c2-4745-9e5f-39f9de60820c"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-mode",
+      "token": "77f19b1b-093c-4792-8709-f2cf47af3742"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/pstack",
+      "token": "359d2934-29fa-4384-8885-ffb54a2f1872"
+    }
+  ],
+  "copies": [
+    {
+      "backup": "skills/poteto-help",
+      "original": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-help"
+    },
+    {
+      "backup": "skills/poteto-mode",
+      "original": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-mode"
+    },
+    {
+      "backup": "skills/pstack",
+      "original": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/pstack"
+    }
+  ],
+  "state": {
+    "backup": "state.json",
+    "original": "/tmp/pstack-v2-c5.FMZkp1/home/.local/state/paseo-pstack/state.json"
+  }
+}
+
+added: no-prose
+updated: poteto-help poteto-mode pstack
+removed: 
+unchanged: 54 skills
+PASS 06 install-skills: done at aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
+PASS 06 no-prose is added
+PASS 06 the added skills are exactly those not in the step 3 result
+PASS 06 at least one skill is updated
+PASS 06 the manifest copies list exactly the updated folders
+PASS 06 each updated folder is in the backup, with the content it had in step 5
+PASS 06 the manifest records the move from eb55343ae3a4756eb49fee9367d1e870992414b4 to aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
+PASS 06 how is kept-deleted
+PASS 06 how is still absent
+PASS 06 bro and correct are clash
+PASS 06 my-notes, team-deploy, bro, correct and .skill-lock.json are byte-identical to step 1
+PASS 06 each unchanged skill is byte-identical to step 5
+PASS 06 install-status: installed commit is aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
+PASS 06 no staging folder left in .agents
+
+## 7. Failed fetch: install 0000000000000000000000000000000000000000
+$ rpc.mjs install-skills {"commit":"0000000000000000000000000000000000000000"}
+exit: 0
+{
+  "kind": "error",
+  "message": "paseo-pstack cannot build upstream commit 000000000000: upstream has no commit 0000000000000000000000000000000000000000. The installed skills were not changed."
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+$ rpc.mjs install-status 
+exit: 0
+{
+  "installed": {
+    "commit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+    "installedAt": "2026-12-17T03:55:02.632Z"
+  },
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills"
+}
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+PASS 07 install-skills returns an error
+PASS 07 install-status is unchanged from step 6
+PASS 07 the .agents treesum is identical to step 6 (diff-06-07-agents.txt empty)
+PASS 07 the state folder is identical to step 6 (diff-06-07-state.txt empty)
+PASS 07 no staging folder left in .agents
+PASS 07 no backup folder was added
+PASS 07 no build folder left in the plugin data
+
+## 8. Stop the daemon
+OK: HOME=/tmp/pstack-v2-c5.FMZkp1/home PASEO_HOME=/tmp/pstack-v2-c5.FMZkp1/paseo
+stopped: /tmp/pstack-v2-c5.FMZkp1/paseo
+stopped c5 in /tmp/pstack-v2-c5.FMZkp1/paseo
+exit: 0
+PASS 08 nothing listens on 6851
+
+## 9. The real home after
+real home: same
+PASS 09 the real home is the same as before the run
+
+fails: 0
