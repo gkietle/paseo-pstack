@@ -2,8 +2,10 @@
 # Typechecks the plugin against one @getpaseo/plugin release in a scratch copy.
 # Usage: test/sdk-floor.sh [version]. The default is the floor in paseo-plugin.json's
 # requirements.paseo. Exit 0 means every API the plugin uses exists in that release.
+# It refuses to run unless HOME and PASEO_HOME are temp folders, because npm install writes under HOME.
 set -euo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
+node "$src/test/temp-home-guard.ts"
 floor=$(node -p 'require(process.argv[1]).requirements.paseo.replace(/^>=/, "")' "$src/paseo-plugin.json")
 version=${1:-$floor}
 work=$(mktemp -d)
