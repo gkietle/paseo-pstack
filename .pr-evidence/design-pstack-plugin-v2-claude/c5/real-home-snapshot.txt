@@ -1,0 +1,36 @@
+# Real home before the first c5 run and after the last one
+# On 2026-12-17 each ~/.local/state listing below was replaced by its entry count and the sha256 of its sorted names, so no private file names stay in this public file. guard/real-home-snapshot.sh now prints the same two lines.
+before: 2026-12-17T10:51:43+07:00, after: 2026-12-17T10:55:39+07:00. The output shows the real home as ~.
+
+## before
+real home: ~
+~/.agents/skills entries: 33
+~/.agents/skills names sha256: 7d33fe0d3867047a6954a2749711cbe4c0fa77437e1d9793e9a462705788301a
+~/.agents/.skill-lock.json sha256: 3150d2258cee70974c47a920d5e07a8ed03de11440087f4ef6f605438e73a763
+~/.local/state entries: 48
+~/.local/state names sha256: efa35720d40dd9a7a07601a856b26c5396b5661444bc516dc355ab44427c20a7
+~/.claude/agents entries:
+  f comment-sicko.md
+  f poteto-agent.md
+~/.claude/agents/poteto-agent.md sha256: 42cfec1167e52351fdb4ad31987772f7a27b8927ecbe97e531c77053482006a5
+~/.claude/agents/comment-sicko.md sha256: 1336fa448f0aa47ed48184b843293b00456b31979b13c71b6cb08ca005039c70
+~/.paseo/config.json sha256: bbe9492bfa46f636bf2c8dc09658711e55f353a7ce7ddcc33b4e51dd69ab1f40
+listener on 127.0.0.1:6767: pid=170986 
+
+## after
+real home: ~
+~/.agents/skills entries: 33
+~/.agents/skills names sha256: 7d33fe0d3867047a6954a2749711cbe4c0fa77437e1d9793e9a462705788301a
+~/.agents/.skill-lock.json sha256: 3150d2258cee70974c47a920d5e07a8ed03de11440087f4ef6f605438e73a763
+~/.local/state entries: 48
+~/.local/state names sha256: efa35720d40dd9a7a07601a856b26c5396b5661444bc516dc355ab44427c20a7
+~/.claude/agents entries:
+  f comment-sicko.md
+  f poteto-agent.md
+~/.claude/agents/poteto-agent.md sha256: 42cfec1167e52351fdb4ad31987772f7a27b8927ecbe97e531c77053482006a5
+~/.claude/agents/comment-sicko.md sha256: 1336fa448f0aa47ed48184b843293b00456b31979b13c71b6cb08ca005039c70
+~/.paseo/config.json sha256: bbe9492bfa46f636bf2c8dc09658711e55f353a7ce7ddcc33b4e51dd69ab1f40
+listener on 127.0.0.1:6767: pid=170986 
+
+## diff before after
+result: same

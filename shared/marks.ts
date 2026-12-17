@@ -17,7 +17,7 @@ export type Mark =
 export type HostModel = { id: string; aliases: readonly string[]; thinking: readonly string[] };
 export type HostProvider = {
   id: string;
-  /** Paseo's provider status: `ready`, `loading`, `error` or `unavailable` at Paseo 0.19. */
+  /** Paseo's provider status: `ready`, `loading`, `error` or `unavailable` at Paseo 0.21.3. */
   status: string;
   enabled: boolean;
   /** Null when the host gave no model list for the provider. */

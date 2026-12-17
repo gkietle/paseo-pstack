@@ -1,0 +1,212 @@
+# Guard proof, 2026-12-17T10:46:35+07:00, at commit cbe1759bd2cf6862ecb7783064b2251640228ff8
+# On 2026-12-17 each ~/.local/state listing below was replaced by its entry count and the sha256 of its sorted names, so no private file names stay in this public file. guard/real-home-snapshot.sh now prints the same two lines.
+T=/tmp/pstack-v2-guard-proof.3wgjMM. real is the real home from the password database. The output shows it as ~.
+
+## a. The real home before
+### snapshot
+$ .pr-evidence/design-pstack-plugin-v2-claude/guard/real-home-snapshot.sh | tee $T/before.txt
+time: 2026-12-17T10:46:35+07:00
+exit: 0
+real home: ~
+~/.agents/skills entries: 33
+~/.agents/skills names sha256: 7d33fe0d3867047a6954a2749711cbe4c0fa77437e1d9793e9a462705788301a
+~/.agents/.skill-lock.json sha256: 3150d2258cee70974c47a920d5e07a8ed03de11440087f4ef6f605438e73a763
+~/.local/state entries: 48
+~/.local/state names sha256: efa35720d40dd9a7a07601a856b26c5396b5661444bc516dc355ab44427c20a7
+~/.claude/agents entries:
+  f comment-sicko.md
+  f poteto-agent.md
+~/.claude/agents/poteto-agent.md sha256: 42cfec1167e52351fdb4ad31987772f7a27b8927ecbe97e531c77053482006a5
+~/.claude/agents/comment-sicko.md sha256: 1336fa448f0aa47ed48184b843293b00456b31979b13c71b6cb08ca005039c70
+~/.paseo/config.json sha256: bbe9492bfa46f636bf2c8dc09658711e55f353a7ce7ddcc33b4e51dd69ab1f40
+listener on 127.0.0.1:6767: pid=170986 
+
+## b. The inherited environment: the real HOME and PASEO_HOME
+### the guard refuses
+$ node test/temp-home-guard.ts
+time: 2026-12-17T10:46:35+07:00
+exit: 1
+REFUSE: HOME is in the real home: ~ resolves to ~
+REFUSE: HOME is not inside /tmp: ~ resolves to ~
+REFUSE: PASEO_HOME is in the real home: ~/.paseo resolves to ~/.paseo
+REFUSE: PASEO_HOME is not inside /tmp: ~/.paseo resolves to ~/.paseo
+REFUSE: CLAUDE_CONFIG_DIR is in the real home: $CLAUDE_CONFIG_DIR resolves to $CLAUDE_CONFIG_DIR
+
+### npm test refuses before any test runs
+$ npm_config_cache=$T/npm-cache npm_config_logs_dir=$T/npm-logs npm --no-update-notifier test
+time: 2026-12-17T10:46:35+07:00
+exit: 1
+
+> paseo-pstack@0.1.1 test
+> node test/temp-home-guard.ts && node --test "test/*.test.ts"
+
+REFUSE: HOME is in the real home: ~ resolves to ~
+REFUSE: HOME is not inside /tmp: ~ resolves to ~
+REFUSE: PASEO_HOME is in the real home: ~/.paseo resolves to ~/.paseo
+REFUSE: PASEO_HOME is not inside /tmp: ~/.paseo resolves to ~/.paseo
+REFUSE: CLAUDE_CONFIG_DIR is in the real home: $CLAUDE_CONFIG_DIR resolves to $CLAUDE_CONFIG_DIR
+
+### daemon.sh start refuses
+$ .pr-evidence/design-pstack-plugin-v2-claude/harness/daemon.sh start proof 6850 HEAD
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: HOME is in the real home: ~ resolves to ~
+REFUSE: HOME is not inside /tmp: ~ resolves to ~
+REFUSE: PASEO_HOME is in the real home: ~/.paseo resolves to ~/.paseo
+REFUSE: PASEO_HOME is not inside /tmp: ~/.paseo resolves to ~/.paseo
+
+### and starts no process
+$ ss -ltnH 'sport = :6850' | wc -l; ls -d "$real/plugin-src-proof" 2>&1; echo "Paseo Daemon pids before: 170986"; echo "Paseo Daemon pids after:  $(daemons)"
+time: 2026-12-17T10:46:36+07:00
+exit: 0
+0
+ls: cannot access '~/plugin-src-proof': No such file or directory
+Paseo Daemon pids before: 170986
+Paseo Daemon pids after:  170986
+
+## c. Each refusal on its own, with everything else safe
+### HOME unset
+$ env -i PATH="$PATH" LANG=C.UTF-8 PASEO_HOME=$T/paseo node test/temp-home-guard.ts
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: HOME is unset or empty
+
+### PASEO_HOME unset
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home node test/temp-home-guard.ts
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: PASEO_HOME is unset or empty
+
+### a /tmp link to the real home as HOME
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/link-home PASEO_HOME=$T/paseo node test/temp-home-guard.ts
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: HOME is in the real home: /tmp/pstack-v2-guard-proof.3wgjMM/link-home resolves to ~
+REFUSE: HOME is not inside /tmp: /tmp/pstack-v2-guard-proof.3wgjMM/link-home resolves to ~
+
+### a /tmp link to the real ~/.paseo as PASEO_HOME
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/link-paseo node test/temp-home-guard.ts
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: PASEO_HOME is in the real home: /tmp/pstack-v2-guard-proof.3wgjMM/link-paseo resolves to ~/.paseo
+REFUSE: PASEO_HOME is not inside /tmp: /tmp/pstack-v2-guard-proof.3wgjMM/link-paseo resolves to ~/.paseo
+
+### CLAUDE_CONFIG_DIR in the real home with a temp HOME
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo CLAUDE_CONFIG_DIR=$real/.claude node test/temp-home-guard.ts
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: CLAUDE_CONFIG_DIR is in the real home: ~/.claude resolves to ~/.claude
+
+### port 6767
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo node test/temp-home-guard.ts --port 6767
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+REFUSE: port 6767 is the live daemon's port
+
+### daemon.sh with port 6767
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo .pr-evidence/design-pstack-plugin-v2-claude/harness/daemon.sh start proof 6767 HEAD
+time: 2026-12-17T10:46:36+07:00
+exit: 1
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo
+REFUSE: port 6767 is the live daemon's port
+
+## d. The positive control: a temp HOME and PASEO_HOME
+### the guard passes
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo node test/temp-home-guard.ts --port 6850
+time: 2026-12-17T10:46:36+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo, port 6850 is free
+
+### npm test passes (the guard line and the counts)
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo npm test 2>&1 | grep -E '^(OK|REFUSE)|^ℹ (tests|suites|pass|fail|cancelled|skipped|todo)'
+time: 2026-12-17T10:46:36+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo
+ℹ tests 452
+ℹ suites 76
+ℹ pass 452
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+
+### daemon.sh start
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo .pr-evidence/design-pstack-plugin-v2-claude/harness/daemon.sh start smoke 6850 HEAD
+time: 2026-12-17T10:46:43+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo, port 6850 is free
+Started: PID 246528, listening on 127.0.0.1:6850
+Logs: /tmp/pstack-v2-guard-proof.3wgjMM/paseo/daemon.log
+Trusting plugin code: server code and preparation commands run unsandboxed on the daemon host; client code runs inside Paseo. Dependencies and future updates are part of the codebase you trust.
+{
+  "id": "paseo-pstack",
+  "path": "/tmp/pstack-v2-guard-proof.3wgjMM/plugin-src-smoke",
+  "enabled": true,
+  "required": false,
+  "status": "running",
+  "name": "paseo-pstack",
+  "description": "Unofficial port of Lauren Tan's pstack engineering skills for Paseo. It installs them in ~/.agents/skills from its settings page, and sets the models of each pstack role, the child agent mode and two Agent profiles.",
+  "installation": {
+    "identity": {
+      "kind": "directory",
+      "path": "/tmp/pstack-v2-guard-proof.3wgjMM/plugin-src-smoke"
+    }
+  }
+}
+port=6850 pid=246528 commit=cbe1759bd2cf6862ecb7783064b2251640228ff8 plugin=running src=/tmp/pstack-v2-guard-proof.3wgjMM/plugin-src-smoke
+
+### rpc.mjs install-status
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo .pr-evidence/design-pstack-plugin-v2-claude/harness/rpc.mjs install-status
+time: 2026-12-17T10:46:46+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo
+{
+  "installed": null,
+  "target": "/tmp/pstack-v2-guard-proof.3wgjMM/home/.agents/skills"
+}
+
+### mcp.mjs list_profiles
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo .pr-evidence/design-pstack-plugin-v2-claude/harness/mcp.mjs list_profiles
+time: 2026-12-17T10:46:47+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "profiles_count=0\n\n{\"profiles\":[]}"
+    }
+  ],
+  "structuredContent": {
+    "profiles": []
+  }
+}
+
+### daemon.sh stop
+$ env -i PATH="$PATH" LANG=C.UTF-8 HOME=$T/home PASEO_HOME=$T/paseo .pr-evidence/design-pstack-plugin-v2-claude/harness/daemon.sh stop smoke
+time: 2026-12-17T10:46:47+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-guard-proof.3wgjMM/home PASEO_HOME=/tmp/pstack-v2-guard-proof.3wgjMM/paseo
+stopped: /tmp/pstack-v2-guard-proof.3wgjMM/paseo
+stopped smoke in /tmp/pstack-v2-guard-proof.3wgjMM/paseo
+
+### nothing listens on the port
+$ ss -ltnH 'sport = :6850' | wc -l
+time: 2026-12-17T10:46:48+07:00
+exit: 0
+0
+
+## e. The real home after
+### snapshot
+$ .pr-evidence/design-pstack-plugin-v2-claude/guard/real-home-snapshot.sh > $T/after.txt; diff $T/before.txt $T/after.txt && echo 'same as section a'
+time: 2026-12-17T10:46:48+07:00
+exit: 0
+same as section a
+
+### against the earlier snapshot from 2026-12-17T10:32:22+07:00
+$ diff $T/earlier.txt $T/after.txt && echo 'same as the earlier snapshot'
+time: 2026-12-17T10:46:48+07:00
+exit: 0
+same as the earlier snapshot
+

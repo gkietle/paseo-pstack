@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Architect
 
-In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+In Paseo, read [the Paseo adapter](../pstack/docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
 
 Before writing code, trace every system the change touches, then sketch two different shapes for it (types, signatures, module boundaries) and pick the one where each piece of state has one owner, each task has one way to do it, and callers need to know least. Redesign instead of patching if workarounds repeat.
 

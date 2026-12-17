@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "daemon": {
+    "agentProfiles": [
+      {
+        "id": "my-existing-profile",
+        "name": "My existing profile",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
+        "modeId": "default",
+        "notes": "Seeded by the evidence script before the plugin runs."
+      }
+    ]
+  }
+}

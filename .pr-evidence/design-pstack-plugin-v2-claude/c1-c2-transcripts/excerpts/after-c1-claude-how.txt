@@ -1,0 +1,28 @@
+# after-c1-claude-how
+C1 Claude child sent /how, after-state
+source: ~/.claude/projects/-tmp-pstack-v2-acceptance-work-after-c1-driver/ce332cd5-6fa7-48d8-87e8-9a133660882f.jsonl
+
+provider: claude
+model: claude-sonnet-5-5
+mode: plan
+cwd: /tmp/pstack-v2-acceptance/work/after-c1-driver
+first prompt at: 2026-12-16T14:34:45.434Z
+prompt sender: 40757881-5c3b-4df9-9a53-fe1b758ea3ed (c1 driver)
+Paseo agent id: 56169879-169c-4ea6-b20a-fbbd3bc825a2 (from the driver's send_agent_prompt messageId; created as 'c1 claude-how', claude/claude-sonnet-5-5, mode plan)
+skill listing: 9 skills; pstack names listed: setup-pstack
+model input counted: system and tools of the last request shape, every distinct request blob, every tool result
+  old coordinator line         0
+  old skill index line         0
+  poteto-mode SKILL.md body    0
+  how SKILL.md body            1
+  Paseo adapter body           0
+
+## Prompts
+[4] Reply with the word READY and nothing else.
+[41] <command-message>how</command-message> <command-name>/how</command-name> <command-args>hi </command-args>
+
+## Skill files loaded
+[42] slash command loaded: ~/.claude/skills/how/SKILL.md
+
+## Last reply
+[48] Hi! `/how` explains how something in the codebase works, and "hi" doesn't name a topic. What would you like explained, for example a feature, a module or a request flow? The working directory (`/tmp/pstack-v2-acceptance/work/after-c1-driver`) isn't a git repo. If you mean a specific repo, tell me which one.

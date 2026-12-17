@@ -1,0 +1,489 @@
+{
+  "version": 1,
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "fromCommit": null,
+  "toCommit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "added"
+    },
+    {
+      "name": "arena",
+      "action": "added"
+    },
+    {
+      "name": "automate-me",
+      "action": "added"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "added"
+    },
+    {
+      "name": "blast-radius",
+      "action": "added"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "added"
+    },
+    {
+      "name": "how",
+      "action": "added"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "added"
+    },
+    {
+      "name": "interrogate",
+      "action": "added"
+    },
+    {
+      "name": "ketchup",
+      "action": "added"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "added"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "added"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "added"
+    },
+    {
+      "name": "no-comments",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "added"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "added"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "added"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "added"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "added"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "added"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "added"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "added"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "added"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "added"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "added"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "added"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "added"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "added"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "added"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "added"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "added"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "added"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "added"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "added"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "added"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "added"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "added"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "added"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "added"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "added"
+    },
+    {
+      "name": "pstack",
+      "action": "added"
+    },
+    {
+      "name": "recall",
+      "action": "added"
+    },
+    {
+      "name": "reflect",
+      "action": "added"
+    },
+    {
+      "name": "reframe",
+      "action": "added"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "added"
+    },
+    {
+      "name": "sharpen",
+      "action": "added"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "added"
+    },
+    {
+      "name": "statechart",
+      "action": "added"
+    },
+    {
+      "name": "swarm",
+      "action": "added"
+    },
+    {
+      "name": "tdd",
+      "action": "added"
+    },
+    {
+      "name": "teach",
+      "action": "added"
+    },
+    {
+      "name": "technical-writing",
+      "action": "added"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "added"
+    },
+    {
+      "name": "unslop",
+      "action": "added"
+    },
+    {
+      "name": "why",
+      "action": "added"
+    }
+  ],
+  "restore": [
+    "Delete each folder in creates only when its .paseo-pstack-install file holds the token listed with it. Leave any other entry at that path as it is.",
+    "Copy each entry of copies from this backup back to its original path only when nothing is at that path.",
+    "When state is not null, copy its backup file from this backup over its original file."
+  ],
+  "creates": [
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/architect",
+      "token": "edb9183e-e33a-4986-b017-eef62876bf22"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/arena",
+      "token": "135ba071-1a84-44c8-8f1c-75219a476840"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/automate-me",
+      "token": "baebf584-bcdb-4b19-9b4c-53f8a9346511"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/benchmark-checklist",
+      "token": "adf53082-a056-43fd-b227-e94c788e8a8f"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/blast-radius",
+      "token": "ab3a6fc9-7568-4000-b5ab-7dc0ef94a392"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/create-formal-verification-skill",
+      "token": "f0fe4f6d-7d13-4c6a-80b6-b344318a8a1f"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/create-verification-skill",
+      "token": "f0f40ccd-a5a3-46ec-b194-419ec3a46f5a"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/figure-it-out",
+      "token": "d94d642a-d7f0-4164-a7c7-9dd4ee068d53"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/how",
+      "token": "f52141bb-4aae-4eca-b88b-d4e28b99205d"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/in-your-own-words",
+      "token": "b7360621-faa2-45c7-806c-7cf2e91857a4"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/interrogate",
+      "token": "1f511439-bc64-4225-8178-351be71aa9f4"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/ketchup",
+      "token": "a85910f5-6dec-49c2-9c97-44cc730b193a"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/ketchup-video",
+      "token": "843be28c-1dba-45cd-a4cf-488f9a8ef264"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/maintain-formal-verification-skill",
+      "token": "aa727957-b388-47d4-b15a-1cacf7fb83c5"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/maintain-verification-skill",
+      "token": "ddca555f-06cb-4ddb-a8ee-45cad66fd374"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/make-bot-ui",
+      "token": "ac5c723f-c977-4721-a7ae-b0cfe78b79ab"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/no-comments",
+      "token": "2aa7c805-a3da-4b1c-bebe-05ecc9f7066c"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-help",
+      "token": "c8118cda-29c2-4745-9e5f-39f9de60820c"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-mode",
+      "token": "77f19b1b-093c-4792-8709-f2cf47af3742"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-attack-the-premise",
+      "token": "b95c4240-1d6f-4c31-a992-cc592e0d5b3f"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-boundary-discipline",
+      "token": "af5db505-b54b-47db-ada7-e9dd26f99a5e"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-build-the-lever",
+      "token": "6042bda7-f759-4089-9607-27ecb69b6a97"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-encode-lessons-in-structure",
+      "token": "113a4984-0641-439d-84e6-f5730ec07431"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-exhaust-the-design-space",
+      "token": "1fefd012-920c-41ff-b269-3a18dba24c4a"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-experience-first",
+      "token": "6013bbc7-6885-4912-a51d-acfb50cd0667"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-explain-the-number",
+      "token": "21c3fe50-41e9-4b66-a485-4a4b08365c85"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-fix-root-causes",
+      "token": "97615191-5684-42e7-9de1-b3dd8d83f9a0"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-foundational-thinking",
+      "token": "4ee562dd-47cd-4a72-9b21-0f47006c0f44"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-guard-the-context-window",
+      "token": "ce2d659a-1548-449a-9335-4a9638fe95f6"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-laziness-protocol",
+      "token": "dc0b8744-d3ef-44cc-8dd5-9309d9580719"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-make-operations-idempotent",
+      "token": "43820e72-66fe-4baf-a833-20bcd5e91be6"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-migrate-callers-then-delete-legacy-apis",
+      "token": "1ba5e66e-6b93-424a-9c7e-a40963fd6bcd"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-minimize-reader-load",
+      "token": "83b49367-cbd5-432c-8c14-9bf3565709d7"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-model-the-domain",
+      "token": "8d58aeed-0adb-4c71-9125-5fbdcb900f4f"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-never-block-on-the-human",
+      "token": "c2c3742d-fdde-47c4-8ae6-745630c20db7"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-outcome-oriented-execution",
+      "token": "281964e9-ea78-4dbc-956a-707ec0e40b04"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-prove-it-works",
+      "token": "16d3a817-d53f-46f2-b940-6e19d41a5103"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-redesign-from-first-principles",
+      "token": "336598b1-c543-4216-a1fe-cae0cb8e84a2"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-separate-before-serializing-shared-state",
+      "token": "309d69b8-5e51-4e75-a45f-67ef6029d30b"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-sequence-verifiable-units",
+      "token": "e3452ea9-ace4-4aeb-ae09-7f51d84d043c"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-subtract-before-you-add",
+      "token": "781aa591-7c8c-4b7c-808d-867771e11d3f"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-test-behavior-not-implementation",
+      "token": "68111d19-3bb0-4315-b6c9-9bf2bcf07c58"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/principle-type-system-discipline",
+      "token": "a68f1da5-bf47-4263-9cc0-7b8177a2ca4d"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/pstack",
+      "token": "359d2934-29fa-4384-8885-ffb54a2f1872"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/recall",
+      "token": "b8e6f2ef-d4ef-4ee0-b8b6-0a22ec16b26c"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/reflect",
+      "token": "bedede1f-95aa-40a3-b2a6-0dbf87b3ff96"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/reframe",
+      "token": "14c930a1-2d1b-4ee5-8c8d-f7edf95d0fc4"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/setup-pstack",
+      "token": "12c8a036-1309-4598-8471-fcfb2f1dec57"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/sharpen",
+      "token": "1b19189b-1cf3-48e2-8777-04a2313fa3b3"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/show-me-your-work",
+      "token": "0bc6ac3d-9eac-4198-b615-4791af51ea28"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/statechart",
+      "token": "72138f36-ecb5-475a-b36d-852c69b8f062"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/swarm",
+      "token": "087270f2-b4b4-4506-b0b9-62c8b142ab89"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/tdd",
+      "token": "ca9b4727-6690-453b-aaca-90a11499cce6"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/teach",
+      "token": "0f6594d5-3205-449d-80be-6584089077b2"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/technical-writing",
+      "token": "3961ec31-48ce-4b2a-882f-3edc80d74221"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/typescript-best-practices",
+      "token": "52ff84bf-ee8b-4aee-9f02-9f2d7e784ad8"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/unslop",
+      "token": "e1916d52-7a75-4c6e-a977-e84bb3761b92"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/why",
+      "token": "01f8755a-2050-4bbe-8ee8-7ac781f09d70"
+    }
+  ],
+  "copies": [],
+  "state": null
+}

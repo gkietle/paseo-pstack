@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Reflect
 
-In Paseo, read [the Paseo adapter](../../docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
+In Paseo, read [the Paseo adapter](../pstack/docs/harness/paseo.md) once per session before you follow this file. It maps the Cursor names in pstack to Paseo.
 
 Mine this conversation for durable learnings and route each to an edit on an existing skill.
 

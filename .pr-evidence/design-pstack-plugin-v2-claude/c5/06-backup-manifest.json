@@ -1,0 +1,293 @@
+{
+  "version": 1,
+  "target": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills",
+  "fromCommit": "eb55343ae3a4756eb49fee9367d1e870992414b4",
+  "toCommit": "aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb",
+  "skills": [
+    {
+      "name": "architect",
+      "action": "unchanged"
+    },
+    {
+      "name": "arena",
+      "action": "unchanged"
+    },
+    {
+      "name": "automate-me",
+      "action": "unchanged"
+    },
+    {
+      "name": "benchmark-checklist",
+      "action": "unchanged"
+    },
+    {
+      "name": "blast-radius",
+      "action": "unchanged"
+    },
+    {
+      "name": "bro",
+      "action": "clash"
+    },
+    {
+      "name": "correct",
+      "action": "clash"
+    },
+    {
+      "name": "create-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "create-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "figure-it-out",
+      "action": "unchanged"
+    },
+    {
+      "name": "how",
+      "action": "kept-deleted"
+    },
+    {
+      "name": "in-your-own-words",
+      "action": "unchanged"
+    },
+    {
+      "name": "interrogate",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup",
+      "action": "unchanged"
+    },
+    {
+      "name": "ketchup-video",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-formal-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "maintain-verification-skill",
+      "action": "unchanged"
+    },
+    {
+      "name": "make-bot-ui",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-comments",
+      "action": "unchanged"
+    },
+    {
+      "name": "no-prose",
+      "action": "added"
+    },
+    {
+      "name": "poteto-help",
+      "action": "updated"
+    },
+    {
+      "name": "poteto-mode",
+      "action": "updated"
+    },
+    {
+      "name": "principle-attack-the-premise",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-boundary-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-build-the-lever",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-encode-lessons-in-structure",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-exhaust-the-design-space",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-experience-first",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-explain-the-number",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-fix-root-causes",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-foundational-thinking",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-guard-the-context-window",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-laziness-protocol",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-make-operations-idempotent",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-migrate-callers-then-delete-legacy-apis",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-minimize-reader-load",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-model-the-domain",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-never-block-on-the-human",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-outcome-oriented-execution",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-prove-it-works",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-redesign-from-first-principles",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-separate-before-serializing-shared-state",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-sequence-verifiable-units",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-subtract-before-you-add",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-test-behavior-not-implementation",
+      "action": "unchanged"
+    },
+    {
+      "name": "principle-type-system-discipline",
+      "action": "unchanged"
+    },
+    {
+      "name": "pstack",
+      "action": "updated"
+    },
+    {
+      "name": "recall",
+      "action": "unchanged"
+    },
+    {
+      "name": "reflect",
+      "action": "unchanged"
+    },
+    {
+      "name": "reframe",
+      "action": "unchanged"
+    },
+    {
+      "name": "setup-pstack",
+      "action": "unchanged"
+    },
+    {
+      "name": "sharpen",
+      "action": "unchanged"
+    },
+    {
+      "name": "show-me-your-work",
+      "action": "unchanged"
+    },
+    {
+      "name": "statechart",
+      "action": "unchanged"
+    },
+    {
+      "name": "swarm",
+      "action": "unchanged"
+    },
+    {
+      "name": "tdd",
+      "action": "unchanged"
+    },
+    {
+      "name": "teach",
+      "action": "unchanged"
+    },
+    {
+      "name": "technical-writing",
+      "action": "unchanged"
+    },
+    {
+      "name": "typescript-best-practices",
+      "action": "unchanged"
+    },
+    {
+      "name": "unslop",
+      "action": "unchanged"
+    },
+    {
+      "name": "why",
+      "action": "unchanged"
+    }
+  ],
+  "restore": [
+    "Delete each folder in creates only when its .paseo-pstack-install file holds the token listed with it. Leave any other entry at that path as it is.",
+    "Copy each entry of copies from this backup back to its original path only when nothing is at that path.",
+    "When state is not null, copy its backup file from this backup over its original file."
+  ],
+  "creates": [
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/no-prose",
+      "token": "da1fb391-426e-4749-b8fa-6711b0947098"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-help",
+      "token": "c8118cda-29c2-4745-9e5f-39f9de60820c"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-mode",
+      "token": "77f19b1b-093c-4792-8709-f2cf47af3742"
+    },
+    {
+      "folder": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/pstack",
+      "token": "359d2934-29fa-4384-8885-ffb54a2f1872"
+    }
+  ],
+  "copies": [
+    {
+      "backup": "skills/poteto-help",
+      "original": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-help"
+    },
+    {
+      "backup": "skills/poteto-mode",
+      "original": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/poteto-mode"
+    },
+    {
+      "backup": "skills/pstack",
+      "original": "/tmp/pstack-v2-c5.FMZkp1/home/.agents/skills/pstack"
+    }
+  ],
+  "state": {
+    "backup": "state.json",
+    "original": "/tmp/pstack-v2-c5.FMZkp1/home/.local/state/paseo-pstack/state.json"
+  }
+}

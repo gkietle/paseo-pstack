@@ -1,4 +1,4 @@
-"""Detailed diagram: the port, the plugin at run time, and what P2 and P3 add.
+"""Detailed diagram: the port, the plugin at run time, and what P2 and P3 added.
 
 Writes detailed.html beside this file. Run: python3 docs/assets/gen_detailed.py
 """
@@ -6,8 +6,8 @@ Writes detailed.html beside this file. Run: python3 docs/assets/gen_detailed.py
 from diagram_style import AMBER, CRIMSON, MUTED, SLATE, TEAL, VIOLET, Canvas
 
 c = Canvas(1600, 1400, "paseo-pstack in detail",
-           "Band 1 is the repository, built in P1. Band 2 is the plugin on your machine, "
-           "built in P1. Band 3 holds what P2 and P3 built.")
+           "Band 1 is the repository. Band 2 is the plugin on your machine, as V2 changed it. "
+           "Band 3 holds what P2 and P3 built.")
 
 # Band 1: the port
 c.zone(40, 100, 1520, 420, "1. Port: upstream to the port folder", TEAL, logo="github")
@@ -29,7 +29,7 @@ c.card(400, 150, 260, 100, "Rules file", [
     "index in worker.md",
 ], TEAL, icon="file-text", chip="CODE OWNER")
 c.card(400, 265, 260, 100, "Paseo adapter", [
-    "pstack/docs/harness/paseo.md,",
+    "skills/pstack/docs/harness/paseo.md,",
     "written by hand; maps Task,",
     "generalPurpose, .cursor/rules and",
     "/pstack:<skill> to Paseo",
@@ -41,24 +41,24 @@ c.card(700, 150, 280, 150, "Sync tool", [
     "check: rebuild in a temporary",
     "  folder, compare byte for byte",
 ], TEAL, icon="refresh-cw", chip="CODE OWNER")
-c.card(1020, 150, 270, 260, "Port folder pstack/", [
-    "mirrors upstream, so its",
-    "relative links resolve unchanged",
+c.card(1020, 150, 270, 260, "Port folder pstack/skills/", [
+    "the layout of ~/.agents/skills;",
+    "links moved, automations/ out",
     "",
-    "skills/<name>/SKILL.md",
-    "docs/guide/, docs/harness/",
-    "skill-index.md, by the sync tool",
+    "<name>/SKILL.md, one per skill",
+    "pstack/: the support skill, with",
+    "  docs/, agents/, skill-index.md",
     "",
     "code owner paths inside it:",
-    "  skills/poteto-mode/SKILL.md",
-    "  skills/poteto-mode/worker.md,",
+    "  poteto-mode/SKILL.md",
+    "  poteto-mode/worker.md,",
     "  which names the 24 leaves",
-    "  docs/harness/paseo.md",
+    "  pstack/docs/harness/paseo.md",
 ], TEAL, icon="folder-tree")
 c.card(1330, 150, 210, 110, "CI", [
     "on every PR: pin on upstream",
     "main, sync check, port",
-    "lint, hook tests",
+    "lint, plugin tests",
 ], TEAL, icon="shield-check", chip="CODE OWNER")
 c.card(1330, 280, 210, 130, "Weekly sync", [
     "writes the new pin,",
@@ -82,7 +82,7 @@ c.arrow([(1435, 410), (1435, 460), (840, 460), (840, 300)], TEAL, dashed=True,
         label="runs it with the new pin", at=(1150, 460))
 
 # Band 2: run time
-c.zone(40, 550, 1520, 400, "2. Run time, built in P1: the plugin in the Paseo daemon", VIOLET,
+c.zone(40, 550, 1520, 400, "2. Run time: the plugin in the Paseo daemon", VIOLET,
        logo="paseo")
 c.card(60, 610, 300, 140, "Install from git", [
     "paseo plugin add",
@@ -92,42 +92,43 @@ c.card(60, 610, 300, 140, "Install from git", [
 ], SLATE, icon="terminal")
 
 c.zone(390, 590, 660, 340, "paseo-pstack plugin", VIOLET, icon="webhook")
-c.card(410, 635, 290, 200, "Settings", [
-    "principles: off or on; default off",
-    "excludeLabels: label keys; default []",
-    "coordinatorLabels: k=v; default []",
-    "roleModels: role models; default {}",
+c.card(410, 635, 290, 200, "Settings page", [
+    "pstack skills: Install, Update",
+    "Role models: roleModels",
+    "Child agents: childMode",
+    "Written by this page",
     "",
     "screen: index.client.tsx, under",
     "  Settings, Plugins in the app",
     "file, for a host without the app:",
     "  <paseo home>/plugin-settings/",
-    "  paseo-pstack/<settings id>.json",
+    "  paseo-pstack/settings.json",
 ], VIOLET, icon="sliders-horizontal")
-c.card(740, 635, 290, 200, "agent.open.before hook", [
-    "runs at each open, plugin-ID order",
-    "principles off: no line",
-    "an excluded label: no line",
-    "a coordinator label, or no",
-    "  paseo.parent-agent-id label:",
-    "  writes the role models file,",
-    "  adds the coordinator line",
-    "else: the worker line",
+c.card(740, 635, 290, 200, "Server calls and hook", [
+    "install-skills: build upstream at",
+    "  a commit, back up, install",
+    "apply-settings, after each save,",
+    "  reset and install: the two",
+    "  Agent profiles, then the",
+    "  role models file",
+    "agent.create.before: grants",
+    "  Paseo's tools to Codex agents",
 ], VIOLET, icon="webhook")
-c.card(410, 850, 290, 70, "Another plugin or a user", [
-    "lists a label in excludeLabels",
-], SLATE, icon="users")
+c.card(410, 850, 620, 70, "~/.agents/skills", [
+    "one folder per skill, each with the plugin's marker; Skillsly links each",
+    "into the providers; the lock and state sit in ~/.local/state/paseo-pstack/",
+], VIOLET, icon="folder-tree")
 
 c.card(1080, 610, 220, 130, "Coordinator", [
-    "top-level, or a listed",
-    "label; reads SKILL.md and",
-    "the role models file; opens",
+    "a lead in poteto-mode;",
+    "reads the skills and the",
+    "role models file; opens",
     "children with create_agent",
 ], VIOLET, icon="bot")
 c.card(1080, 750, 220, 110, "Worker", [
-    "any other child agent",
-    "(paseo.parent-agent-id);",
-    "reads worker.md",
+    "a child whose brief",
+    "names worker.md, or a",
+    "poteto-agent profile",
 ], VIOLET, icon="bot")
 c.card(1330, 610, 210, 300, "Providers", [
     "",
@@ -135,13 +136,12 @@ c.card(1330, 610, 210, 300, "Providers", [
     "",
     "",
     "",
-    "The ACP adapter sends no",
-    "system instructions. A",
-    "plugin provider applies the",
-    "prompt itself; Antigravity's",
-    "does when agy reports it",
-    "can. In P1 the line reached",
-    "all three providers.",
+    "Codex reads",
+    "~/.agents/skills itself.",
+    "Claude Code sees a skill",
+    "once Skillsly links it.",
+    "Each Codex agent gets",
+    "grants for Paseo's tools.",
 ], SLATE)
 c.logo_line(1344, 662, [("claude", "Claude Code")])
 c.logo_line(1344, 684, [("codex", "Codex")])
@@ -153,20 +153,20 @@ c.arrow([(1030, 665), (1080, 665)], VIOLET)
 c.arrow([(1030, 790), (1055, 790), (1055, 805), (1080, 805)], VIOLET)
 c.arrow([(1300, 665), (1330, 665)], SLATE)
 c.arrow([(1300, 805), (1330, 805)], SLATE)
-c.arrow([(555, 850), (555, 835)], SLATE, dashed=True)
+c.arrow([(885, 835), (885, 850)], VIOLET, label="installs", at=(930, 842))
 
 # Band 3: later steps
 c.zone(40, 980, 1520, 360, "3. Built in P2 and P3", AMBER, icon="list")
 c.card(60, 1030, 300, 120, "Skill index", [
-    "pstack/skill-index.md, written by",
-    "the sync tool: each skill, its",
-    "summary and its path; the principle",
-    "line names the file",
+    "pstack/skills/pstack/skill-index.md,",
+    "written by the sync tool: each",
+    "skill, its summary and its path",
 ], VIOLET, icon="list", chip="P2")
 c.card(60, 1170, 300, 105, "/paseo-pstack <skill>", [
     "a slash command in the Paseo apps;",
     "the plugin's server tells the agent",
-    "to read and follow that skill",
+    "to read and follow that skill, if",
+    "the plugin installed it",
 ], VIOLET, icon="terminal", chip="P2")
 c.card(400, 1030, 340, 245, "roleModels and its file", [
     "each pstack role: one entry, or a",
@@ -176,8 +176,8 @@ c.card(400, 1030, 340, 245, "roleModels and its file", [
     "a save refuses a bad role; a load skips it",
     "an unknown model ID gets a warning",
     "",
-    "the hook writes the file, defaults",
-    "filled in, for each coordinator:",
+    "apply-settings writes the file,",
+    "defaults filled in, after each save:",
     "  <paseo home>/plugin-data/",
     "  paseo-pstack/role-models.md",
 ], VIOLET, icon="sliders-horizontal", chip="P3")
@@ -186,8 +186,7 @@ c.text(1080, 1218, "Agent SDK as unsupported. The MCP skills implementations lis
 c.text(1080, 1236, "marks Codex planned and does not list Antigravity.", 11, MUTED)
 
 c.legend(40, 1375, [("arrow", TEAL, "port and CI"), ("dashed", TEAL, "weekly rerun"),
-                    ("arrow", VIOLET, "hook and settings"),
-                    ("arrow", SLATE, "install and providers"),
-                    ("dashed", SLATE, "a user's setting")])
+                    ("arrow", VIOLET, "settings page and installer"),
+                    ("arrow", SLATE, "install and providers")])
 
 c.write("detailed", "gen_detailed.py")

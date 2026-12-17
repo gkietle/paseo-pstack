@@ -1,0 +1,83 @@
+# Screenshots of the settings page, 2026-12-17T11:06:44+07:00, at commit 409963b7bf1ac68ff2b8476baa44317170b281f2
+T=/tmp/pstack-v2-settings.iDpWUE, port 6852. HOME=$T/home, PASEO_HOME=$T/paseo. The real home shows as ~.
+
+### install playwright-core@1.61.0 in $T/pw
+$ npm --no-update-notifier --no-fund --no-audit install --prefix $T/pw playwright-core@1.61.0
+time: 2026-12-17T11:06:44+07:00
+exit: 0
+
+added 1 package in 799ms
+
+### the browser binary, only read
+$ stat -c %s\ bytes\,\ %A:\ %n ~/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell
+time: 2026-12-17T11:06:45+07:00
+exit: 0
+189181152 bytes, -rwxr-xr-x: ~/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell
+
+### daemon.sh start
+$ daemon start shots 6852 HEAD
+time: 2026-12-17T11:06:45+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.iDpWUE/home PASEO_HOME=/tmp/pstack-v2-settings.iDpWUE/paseo
+OK: HOME=/tmp/pstack-v2-settings.iDpWUE/home PASEO_HOME=/tmp/pstack-v2-settings.iDpWUE/paseo, port 6852 is free
+Started: PID 335427, listening on 127.0.0.1:6852
+Logs: /tmp/pstack-v2-settings.iDpWUE/paseo/daemon.log
+Trusting plugin code: server code and preparation commands run unsandboxed on the daemon host; client code runs inside Paseo. Dependencies and future updates are part of the codebase you trust.
+{
+  "id": "paseo-pstack",
+  "path": "/tmp/pstack-v2-settings.iDpWUE/plugin-src-shots",
+  "enabled": true,
+  "required": false,
+  "status": "running",
+  "name": "paseo-pstack",
+  "description": "Unofficial port of Lauren Tan's pstack engineering skills for Paseo. It installs them in ~/.agents/skills from its settings page, and sets the models of each pstack role, the child agent mode and two Agent profiles.",
+  "installation": {
+    "identity": {
+      "kind": "directory",
+      "path": "/tmp/pstack-v2-settings.iDpWUE/plugin-src-shots"
+    }
+  }
+}
+port=6852 pid=335427 commit=409963b7bf1ac68ff2b8476baa44317170b281f2 plugin=running src=/tmp/pstack-v2-settings.iDpWUE/plugin-src-shots
+
+providers settled after 0s: claude=available codex=available copilot=unavailable opencode=unavailable pi=unavailable omp=unavailable antigravity=error muse=unavailable
+
+### shoot.mjs
+$ node ~/.paseo/worktrees/1u89jl2s/pstack-v2-ev-settings/.pr-evidence/design-pstack-plugin-v2-claude/screenshots/shoot.mjs $T/pw ~/.cache/ms-playwright/chromium_headless_shell-1228/chrome-headless-shell-linux64/chrome-headless-shell $T/browser ~/.paseo/worktrees/1u89jl2s/pstack-v2-ev-settings/.pr-evidence/design-pstack-plugin-v2-claude/screenshots
+time: 2026-12-17T11:06:51+07:00
+exit: 0
+open the web UI and connect to the daemon directly
+ABORT ws ws://localhost:6852/ws
+ABORT ws ws://localhost:6767/ws
+ALLOW ws ws://127.0.0.1:6852/ws
+Settings, Plugins, paseo-pstack
+1. before install
+saved 1-before-install.png
+2. install the reviewed commit from the page
+saved 2-after-install.png
+3. the Child agents section, after choosing Full access
+saved 3-child-agents.png
+4. Written by this page, after that save
+saved 4-written-by-this-page.png
+allowed to 127.0.0.1:6852: 6 requests, 1 WebSockets
+
+### daemon.sh stop
+$ daemon stop shots
+time: 2026-12-17T11:07:02+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.iDpWUE/home PASEO_HOME=/tmp/pstack-v2-settings.iDpWUE/paseo
+stopped: /tmp/pstack-v2-settings.iDpWUE/paseo
+stopped shots in /tmp/pstack-v2-settings.iDpWUE/paseo
+
+listeners on 6852 after the stop: 0
+
+## Results
+PASS: 1-before-install.png was taken
+PASS: 2-after-install.png was taken
+PASS: 3-child-agents.png was taken
+PASS: 4-written-by-this-page.png was taken
+PASS: shoot.mjs finished without an error
+PASS: the browser reached nothing but 127.0.0.1:6852
+PASS: the browser's tries at port 6767 were aborted
+
+fails: 0

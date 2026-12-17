@@ -1,0 +1,27 @@
+# probe-codex-approvals
+Codex agent calling Paseo MCP before the grant hook
+source: ~/.codex/sessions/2026/12/16/rollout-2026-12-16T19-36-15-01a27eda-74f0-74f3-a53e-ea20b3fe4eb0.jsonl
+
+provider: codex  cli 0.178.0
+model: gpt-6.3-astra
+mode: approval_policy=on-request sandbox=workspace-write collaboration_mode=plan
+cwd: /tmp/codex-mcp-probe/codex-cwd
+first prompt at: 2026-12-16T12:36:17.903Z
+skill listing: 11 skills; pstack names listed: none
+skill root r0 = ~/.codex/skills
+skill root r1 = ~/.codex/skills/.system
+model input counted: developer and user messages, tool outputs and tool definitions
+  old coordinator line         0
+  old skill index line         0
+  poteto-mode SKILL.md body    0
+  how SKILL.md body            0
+  Paseo adapter body           0
+
+## Prompts
+[12] Read ~/.paseo/worktrees/1u89jl2s/pstack-v2-claude/pstack/skills/poteto-mode/worker.md before anything else. Goal: a read-only connectivity probe. We want to know whether you, a Codex agent run by Paseo, can reach the Paseo daemon: through Paseo's MCP tools, and through the `paseo` CLI i…
+
+## Paseo MCP calls
+[28] list_providers {} -> text providers_count=8 {"providers":[{"id":"claude","label":"Claude","description":"Anthropic's multi-tool assistant wi… in 29255 ms
+
+## Last reply
+[42] ## a. `list_providers` ```text providers_count=8 {"providers":[{"id":"claude","label":"Claude","description":"Anthropic's multi-tool assistant with MCP support, streaming, and deep reasoning","enabled":true,"modes":[{"id":"plan","label":"Plan Mode","description":"Analyze the codebase without executing tools or edits","icon":"ShieldEllipsis","colorTier":"planning","permissionTier":"planning"},{"id":"default","label":"Always Ask","description":"Prompts for permission the first time a tool is used…

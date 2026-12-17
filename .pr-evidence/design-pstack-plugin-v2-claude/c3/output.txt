@@ -1,0 +1,458 @@
+# C3: the role models file on save, 2026-12-17T11:02:05+07:00, at commit 409963b7bf1ac68ff2b8476baa44317170b281f2
+T=/tmp/pstack-v2-settings.Cxi3Wr, port 6852. HOME=$T/home, PASEO_HOME=$T/paseo. The real home shows as ~.
+
+## 1. Seed a profile that the plugin did not write, before the daemon starts
+{
+  "version": 1,
+  "daemon": {
+    "agentProfiles": [
+      {
+        "id": "my-existing-profile",
+        "name": "My existing profile",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
+        "modeId": "default",
+        "notes": "Seeded by the evidence script before the plugin runs."
+      }
+    ]
+  }
+}
+
+## 2. Start the daemon at HEAD
+### daemon.sh start
+$ daemon start c3 6852 HEAD
+time: 2026-12-17T11:02:05+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo, port 6852 is free
+Started: PID 320759, listening on 127.0.0.1:6852
+Logs: /tmp/pstack-v2-settings.Cxi3Wr/paseo/daemon.log
+Trusting plugin code: server code and preparation commands run unsandboxed on the daemon host; client code runs inside Paseo. Dependencies and future updates are part of the codebase you trust.
+{
+  "id": "paseo-pstack",
+  "path": "/tmp/pstack-v2-settings.Cxi3Wr/plugin-src-c3",
+  "enabled": true,
+  "required": false,
+  "status": "running",
+  "name": "paseo-pstack",
+  "description": "Unofficial port of Lauren Tan's pstack engineering skills for Paseo. It installs them in ~/.agents/skills from its settings page, and sets the models of each pstack role, the child agent mode and two Agent profiles.",
+  "installation": {
+    "identity": {
+      "kind": "directory",
+      "path": "/tmp/pstack-v2-settings.Cxi3Wr/plugin-src-c3"
+    }
+  }
+}
+port=6852 pid=320759 commit=409963b7bf1ac68ff2b8476baa44317170b281f2 plugin=running src=/tmp/pstack-v2-settings.Cxi3Wr/plugin-src-c3
+
+providers settled after 0s: claude=available codex=available copilot=unavailable opencode=unavailable pi=unavailable omp=unavailable antigravity=error muse=unavailable
+
+### list_profiles before
+$ mcp list_profiles
+time: 2026-12-17T11:02:10+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "profiles_count=1\n\n{\"profiles\":[{\"id\":\"my-existing-profile\",\"name\":\"My existing profile\",\"provider\":\"claude\",\"model\":\"claude-sonnet-5-5\",\"modeId\":\"default\",\"notes\":\"Seeded by the evidence script before the plugin runs.\"}]}"
+    }
+  ],
+  "structuredContent": {
+    "profiles": [
+      {
+        "id": "my-existing-profile",
+        "name": "My existing profile",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
+        "modeId": "default",
+        "notes": "Seeded by the evidence script before the plugin runs."
+      }
+    ]
+  }
+}
+
+### the stored settings, the original values
+$ settings read
+time: 2026-12-17T11:02:11+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "status": "ready",
+  "values": {
+    "roleModels": {},
+    "childMode": "no-wider"
+  },
+  "revision": "missing"
+}
+
+## 3. Apply the original settings once, then save A, save B, and save the original back
+### 0-original: apply-settings on the stored settings, with no save
+$ rpc apply-settings
+time: 2026-12-17T11:02:11+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "roleModelsFile": {
+    "kind": "written",
+    "path": "/tmp/pstack-v2-settings.Cxi3Wr/paseo/plugin-data/paseo-pstack/role-models.md",
+    "noMarks": null
+  },
+  "profiles": [
+    {
+      "kind": "not-written",
+      "id": "poteto-agent",
+      "reason": "skills-missing",
+      "message": "It reads the `pstack` and `poteto-mode` skills, which are not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+    },
+    {
+      "kind": "not-written",
+      "id": "comment-sicko",
+      "reason": "skills-missing",
+      "message": "It reads the `pstack` skill, which is not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+    }
+  ]
+}
+
+0-original         mtime=2026-12-17 11:02:11.863755328 +0700 sha256=17af83d75b8a86208594ed438f4b0be4d0ff3987886d28dfe681d347bf4a94ba
+
+### save 1-save-a: {"roleModels":{"bug-fix":[{"provider":"codex","model":"gpt-6.3-astra","thinking":"high"}]}}
+$ settings save \{\"roleModels\":\{\"bug-fix\":\[\{\"provider\":\"codex\"\,\"model\":\"gpt-6.3-astra\"\,\"thinking\":\"high\"\}\]\}\} --then apply-settings
+time: 2026-12-17T11:02:11+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "write": {
+    "status": "saved",
+    "values": {
+      "roleModels": {
+        "bug-fix": [
+          {
+            "provider": "codex",
+            "model": "gpt-6.3-astra",
+            "thinking": "high"
+          }
+        ]
+      },
+      "childMode": "no-wider"
+    },
+    "revision": "75411280587d5fbba2b44fc9e7869d4e660185ddd05ec594452e6a2ae10f061a"
+  }
+}
+{
+  "apply-settings": {
+    "roleModelsFile": {
+      "kind": "written",
+      "path": "/tmp/pstack-v2-settings.Cxi3Wr/paseo/plugin-data/paseo-pstack/role-models.md",
+      "noMarks": null
+    },
+    "profiles": [
+      {
+        "kind": "not-written",
+        "id": "poteto-agent",
+        "reason": "skills-missing",
+        "message": "It reads the `pstack` and `poteto-mode` skills, which are not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+      },
+      {
+        "kind": "not-written",
+        "id": "comment-sicko",
+        "reason": "skills-missing",
+        "message": "It reads the `pstack` skill, which is not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+      }
+    ]
+  }
+}
+
+1-save-a           mtime=2026-12-17 11:02:12.251756781 +0700 sha256=178963873e1d05b670be84ed8ec2e845ecfd53a6dedc493bd8b4f89556f4315f
+
+### save 2-save-b: {"roleModels":{"perf-issue":[{"provider":"codex","model":"gpt-6.3-astra","thinking":"xhigh"}]}}
+$ settings save \{\"roleModels\":\{\"perf-issue\":\[\{\"provider\":\"codex\"\,\"model\":\"gpt-6.3-astra\"\,\"thinking\":\"xhigh\"\}\]\}\} --then apply-settings
+time: 2026-12-17T11:02:12+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "write": {
+    "status": "saved",
+    "values": {
+      "roleModels": {
+        "perf-issue": [
+          {
+            "provider": "codex",
+            "model": "gpt-6.3-astra",
+            "thinking": "xhigh"
+          }
+        ]
+      },
+      "childMode": "no-wider"
+    },
+    "revision": "1d42e35e0b5eff7e7848fada446a98f1f57eee857dde001f7711e00643cad269"
+  }
+}
+{
+  "apply-settings": {
+    "roleModelsFile": {
+      "kind": "written",
+      "path": "/tmp/pstack-v2-settings.Cxi3Wr/paseo/plugin-data/paseo-pstack/role-models.md",
+      "noMarks": null
+    },
+    "profiles": [
+      {
+        "kind": "not-written",
+        "id": "poteto-agent",
+        "reason": "skills-missing",
+        "message": "It reads the `pstack` and `poteto-mode` skills, which are not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+      },
+      {
+        "kind": "not-written",
+        "id": "comment-sicko",
+        "reason": "skills-missing",
+        "message": "It reads the `pstack` skill, which is not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+      }
+    ]
+  }
+}
+
+2-save-b           mtime=2026-12-17 11:02:12.641758242 +0700 sha256=e8278c484a57f7bce8ea5fe0bb17a941a09ad32853537ecced31ebfdf9b2c375
+
+### save 3-original-back: {"roleModels":{}}
+$ settings save \{\"roleModels\":\{\}\} --then apply-settings
+time: 2026-12-17T11:02:12+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "write": {
+    "status": "saved",
+    "values": {
+      "roleModels": {},
+      "childMode": "no-wider"
+    },
+    "revision": "f0bf507fd63e5e423361dac754bbb79d6af7be02b0d4bf550679ce2fe7813848"
+  }
+}
+{
+  "apply-settings": {
+    "roleModelsFile": {
+      "kind": "written",
+      "path": "/tmp/pstack-v2-settings.Cxi3Wr/paseo/plugin-data/paseo-pstack/role-models.md",
+      "noMarks": null
+    },
+    "profiles": [
+      {
+        "kind": "not-written",
+        "id": "poteto-agent",
+        "reason": "skills-missing",
+        "message": "It reads the `pstack` and `poteto-mode` skills, which are not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+      },
+      {
+        "kind": "not-written",
+        "id": "comment-sicko",
+        "reason": "skills-missing",
+        "message": "It reads the `pstack` skill, which is not in /tmp/pstack-v2-settings.Cxi3Wr/home/.agents/skills."
+      }
+    ]
+  }
+}
+
+3-original-back    mtime=2026-12-17 11:02:13.032759706 +0700 sha256=17af83d75b8a86208594ed438f4b0be4d0ff3987886d28dfe681d347bf4a94ba
+
+### the stored settings after saving the original back
+$ settings read
+time: 2026-12-17T11:02:13+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "status": "ready",
+  "values": {
+    "roleModels": {},
+    "childMode": "no-wider"
+  },
+  "revision": "f0bf507fd63e5e423361dac754bbb79d6af7be02b0d4bf550679ce2fe7813848"
+}
+
+## 4. The diffs
+### diff 0-original -> 1-save-a: 2 changed lines
+--- role-models-0-original.md
++++ role-models-1-save-a.md
+@@ -91,7 +91,7 @@
+ ### bug-fix
+ 
+ Seat 1 of 1:
+-1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack; available
++1. codex/gpt-6.3-astra high; family gpt, vendor gpt; from setting; available
+ 
+ ### perf-issue
+ 
+
+### diff 1-save-a -> 2-save-b: 4 changed lines
+--- role-models-1-save-a.md
++++ role-models-2-save-b.md
+@@ -91,12 +91,12 @@
+ ### bug-fix
+ 
+ Seat 1 of 1:
+-1. codex/gpt-6.3-astra high; family gpt, vendor gpt; from setting; available
++1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack; available
+ 
+ ### perf-issue
+ 
+ Seat 1 of 1:
+-1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack; available
++1. codex/gpt-6.3-astra xhigh; family gpt, vendor gpt; from setting; available
+ 
+ ### hillclimb
+ 
+
+### diff 2-save-b -> 3-original-back: 2 changed lines
+--- role-models-2-save-b.md
++++ role-models-3-original-back.md
+@@ -96,7 +96,7 @@
+ ### perf-issue
+ 
+ Seat 1 of 1:
+-1. codex/gpt-6.3-astra xhigh; family gpt, vendor gpt; from setting; available
++1. claude/claude-opus-5-5 xhigh; family claude, vendor claude; from pstack; available
+ 
+ ### hillclimb
+ 
+
+### diff 0-original -> 3-original-back: 0 changed lines
+
+## 5. Opening an agent does not rewrite the file
+### create_agent
+$ mcp create_agent \{\"title\":\"c3\ open\ an\ agent\"\,\"provider\":\"claude/default\"\,\"initialPrompt\":\"Reply\ with\ the\ word\ ok.\"\,\"settings\":\{\"modeId\":\"plan\"\}\,\"cwd\":\"$T/work\"\,\"notifyOnFinish\":false\}
+time: 2026-12-17T11:02:13+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "availableModes_count=5\n\n{\"agentId\":\"2fe5f570-68d2-4fde-bf58-a3ef73cf4d13\",\"type\":\"claude\",\"status\":\"running\",\"cwd\":\"/tmp/pstack-v2-settings.Cxi3Wr/work\",\"workspaceId\":\"wks_d245f392075f945d\",\"currentModeId\":\"plan\",\"availableModes\":[{\"id\":\"plan\",\"label\":\"Plan Mode\",\"description\":\"Analyze the codebase without executing tools or edits\"},{\"id\":\"default\",\"label\":\"Always Ask\",\"description\":\"Prompts for permission the first time a tool is used\"},{\"id\":\"acceptEdits\",\"label\":\"Accept File Edits\",\"description\":\"Automatically approves edit-focused tools without prompting\"},{\"id\":\"auto\",\"label\":\"Auto mode\",\"description\":\"Uses a model classifier to review permission prompts automatically\"},{\"id\":\"bypassPermissions\",\"label\":\"Bypass\",\"description\":\"Skip all permission prompts (use with caution)\"}],\"guidance\":\"Creation acknowledged. Observe completion using get_agent_status/get_agent_activity or SDK/RPC subscriptions and wait APIs.\",\"serverId\":\"srv_FSU4jHyQ9nn6\"}"
+    }
+  ],
+  "structuredContent": {
+    "agentId": "2fe5f570-68d2-4fde-bf58-a3ef73cf4d13",
+    "type": "claude",
+    "status": "running",
+    "cwd": "/tmp/pstack-v2-settings.Cxi3Wr/work",
+    "workspaceId": "wks_d245f392075f945d",
+    "currentModeId": "plan",
+    "availableModes": [
+      {
+        "id": "plan",
+        "label": "Plan Mode",
+        "description": "Analyze the codebase without executing tools or edits"
+      },
+      {
+        "id": "default",
+        "label": "Always Ask",
+        "description": "Prompts for permission the first time a tool is used"
+      },
+      {
+        "id": "acceptEdits",
+        "label": "Accept File Edits",
+        "description": "Automatically approves edit-focused tools without prompting"
+      },
+      {
+        "id": "auto",
+        "label": "Auto mode",
+        "description": "Uses a model classifier to review permission prompts automatically"
+      },
+      {
+        "id": "bypassPermissions",
+        "label": "Bypass",
+        "description": "Skip all permission prompts (use with caution)"
+      }
+    ],
+    "guidance": "Creation acknowledged. Observe completion using get_agent_status/get_agent_activity or SDK/RPC subscriptions and wait APIs.",
+    "serverId": "srv_FSU4jHyQ9nn6"
+  }
+}
+
+agent 2fe5f570-68d2-4fde-bf58-a3ef73cf4d13 status after 0s: error. A temp HOME has no provider login, so an error is expected.
+4-after-agent      mtime=2026-12-17 11:02:13.032759706 +0700 sha256=17af83d75b8a86208594ed438f4b0be4d0ff3987886d28dfe681d347bf4a94ba
+### archive_agent
+$ mcp archive_agent \{\"agentId\":\"2fe5f570-68d2-4fde-bf58-a3ef73cf4d13\"\}
+time: 2026-12-17T11:02:17+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"success\":true}"
+    }
+  ],
+  "structuredContent": {
+    "success": true
+  }
+}
+
+## 6. The seeded profile
+### list_profiles after
+$ mcp list_profiles
+time: 2026-12-17T11:02:17+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "profiles_count=1\n\n{\"profiles\":[{\"id\":\"my-existing-profile\",\"name\":\"My existing profile\",\"provider\":\"claude\",\"model\":\"claude-sonnet-5-5\",\"modeId\":\"default\",\"notes\":\"Seeded by the evidence script before the plugin runs.\"}]}"
+    }
+  ],
+  "structuredContent": {
+    "profiles": [
+      {
+        "id": "my-existing-profile",
+        "name": "My existing profile",
+        "provider": "claude",
+        "model": "claude-sonnet-5-5",
+        "modeId": "default",
+        "notes": "Seeded by the evidence script before the plugin runs."
+      }
+    ]
+  }
+}
+
+seeded:          {"id":"my-existing-profile","modeId":"default","model":"claude-sonnet-5-5","name":"My existing profile","notes":"Seeded by the evidence script before the plugin runs.","provider":"claude"}
+config.json now: {"id":"my-existing-profile","modeId":"default","model":"claude-sonnet-5-5","name":"My existing profile","notes":"Seeded by the evidence script before the plugin runs.","provider":"claude"}
+list_profiles:   {"id":"my-existing-profile","modeId":"default","model":"claude-sonnet-5-5","name":"My existing profile","notes":"Seeded by the evidence script before the plugin runs.","provider":"claude"}
+
+## 7. Stop the daemon
+### daemon.sh stop
+$ daemon stop c3
+time: 2026-12-17T11:02:17+07:00
+exit: 0
+OK: HOME=/tmp/pstack-v2-settings.Cxi3Wr/home PASEO_HOME=/tmp/pstack-v2-settings.Cxi3Wr/paseo
+stopped: /tmp/pstack-v2-settings.Cxi3Wr/paseo
+stopped c3 in /tmp/pstack-v2-settings.Cxi3Wr/paseo
+
+listeners on 6852 after the stop: 0
+
+## Results
+PASS: the adapter names <paseo home>/plugin-data/paseo-pstack/role-models.md as the file the skills read (pstack/skills/pstack/docs/harness/paseo.md)
+PASS: 0-original: apply-settings wrote the file at $PASEO_HOME/plugin-data/paseo-pstack/role-models.md
+PASS: 1-save-a: apply-settings wrote the file at $PASEO_HOME/plugin-data/paseo-pstack/role-models.md
+PASS: 2-save-b: apply-settings wrote the file at $PASEO_HOME/plugin-data/paseo-pstack/role-models.md
+PASS: 3-original-back: apply-settings wrote the file at $PASEO_HOME/plugin-data/paseo-pstack/role-models.md
+PASS: 1-save-a: the file changed (sha256 differs from 0-original)
+PASS: 1-save-a: the mtime moved past 0-original
+PASS: 1-save-a: bug-fix opens codex/gpt-6.3-astra high, from setting
+PASS: 1-save-a: perf-issue keeps pstack's default, claude/claude-opus-5-5 xhigh
+PASS: 2-save-b: the file changed (sha256 differs from 1-save-a)
+PASS: 2-save-b: the mtime moved past 1-save-a
+PASS: 2-save-b: perf-issue opens codex/gpt-6.3-astra xhigh, from setting
+PASS: 2-save-b: bug-fix is back on pstack's default, claude/claude-opus-5-5 xhigh
+PASS: 3-original-back: the mtime moved past 2-save-b
+PASS: 3-original-back: the file is byte for byte 0-original (same sha256)
+PASS: 3-original-back: the stored settings equal the original values
+PASS: create_agent made an agent
+PASS: opening an agent left the file's mtime as it was
+PASS: opening an agent left the file's sha256 as it was
+PASS: archive_agent archived it
+PASS: my-existing-profile in config.json is unchanged
+PASS: my-existing-profile in list_profiles is unchanged
+
+fails: 0

@@ -1,0 +1,29 @@
+# after-c2-claude-lead
+C2 Claude lead, after-state
+source: ~/.claude/projects/-tmp-pstack-v2-acceptance-work-after-c2-claude-lead/ef87fbb9-2528-429f-9d0a-00ba3883b5b5.jsonl
+
+provider: claude
+model: claude-sonnet-5-5
+mode: not recorded in the session
+cwd: /tmp/pstack-v2-acceptance/work/after-c2-claude-lead
+first prompt at: 2026-12-16T14:35:16.272Z
+skill listing: 9 skills; pstack names listed: setup-pstack
+model input counted: system and tools of the last request shape, every distinct request blob, every tool result
+  old coordinator line         0
+  old skill index line         0
+  poteto-mode SKILL.md body    1
+  how SKILL.md body            0
+  Paseo adapter body           0
+
+## Prompts
+[4] <command-message>poteto-mode</command-message> <command-name>/poteto-mode</command-name> <command-args>Delegate one small task to one pstack child agent, a `poteto-agent` delegate, as a feature task: its role is `feature, refactoring`. Open that child with Paseo's `create_agent` on the entry that t…
+
+## Skill files loaded
+[5] slash command loaded: ~/.claude/skills/poteto-mode/SKILL.md
+
+## Refused tool calls
+[33] Read {"file_path": "~/.claude/skills/pstack/docs/harness/paseo.md"} -> The test harness approves only Paseo MCP calls. Do not edit files.
+[34] Bash {"command": "ls ~/.claude/skills/poteto-mode/ ~/.cursor/rules/ 2>&1; cat ~/.cursor/rules/pstack-models.mdc 2>&1"} -> The test harness approves only Paseo MCP calls. Do not edit files.
+
+## Last reply
+[49] I haven't started the child agent. The harness only approves Paseo MCP calls here, so it refused my reads of the Paseo adapter and of the role models file (`~/.cursor/rules/pstack-models.mdc`). You asked me to open the child on the entry that file gives for `feature, refactoring`. Without the file I can't tell which model that is. The skill's built-in default for code roles is `claude-opus-5-5-xhigh-fast`. I would rather not use it silently, because a line in that file would override it. Which …

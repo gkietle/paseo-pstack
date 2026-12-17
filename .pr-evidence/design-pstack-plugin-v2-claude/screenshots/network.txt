@@ -1,0 +1,5 @@
+# Requests and WebSockets of the browser. Only 127.0.0.1:6852 is allowed; the rest are aborted.
+2026-12-17T04:06:52.315Z ABORT ws ws://localhost:6852/ws
+2026-12-17T04:06:52.319Z ABORT ws ws://localhost:6767/ws
+2026-12-17T04:06:52.474Z ALLOW ws ws://127.0.0.1:6852/ws
+2026-12-17T04:07:02.840Z allowed to 127.0.0.1:6852: 6 requests, 1 WebSockets

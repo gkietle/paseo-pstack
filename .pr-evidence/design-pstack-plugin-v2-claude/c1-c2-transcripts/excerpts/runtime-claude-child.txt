@@ -1,0 +1,23 @@
+# runtime-claude-child
+Claude child of the Codex lead, runtime proof
+source: ~/.claude/projects/-tmp-v2-runtime-proof-work/15aa71a1-7558-4977-b66c-fbc56636260d.jsonl
+
+provider: claude
+model: claude-sonnet-5-5
+mode: plan
+cwd: /tmp/v2-runtime-proof/work
+first prompt at: 2026-12-16T13:19:38.516Z
+prompt sender: 3f803eaf-ec4a-46a8-bcf5-6a5a582f2395 (codex-lead-tool-policy)
+skill listing: 8 skills; pstack names listed: none
+model input counted: system and tools of the last request shape, every distinct request blob, every tool result
+  old coordinator line         0
+  old skill index line         0
+  poteto-mode SKILL.md body    0
+  how SKILL.md body            0
+  Paseo adapter body           0
+
+## Prompts
+[5] Reply with the word OK and nothing else.
+
+## Last reply
+[35] OK
