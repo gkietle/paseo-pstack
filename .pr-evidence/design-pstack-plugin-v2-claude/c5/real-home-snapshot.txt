@@ -1,4 +1,5 @@
 # Real home before the first c5 run and after the last one
+# On 2026-12-17 each ~/.local/state listing below was replaced by its entry count and the sha256 of its sorted names, so no private file names stay in this public file. guard/real-home-snapshot.sh now prints the same two lines.
 before: 2026-12-17T10:51:43+07:00, after: 2026-12-17T10:55:39+07:00. The output shows the real home as ~.
 
 ## before
@@ -6,55 +7,8 @@ real home: ~
 ~/.agents/skills entries: 33
 ~/.agents/skills names sha256: 7d33fe0d3867047a6954a2749711cbe4c0fa77437e1d9793e9a462705788301a
 ~/.agents/.skill-lock.json sha256: 3150d2258cee70974c47a920d5e07a8ed03de11440087f4ef6f605438e73a763
-~/.local/state entries:
-  d agent-home
-  d agent-setup-snapshots-pre-refresh-20261214
-  d claude
-  d etl-env-backup
-  d grok-link
-  d herdr
-  d lane-i6
-  d notify-permission
-  d paseo-doc-viewer
-  d paseo-leads
-  d paseo-progress
-  d pnpm
-  d pstack-rules-backup-20261215-0008
-  d pstack-templates-backup-20261215-0044
-  d pstack-templates-draft
-  d verify-erp
-  d verify-pr
-  d vitana-etl
-  d vitana-infra
-  d vitana-internal
-  d vitana-offsite
-  d w1-407
-  d warp-terminal
-  d wireplumber
-  f agent-setup-backup-20261214-1847.tgz
-  f agent-setup-backup-20261214-skilllinks.txt
-  f agent-setup-backup-20261214.tgz
-  f agent-setup-manifest.bak-permhook-20261214-200523.sh
-  f btop.log
-  f btop.log.1
-  f claude-settings.bak-permhook-20261214-200523.json
-  f claude.json.bak-astryx-202612141833
-  f el54-brief.md
-  f el54b-brief.md
-  f el55-brief.md
-  f gitconfig-backup-20261214
-  f kickoff-pstack-node-install.md
-  f kickoff-pstack-reinstall.md
-  f kickoff-pstack-verify.md
-  f lesshst
-  f notify-permission.log
-  f paseo-hooks-backup-20261214-1847.tgz
-  f paseo-worktrees-backup-20261214.tgz
-  f perm-hook-brief.md
-  f pstack-verify-antigravity.md
-  f pstack-verify-report.md
-  f rules.md.pre-paseo-cleanup-20261214
-  f zerosub-claude-config-backup-20261214.tgz
+~/.local/state entries: 48
+~/.local/state names sha256: efa35720d40dd9a7a07601a856b26c5396b5661444bc516dc355ab44427c20a7
 ~/.claude/agents entries:
   f comment-sicko.md
   f poteto-agent.md
@@ -68,55 +22,8 @@ real home: ~
 ~/.agents/skills entries: 33
 ~/.agents/skills names sha256: 7d33fe0d3867047a6954a2749711cbe4c0fa77437e1d9793e9a462705788301a
 ~/.agents/.skill-lock.json sha256: 3150d2258cee70974c47a920d5e07a8ed03de11440087f4ef6f605438e73a763
-~/.local/state entries:
-  d agent-home
-  d agent-setup-snapshots-pre-refresh-20261214
-  d claude
-  d etl-env-backup
-  d grok-link
-  d herdr
-  d lane-i6
-  d notify-permission
-  d paseo-doc-viewer
-  d paseo-leads
-  d paseo-progress
-  d pnpm
-  d pstack-rules-backup-20261215-0008
-  d pstack-templates-backup-20261215-0044
-  d pstack-templates-draft
-  d verify-erp
-  d verify-pr
-  d vitana-etl
-  d vitana-infra
-  d vitana-internal
-  d vitana-offsite
-  d w1-407
-  d warp-terminal
-  d wireplumber
-  f agent-setup-backup-20261214-1847.tgz
-  f agent-setup-backup-20261214-skilllinks.txt
-  f agent-setup-backup-20261214.tgz
-  f agent-setup-manifest.bak-permhook-20261214-200523.sh
-  f btop.log
-  f btop.log.1
-  f claude-settings.bak-permhook-20261214-200523.json
-  f claude.json.bak-astryx-202612141833
-  f el54-brief.md
-  f el54b-brief.md
-  f el55-brief.md
-  f gitconfig-backup-20261214
-  f kickoff-pstack-node-install.md
-  f kickoff-pstack-reinstall.md
-  f kickoff-pstack-verify.md
-  f lesshst
-  f notify-permission.log
-  f paseo-hooks-backup-20261214-1847.tgz
-  f paseo-worktrees-backup-20261214.tgz
-  f perm-hook-brief.md
-  f pstack-verify-antigravity.md
-  f pstack-verify-report.md
-  f rules.md.pre-paseo-cleanup-20261214
-  f zerosub-claude-config-backup-20261214.tgz
+~/.local/state entries: 48
+~/.local/state names sha256: efa35720d40dd9a7a07601a856b26c5396b5661444bc516dc355ab44427c20a7
 ~/.claude/agents entries:
   f comment-sicko.md
   f poteto-agent.md
